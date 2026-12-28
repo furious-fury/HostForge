@@ -19,7 +19,7 @@ import (
 // that need to assert the no-op path without inspecting internal state.
 type Result struct {
 	Applied bool // Caddy was reloaded (or the render didn't need one -- see Skipped)
-	Routes  int  // routable domains in the rendered config
+	Routes  int  // routable domains applied; 0 when the pass failed
 	Skipped bool // rendered content was unchanged since the last successful apply
 }
 
@@ -138,6 +138,11 @@ type reconcileCandidate struct {
 // running, an unrelated process error) is not a domain problem and never
 // quarantines anything; every candidate just goes back to unpublished for
 // the next pass to retry as a whole.
+//
+// If quarantining empties the fleet and the render still fails, no domain
+// can be at fault, so the pass releases every quarantine it made back to
+// unpublished rather than leaving healthy domains sidelined by a problem
+// of Caddy's own.
 func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -180,7 +185,7 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		return Result{Applied: true, Routes: len(candidates), Skipped: true}, nil
 	}
 
-	quarantined := 0
+	var quarantinedIDs []string
 	for {
 		routes := routesOf(candidates)
 		syncRes, syncErr := caddyruntime.Sync(ctx, caddyruntime.SyncOptions{
@@ -198,19 +203,30 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 				r.log.Warn("failed to mark domains published after sync success", "count", len(candidates), "error", err)
 			}
 			r.lastHash = sha256Hex(renderCandidates(candidates, certificateDomains))
-			r.log.Info("caddy reconcile complete", "routes", len(candidates), "applied", syncRes.Applied, "quarantined", quarantined)
+			r.log.Info("caddy reconcile complete", "routes", len(candidates), "applied", syncRes.Applied, "quarantined", len(quarantinedIDs))
 			return Result{Applied: syncRes.Applied, Routes: len(candidates)}, nil
 		}
 
 		culprit, ok := worstOffender(candidates)
-		if !errors.Is(syncErr, caddyruntime.ErrValidationFailed) || !ok || quarantined >= maxQuarantinesPerPass {
-			if quarantined >= maxQuarantinesPerPass {
-				r.log.Warn("caddy reconcile gave up quarantining; too many domains still fail validation together", "quarantined", quarantined, "remaining", len(candidates), "error", syncErr)
+		if !errors.Is(syncErr, caddyruntime.ErrValidationFailed) || !ok || len(quarantinedIDs) >= maxQuarantinesPerPass {
+			if len(quarantinedIDs) >= maxQuarantinesPerPass {
+				r.log.Warn("caddy reconcile gave up quarantining; too many domains still fail validation together", "quarantined", len(quarantinedIDs), "remaining", len(candidates), "error", syncErr)
 			}
-			if markErr := r.store.SetDomainsPublishState(ctx, idsOf(candidates), models.PublishStateUnpublished); markErr != nil {
-				r.log.Warn("failed to mark domains unpublished after sync failure", "count", len(candidates), "error", markErr)
+			release := idsOf(candidates)
+			if !ok {
+				// Nothing is left in the render and it still fails, so the
+				// fault cannot be any domain's: it is Caddy's own config or
+				// its binary. Release what this pass quarantined. invalid is
+				// sticky -- only an edit to the domain row clears it -- so
+				// leaving it set would sideline healthy domains until an
+				// operator touched every one of them by hand.
+				release = append(release, quarantinedIDs...)
+				r.log.Warn("caddy reconcile failed on an empty render; releasing this pass's quarantines", "released", len(quarantinedIDs), "error", syncErr)
 			}
-			return Result{Routes: len(candidates)}, syncErr
+			if markErr := r.store.SetDomainsPublishState(ctx, release, models.PublishStateUnpublished); markErr != nil {
+				r.log.Warn("failed to mark domains unpublished after sync failure", "count", len(release), "error", markErr)
+			}
+			return Result{}, syncErr
 		}
 
 		if err := r.store.SetDomainPublishState(ctx, culprit.id, models.PublishStateInvalid, syncErr.Error()); err != nil {
@@ -219,7 +235,7 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 			r.log.Warn("quarantined invalid domain; retrying the rest of the fleet", "domain", culprit.route.Domain, "validator_error", syncErr)
 		}
 		candidates = without(candidates, culprit.id)
-		quarantined++
+		quarantinedIDs = append(quarantinedIDs, culprit.id)
 	}
 }
 

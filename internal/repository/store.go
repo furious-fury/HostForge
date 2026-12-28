@@ -334,6 +334,9 @@ func (s *Store) SetDomainPublishState(ctx context.Context, domainID, state, publ
 // SetDomainsPublishState is the bulk form of SetDomainPublishState, used by
 // the reconciler to mark every route in one outcome (published or
 // unpublished) with a single statement rather than one UPDATE per domain.
+// It only ever writes a clean outcome, so it clears publish_error too --
+// matching what SetDomainPublishState documents for those two states, and
+// making sure a retracted quarantine leaves no stale validator message.
 func (s *Store) SetDomainsPublishState(ctx context.Context, domainIDs []string, state string) error {
 	if len(domainIDs) == 0 {
 		return nil
@@ -345,7 +348,7 @@ func (s *Store) SetDomainsPublishState(ctx context.Context, domainIDs []string, 
 		placeholders[i] = "?"
 		args = append(args, strings.TrimSpace(id))
 	}
-	query := `UPDATE domains SET publish_state=?,updated_at=? WHERE id IN (` + strings.Join(placeholders, ",") + `)`
+	query := `UPDATE domains SET publish_state=?,publish_error='',updated_at=? WHERE id IN (` + strings.Join(placeholders, ",") + `)`
 	_, err := s.db.ExecContext(ctx, query, args...)
 	return err
 }
