@@ -362,6 +362,25 @@ for attempt in $(seq 1 24); do
   sleep 5
 done
 systemctl restart hostforge-server
+# systemd reports success as soon as the process starts, even when it exits a
+# moment later. Open the address printed below, through Caddy, before calling
+# HostForge available. --insecure is safe here for the reason given above.
+echo "Waiting for HostForge to answer..."
+for attempt in $(seq 1 30); do
+  if curl --silent --fail --insecure --output /dev/null --max-time 5 "https://${PUBLIC_IP}/"; then
+    break
+  fi
+  if [[ "${attempt}" -eq 30 ]]; then
+    echo >&2
+    echo "error: HostForge is installed but does not answer on https://${PUBLIC_IP}/. Its last log lines:" >&2
+    journalctl --unit hostforge-server --no-pager --output cat --lines 15 >&2 || true
+    echo >&2
+    echo "Fix the cause, then run: systemctl restart hostforge-server" >&2
+    echo "See the full log with: journalctl -u hostforge-server" >&2
+    exit 1
+  fi
+  sleep 2
+done
 
 cat <<EOF
 

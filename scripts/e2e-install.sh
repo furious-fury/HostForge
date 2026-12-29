@@ -165,6 +165,7 @@ if [[ "${MODE}" == source ]]; then
   phase deploy_leftovers
   phase uninstall --keep-data
   phase check_kept
+  phase install_crashing
   phase install source
   # The build tools get their full check after the second reinstall.
   phase check --no-deploy
