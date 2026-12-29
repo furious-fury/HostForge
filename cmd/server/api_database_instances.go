@@ -162,7 +162,7 @@ func (s *server) handleDatabaseInstanceBindings(w http.ResponseWriter, r *http.R
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": code})
 		return
 	}
-	s.recordDatabaseBindingEvent(r, item, "created", "Database application binding created")
+	s.recordDatabaseBindingEvent(r, item, "created", "Database app connection created")
 	writeJSON(w, http.StatusCreated, map[string]any{"status": "created", "binding": item})
 }
 
@@ -208,7 +208,7 @@ func (s *server) handleDatabaseBindings(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": code})
 			return
 		}
-		s.recordDatabaseBindingEvent(r, item, "updated", "Database application binding updated")
+		s.recordDatabaseBindingEvent(r, item, "updated", "Database app connection updated")
 		writeJSON(w, http.StatusOK, map[string]any{"status": "updated", "binding": item})
 	case http.MethodDelete:
 		item, lookupErr := s.store.GetDatabaseBinding(r.Context(), id)
@@ -220,7 +220,7 @@ func (s *server) handleDatabaseBindings(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "database_binding_not_found"})
 			return
 		}
-		s.recordDatabaseBindingEvent(r, item, "deleted", "Database application binding deleted")
+		s.recordDatabaseBindingEvent(r, item, "deleted", "Database app connection deleted")
 		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})

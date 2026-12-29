@@ -30,7 +30,7 @@ const destinationGroups = [
     label: "Workspace",
     items: [
       { label: "Overview", detail: "Host resources and system health", href: "/", icon: SquaresFourIcon },
-      { label: "Applications", detail: "Browse applications and services", href: "/applications", icon: AppWindowIcon },
+      { label: "Projects", detail: "Browse projects and services", href: "/projects", icon: AppWindowIcon },
       { label: "Deployments", detail: "Build and release activity", href: "/deployments", icon: CloudArrowUpIcon },
       { label: "Observability", detail: "Metrics, logs, and runtime health", href: "/observability", icon: PulseIcon },
     ],
@@ -51,8 +51,8 @@ function applicationResourceItems(detail: { application: ApplicationDTO; service
   const application = detail.application
   const services = Array.isArray(detail.services) ? detail.services : []
   return [
-    { label: application.name, detail: application.description || "Application overview", href: "/applications/" + application.id, icon: AppWindowIcon },
-    ...services.map((service) => ({ label: service.name, detail: application.name + " service", href: "/applications/" + application.id + "/services/" + service.id, icon: CubeIcon })),
+    { label: application.name, detail: application.description || "Project overview", href: "/projects/" + application.id, icon: AppWindowIcon },
+    ...services.map((service) => ({ label: service.name, detail: application.name + " service", href: "/projects/" + application.id + "/services/" + service.id, icon: CubeIcon })),
   ]
 }
 
@@ -127,9 +127,9 @@ export function CommandSearch() {
             <CommandEmpty className="px-5 py-10 text-center">
               <MagnifyingGlassIcon className="mx-auto mb-3 text-muted-foreground" size={22} />
               <p className="text-xs font-semibold">No matching destination</p>
-              <p className="mt-1 text-[11px] text-muted-foreground">Try an application, deployment, or setting.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Try a project, deployment, or setting.</p>
             </CommandEmpty>
-            {resourceItems.length > 0 && <CommandGroup heading="Applications and services" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]">{resourceItems.map((item) => { const ItemIcon = item.icon; return <CommandItem key={item.href} value={item.label + " " + item.detail} onSelect={() => openDestination(item.href)} className="hf-command-item cursor-pointer rounded-lg px-2.5 py-2.5"><span className="hf-command-item-icon grid size-8 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground"><ItemIcon size={15} /></span><span className="min-w-0"><span className="block text-xs font-semibold">{item.label}</span><span className="hf-command-item-detail block truncate text-[10px] text-muted-foreground">{item.detail}</span></span></CommandItem> })}</CommandGroup>}
+            {resourceItems.length > 0 && <CommandGroup heading="Projects and services" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]">{resourceItems.map((item) => { const ItemIcon = item.icon; return <CommandItem key={item.href} value={item.label + " " + item.detail} onSelect={() => openDestination(item.href)} className="hf-command-item cursor-pointer rounded-lg px-2.5 py-2.5"><span className="hf-command-item-icon grid size-8 shrink-0 place-items-center rounded-lg border bg-card text-muted-foreground"><ItemIcon size={15} /></span><span className="min-w-0"><span className="block text-xs font-semibold">{item.label}</span><span className="hf-command-item-detail block truncate text-[10px] text-muted-foreground">{item.detail}</span></span></CommandItem> })}</CommandGroup>}
             {destinationGroups.map((group) => (
               <CommandGroup key={group.label} heading={group.label} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-2 [&_[cmdk-group-heading]]:pt-2 [&_[cmdk-group-heading]]:text-[10px] [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-[0.14em]">
                 {group.items.map((item) => {

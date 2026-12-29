@@ -36,7 +36,7 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "create_application_failed"})
 				return
 			}
-			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: item.ID, EventType: "application", Status: "created", Actor: "operator", Message: "Application created", Detail: item.Name})
+			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: item.ID, EventType: "application", Status: "created", Actor: "operator", Message: "Project created", Detail: item.Name})
 			writeJSON(w, http.StatusCreated, map[string]any{"status": "created", "application": item})
 		default:
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
@@ -321,7 +321,7 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "update_application_failed"})
 				return
 			}
-			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: item.ID, EventType: "application", Status: "updated", Actor: "operator", Message: "Application updated", Detail: item.Name})
+			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: item.ID, EventType: "application", Status: "updated", Actor: "operator", Message: "Project updated", Detail: item.Name})
 			writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "application": item})
 		case http.MethodDelete:
 			_, err := platformservices.DeleteApplicationAndRuntime(r.Context(), s.log, s.cfg, s.store, s.dockerClient, app.ID, s.routeNotifier)
@@ -329,7 +329,7 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusBadGateway, map[string]string{"status": "error", "error": publicAPIError(err, "delete_application_failed")})
 				return
 			}
-			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{EventType: "application", Status: "deleted", Actor: "operator", Message: "Application deleted", Detail: app.Name})
+			_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{EventType: "application", Status: "deleted", Actor: "operator", Message: "Project deleted", Detail: app.Name})
 			writeJSON(w, http.StatusOK, map[string]any{"status": "deleted"})
 		default:
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})

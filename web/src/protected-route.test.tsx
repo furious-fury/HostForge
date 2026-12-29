@@ -11,7 +11,7 @@ function Location() {
   return <div data-testid="location">{location.pathname + location.search}</div>
 }
 
-function renderProtected(initial = "/applications/app-1/services/service-1?environment=staging") {
+function renderProtected(initial = "/projects/app-1/services/service-1?environment=staging") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -37,7 +37,7 @@ describe("ProtectedRoute", () => {
     renderProtected()
     const location = await screen.findByTestId("location")
     expect(location.textContent).toContain("/login?returnTo=")
-    expect(decodeURIComponent(location.textContent || "")).toContain("/applications/app-1/services/service-1?environment=staging")
+    expect(decodeURIComponent(location.textContent || "")).toContain("/projects/app-1/services/service-1?environment=staging")
   })
 
   it("redirects when a later API request reports session expiry", async () => {

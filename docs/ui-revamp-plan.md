@@ -23,7 +23,7 @@ The menu has four groups. Each item opens a page you can work on.
 | Group | Item | Question it answers |
 |---|---|---|
 | **Workspace** | Overview | What is broken? What is running? |
-| | Applications | What is deployed here? |
+| | Projects | What is deployed here? |
 | | Databases | Is my data running and backed up? |
 | | Domains | Which addresses work? |
 | **History** | Deployments | What shipped, and did it work? |
@@ -42,40 +42,41 @@ The menu has four groups. Each item opens a page you can work on.
 - The whole menu fits on a screen 900 px high without scrolling.
 - It folds down to icons on desktop. The browser remembers the choice.
 - Below the menu: server health, the version, "Update available" (G13), the theme switcher and Sign out.
-- On a phone, the bottom bar has Overview, Apps, Activity and More. More opens the full menu.
+- On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
 
 **Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, Sandboxes in Workspace, and Sign-in in Settings.
 
 **Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
-An application has environments. An environment has services and databases. A service has deployments.
+**The names.** A project has environments. An environment has services. A service is an app or a database. A service has deployments.
+The API and the database still say "application" for a project. Never show that word on a screen.
 Production and Staging are a switch at the top of the page, not separate pages.
 
 ### Addresses
 
-`:app`, `:env` and `:svc` are IDs for now, because the server has no short names for applications and services (G10).
+`:project`, `:env` and `:svc` are IDs for now, because the server has no short names for projects and services (G10).
 
 | New address | Screen | Replaces |
 |---|---|---|
 | `/login` | 1 Sign in | same |
 | `/setup` | 2 Setup | `/onboarding` |
 | `/` | 3 Overview | same |
-| `/apps` | 4 Applications | `/applications` |
-| `/apps/new` | 5 New application | `/applications/new` |
-| `/apps/:app/:env` | 6 Application | `/applications/:id`, `.../services` |
-| `/apps/:app/:env/domains` | 7 Application domains | `/applications/:id/domains` |
-| `/apps/:app/:env/variables` | 8 Application variables | `/applications/:id/environment` |
-| `/apps/:app/:env/settings` | 9 Application settings | `/applications/:id/settings` |
-| `/apps/:app/:env/new` | 10 Add a service | `.../services/new` |
-| `/apps/:app/:env/new/database` | 11 Add a database | `.../services/new` |
-| `/apps/:app/:env/:svc` | 12 Service, or 20 Database | `.../services/:id` |
-| `/apps/:app/:env/:svc/deployments` | 13 Deployments | `.../deployments` |
-| `/apps/:app/:env/:svc/deployments/:dep` | 14 Deployment | `/deployments/:id` |
-| `/apps/:app/:env/:svc/logs` | 15 Logs | `.../logs` |
-| `/apps/:app/:env/:svc/metrics` | 16 Metrics | `.../metrics` |
-| `/apps/:app/:env/:svc/variables` | 17 Variables | `.../environment` |
-| `/apps/:app/:env/:svc/domains` | 18 Domains | `.../domains` |
-| `/apps/:app/:env/:svc/settings` | 19 Service settings | `.../settings` |
+| `/projects` | 4 Projects | `/applications` |
+| `/projects/new` | 5 New project | `/applications/new` |
+| `/projects/:project/:env` | 6 Project | `/applications/:id`, `.../services` |
+| `/projects/:project/:env/domains` | 7 Project domains | `/applications/:id/domains` |
+| `/projects/:project/:env/variables` | 8 Project variables | `/applications/:id/environment` |
+| `/projects/:project/:env/settings` | 9 Project settings | `/applications/:id/settings` |
+| `/projects/:project/:env/new` | 10 Add a service | `.../services/new` |
+| `/projects/:project/:env/new/database` | 11 Add a database | `.../services/new` |
+| `/projects/:project/:env/:svc` | 12 Service, or 20 Database | `.../services/:id` |
+| `/projects/:project/:env/:svc/deployments` | 13 Deployments | `.../deployments` |
+| `/projects/:project/:env/:svc/deployments/:dep` | 14 Deployment | `/deployments/:id` |
+| `/projects/:project/:env/:svc/logs` | 15 Logs | `.../logs` |
+| `/projects/:project/:env/:svc/metrics` | 16 Metrics | `.../metrics` |
+| `/projects/:project/:env/:svc/variables` | 17 Variables | `.../environment` |
+| `/projects/:project/:env/:svc/domains` | 18 Domains | `.../domains` |
+| `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
 | `/observability` | 22 Observability | same |
 | `/settings/address`, `/settings/github`, `/settings/general` | 23 Settings | `/settings` |
@@ -85,7 +86,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/backups` | 27 Backups | part of `/settings` |
 | `/health` | 28 Health | `/status` |
 
-Old addresses redirect to the new ones. `/apps/:app` goes to its production environment.
+Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
 `/settings` opens Address. `/docs` goes away, and General links to the documentation site.
 
 ## Rules for every screen
@@ -144,27 +145,27 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 5. **Server.** CPU, memory and disk now, with CPU history.
 6. **Setup.** One line with "Continue setup", until it is done.
 
-**Must not:** show totals nobody acts on, such as "12 applications".
+**Must not:** show totals nobody acts on, such as "12 projects".
 
 **Empty:** one button to deploy the first app.
 **Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4).
 
 ---
 
-## Applications
+## Projects
 
-### 4. Applications
+### 4. Projects
 
-**Job:** find an application and see if it is healthy.
+**Job:** find a project and see if it is healthy.
 
 **Must have**
 - Name, health for each environment, last deploy, number of services and domains.
-- Search. A filter for archived applications.
-- "New application".
+- Search. A filter for archived projects.
+- "New project".
 
 **Phone:** made for. **Server:** ready.
 
-### 5. New application
+### 5. New project
 
 **Job:** name it and move on.
 
@@ -175,21 +176,21 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Phone:** works. **Server:** ready.
 
-### 6. Application
+### 6. Project
 
-**Job:** see everything in one environment of this application.
+**Job:** see everything in one environment of this project.
 
 **Must have**
 - The environment switch.
 - Services: what each does now, last deploy, address.
 - Databases: what each does now, last backup, which services use it.
-- "Add", with two choices: service or database.
+- "Add service", with two choices: app or database.
 - Tabs: Overview, Domains, Variables, Settings.
 
 **Empty:** one button to add the first service.
 **Phone:** made for. **Server:** ready.
 
-### 7. Application domains
+### 7. Project domains
 
 **Job:** see and manage every domain in this environment.
 
@@ -197,7 +198,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Phone:** works. **Server:** ready.
 
-### 8. Application variables
+### 8. Project variables
 
 **Job:** manage variables shared by every service in this environment.
 
@@ -205,7 +206,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Phone:** works. **Server:** ready.
 
-### 9. Application settings
+### 9. Project settings
 
 **Job:** rename, archive or delete.
 
@@ -437,7 +438,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 **Must have**
 - One list, newest first: settings changes, domain changes, backups and database work.
 - Not deployments. Those have their own page, and a link to it here.
-- Filters: application, service, type, result and dates. They stay in the page address.
+- Filters: project, service, type, result and dates. They stay in the page address.
 - Each row opens the thing it is about.
 
 **Must not:** show who did it, until there are real users.
@@ -475,10 +476,10 @@ Three pages, each with its own menu item.
 **Job:** see that every database runs and has a fresh backup.
 
 **Must have**
-- Name, engine, application, environment, what it does now, storage used, last backup.
+- Name, engine, project, environment, what it does now, storage used, last backup.
 - A warning on a database with no backup schedule.
 - Search, and a filter for the engine.
-- "Add database" asks which application it is for, then opens screen 11.
+- "Add database" asks which project it is for, then opens screen 11.
 - Outside access: the state of the PostgreSQL gateway, its certificate, turn on, remove.
 - Deleted databases that can still be restored, with the days left.
 
@@ -498,12 +499,12 @@ Three pages, each with its own menu item.
 
 ### 26. All deployments
 
-**Job:** see what shipped across every application.
+**Job:** see what shipped across every project.
 
 **Must have**
 - Running and waiting deploys at the top.
-- Service, application, environment, result, commit, what started it, when, how long it took, and a link to the log.
-- Filters: application, service, environment, result, what started it, branch and dates. They stay in the page address.
+- Service, project, environment, result, commit, what started it, when, how long it took, and a link to the log.
+- Filters: project, service, environment, result, what started it, branch and dates. They stay in the page address.
 
 **Phone:** made for. **Server:** ready. G2 adds commit messages.
 
@@ -538,7 +539,7 @@ Three pages, each with its own menu item.
 **Must have**
 - The menu from [The map](#the-map), with the server name on top.
 - A count on Deployments while something runs.
-- Search with `Ctrl K`: every application, service, database, setting, and the actions Deploy and Logs.
+- Search with `Ctrl K`: every project, service, database, setting, and the actions Deploy and Logs.
 - The theme switcher, and Sign out.
 - A clear message when the server does not answer, and when it is back.
 - Page not found, with a way back.
@@ -560,7 +561,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
 | **G8** | The request ID in every error answer | All screens |
 | **G9** | One list of events, backups and database work | Activity |
-| **G10** | Short names for applications and services in addresses | All addresses |
+| **G10** | Short names for projects and services in addresses | All addresses |
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | One request for every database, every domain and every backup schedule | All databases, All domains, Backups |
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
@@ -576,11 +577,11 @@ Each step is one pull request or a few small ones. The app works after every ste
 3. **Deployment and service** (12 to 14, 26), with G2.
 4. **The other service tabs** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
-6. **Applications** (4 to 10).
+6. **Projects** (4 to 10).
 7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
-10. **Clean up.** Delete old screens, old styles and the lint exception list.
+10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step: they use the accent for main buttons, and the new system does not.
 

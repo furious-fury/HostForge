@@ -260,7 +260,7 @@ func TestApplicationDeleteRecordsDurableEvent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(events) != 1 || events[0].Message != "Application deleted" || events[0].Status != "deleted" || events[0].Detail != application.Name {
+	if len(events) != 1 || events[0].Message != "Project deleted" || events[0].Status != "deleted" || events[0].Detail != application.Name {
 		t.Fatalf("unexpected application deletion events: %#v", events)
 	}
 }

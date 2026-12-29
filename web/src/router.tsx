@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react"
-import { useLocation } from "react-router-dom"
+import { Navigate, useLocation } from "react-router-dom"
 
 import { ProtectedRoute } from "@/protected-route"
 
@@ -15,7 +15,11 @@ function RouteLoading() {
 }
 
 export default function AppRouter() {
-  const { pathname } = useLocation()
+  const { pathname, search, hash } = useLocation()
+
+  // Projects were called applications before. Old bookmarks still work.
+  const oldPath = pathname.match(/^\/applications(\/.*)?$/)
+  if (oldPath) return <Navigate replace to={{ pathname: "/projects" + (oldPath[1] || ""), search, hash }} />
 
   if (PartsPage && pathname === "/dev/parts") return <Suspense fallback={<RouteLoading />}><PartsPage /></Suspense>
 

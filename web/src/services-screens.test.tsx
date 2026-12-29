@@ -107,7 +107,7 @@ describe("add service", () => {
 
     renderScreen()
 
-    await user.click(await screen.findByRole("button", { name: /configure service/i }))
+    await user.click(await screen.findByRole("button", { name: /configure app/i }))
     expect(await screen.findByText("No active GitHub installation")).toBeInTheDocument()
     expect(screen.getByRole("link", { name: "Configure GitHub App" })).toHaveAttribute("href", "/onboarding")
   })
@@ -181,7 +181,7 @@ describe("add service", () => {
     renderScreen()
     await user.click(await screen.findByRole("button", { name: /configure database/i }))
 
-    expect(await screen.findByText("A service with this name already exists in this application. Choose a different name.")).toBeInTheDocument()
+    expect(await screen.findByText("A service with this name already exists in this project. Choose a different name.")).toBeInTheDocument()
     expect(screen.getByLabelText("Service name")).toHaveAttribute("aria-invalid", "true")
     expect(screen.getByRole("button", { name: /^create database$/i })).toBeDisabled()
   })
@@ -196,7 +196,7 @@ describe("add service", () => {
     await user.click(await screen.findByRole("button", { name: /configure database/i }))
     await user.click(await screen.findByRole("button", { name: /^create database$/i }))
 
-    expect(await screen.findByText("A service named “database” already exists in this application. Choose a different service name.")).toBeInTheDocument()
+    expect(await screen.findByText("A service named “database” already exists in this project. Choose a different service name.")).toBeInTheDocument()
   })
 
   it("creates a deployable service and starts its first deployment", async () => {
@@ -218,7 +218,7 @@ describe("add service", () => {
     } })
 
     renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure service/i }))
+    await user.click(await screen.findByRole("button", { name: /configure app/i }))
     expect(await screen.findByText(/Ready to deploy/)).toBeInTheDocument()
     expect(screen.getByLabelText("Service name")).toHaveValue("payments")
     await user.click(screen.getByRole("button", { name: "Create and deploy" }))
@@ -243,7 +243,7 @@ describe("add service", () => {
     vi.spyOn(api, "deploy").mockRejectedValue(new APIError(503, "docker_unavailable"))
 
     renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure service/i }))
+    await user.click(await screen.findByRole("button", { name: /configure app/i }))
     await screen.findByText(/Ready to deploy/)
     await user.clear(screen.getByLabelText("Service name"))
     await user.type(screen.getByLabelText("Service name"), "API")
@@ -259,7 +259,7 @@ describe("add service", () => {
 
     renderScreen()
 
-    expect(await screen.findByText("Application service")).toBeInTheDocument()
+    expect(await screen.findByText("App")).toBeInTheDocument()
     expect(screen.getByText("Database")).toBeInTheDocument()
     expect(screen.getByText("Cron job")).toBeInTheDocument()
     expect(screen.getAllByText("Planned")).toHaveLength(1)
