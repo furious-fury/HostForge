@@ -571,7 +571,7 @@ G1 and G2 come first. They change what people see on day one.
 
 Each step is one pull request or a few small ones. The app works after every step.
 
-1. **Foundation.** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
+1. **Foundation (done).** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
 2. **Menu, search and Overview** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
 3. **Deployment and service** (12 to 14, 26), with G2.
 4. **The other service tabs** (15 to 19).
