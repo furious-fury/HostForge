@@ -26,6 +26,8 @@ https() {
   curl --silent --show-error --insecure --max-time 20 "$@" "https://$(env_value HOSTFORGE_BOOTSTRAP_PUBLIC_IP)${path}"
 }
 
+running() { [[ "$(docker inspect -f '{{.State.Running}}' "$1" 2>/dev/null)" == true ]]; }
+
 status_of() { https "$@" --output /dev/null --write-out '%{http_code}'; }
 
 prepare() {
@@ -59,20 +61,24 @@ UNIT
 }
 
 # install_hostforge runs the documented command on a terminal and types the
-# admin secret when asked. Any other question, or a long silence, fails.
+# admin secret when asked. Any other question, or a long silence, fails. With
+# settings kept from an earlier install, the secret must not be asked for.
 install_hostforge() {
-  local command
+  local command kept=no
+  [[ -f "${ENV_FILE}" ]] && kept=yes
   case "$1" in
     source) command="cat ${E2E}/bootstrap.sh | sudo bash -s -- --from-source" ;;
     release) command="curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash" ;;
     *) fail "unknown install mode $1" ;;
   esac
-  python3 - "${command}" "${SECRET_FILE}" <<'PYTHON'
+  python3 - "${command}" "${SECRET_FILE}" "${kept}" <<'PYTHON'
 import os, pty, re, select, sys
 
-command, secret_file = sys.argv[1:]
+command, secret_file, kept = sys.argv[1:]
 secret = open(secret_file, "rb").read().strip() + b"\n"
 answers = [b"Choose HostForge admin login secret", b"Confirm HostForge admin login secret"]
+if kept == "yes":
+    answers = []
 
 pid, terminal = pty.fork()
 if pid == 0:
@@ -98,7 +104,7 @@ while True:
         answers.pop(0)
         os.write(terminal, secret)
         recent = b""
-    elif re.search(rb"\([yY]/[nN]\) ?$|\[[yY]/[nN]\] ?$", recent):
+    elif re.search(rb"\([yY]/[nN]\) ?$|\[[yY]/[nN]\] ?$|login secret[^\n]*: $", recent):
         give_up("the installer asked an unexpected question")
 
 status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
@@ -140,10 +146,15 @@ check() {
 
   [[ "$(stat -c '%U:%G %a' "${ENV_FILE}")" == "root:hostforge 640" ]] || fail "${ENV_FILE} is not private"
   ufw status | grep -q '^Status: active' || fail "the firewall is off"
-  # Everything that listens beyond loopback must be SSH or Caddy.
+  # Everything that listens beyond loopback must be SSH, Caddy, or the
+  # database gateway once a phase below has started one.
   listeners="$(ss -H -ltnp | awk '$4 !~ /^(127\.|\[::1\])/' | grep -v '"caddy"\|"sshd"\|:22 ' || true)"
+  if running e2e-gateway; then
+    listeners="$(grep -v ':5432 ' <<<"${listeners}" || true)"
+  fi
   [[ -z "${listeners}" ]] || fail "unexpected public listeners: ${listeners}"
 
+  [[ "${1:-}" != --no-deploy ]] || return 0
   # Two real deploys, as the service user, with the configuration and the
   # build tools that the installer set up.
   rm -rf /var/lib/hostforge/e2e
@@ -158,9 +169,89 @@ check() {
   rm -rf /var/lib/hostforge/e2e
 }
 
+# deploy_leftovers starts what a used server has: an application, a database
+# with its volume, and the database gateway, labelled the way HostForge labels
+# them. It also starts a container and volume that are not HostForge's.
+deploy_leftovers() {
+  local image managed="dev.hostforge.managed=true" type="dev.hostforge.resource-type"
+  image="$(docker image ls -q moby/buildkit | head -n1)"
+  start() { docker run -d --init --restart unless-stopped --entrypoint sleep "$@" "${image}" infinity >/dev/null; }
+  docker volume create --label "${managed}" --label "${type}=database-volume" hostforge-db-e2e >/dev/null
+  docker network create --label "${managed}" --label "${type}=environment-network" hostforge-env-e2e >/dev/null
+  start --name e2e-app --label "${managed}" --label "${type}=application-container" --network hostforge-env-e2e
+  start --name e2e-database --label "${managed}" --label "${type}=database-container" -v hostforge-db-e2e:/data
+  start --name e2e-gateway --label "${managed}" --label "${type}=database-gateway-container" \
+    --label dev.hostforge.database-gateway-engine=postgresql -p 5432:5432
+  start --name unrelated -v unrelated-data:/data
+  docker tag "${image}" hostforge/e2e:leftover
+  docker exec e2e-database sh -c 'echo precious >/data/file'
+  sqlite3 /var/lib/hostforge/hostforge.db 'SELECT hex(canary_ct) FROM encryption_canary' >/root/e2e-canary
+}
+
+uninstall() {
+  cd /opt/hostforge
+  ./scripts/uninstall.sh --yes "$@" 2>&1 | tee /root/e2e-uninstall.log
+}
+
+problems=0
+problem() {
+  echo "FAIL: $*" >&2
+  problems=$((problems + 1))
+}
+
+# check_removed holds for every uninstall: HostForge itself is gone, and
+# nothing that belongs to someone else is broken.
+check_removed() {
+  local path
+  for path in /etc/systemd/system/hostforge-server.service /etc/systemd/system/buildkitd.service \
+    /usr/local/bin/hostforge-server /usr/local/bin/railpack /usr/local/bin/buildctl \
+    /opt/hostforge; do
+    [[ ! -e "${path}" ]] || problem "${path} is still there"
+  done
+  [[ -z "$(ss -H -ltn 'sport = :8080')" ]] || problem "something still listens on 8080"
+  running unrelated || problem "a container that is not HostForge's was stopped"
+  docker volume inspect unrelated-data >/dev/null 2>&1 || problem "a volume that is not HostForge's is gone"
+  grep -q precious "$(docker volume inspect -f '{{.Mountpoint}}' hostforge-db-e2e 2>/dev/null)/file" 2>/dev/null ||
+    problem "the database volume is gone"
+  if curl -sk --max-time 5 -o /dev/null "https://$(curl -4fsS https://api.ipify.org)/"; then
+    problem "Caddy still serves the HostForge address"
+  fi
+  systemctl restart caddy || problem "Caddy no longer starts"
+}
+
+check_uninstalled() {
+  check_removed
+  for path in /etc/hostforge /var/lib/hostforge /etc/caddy/hostforge.d; do
+    [[ ! -e "${path}" ]] || problem "${path} is still there"
+  done
+  ! getent passwd hostforge >/dev/null || problem "the hostforge user is still there"
+  [[ -z "$(docker ps -aq --filter label=dev.hostforge.managed=true)" ]] || problem "HostForge containers are still there"
+  [[ -z "$(docker network ls -q --filter label=dev.hostforge.managed=true)" ]] || problem "HostForge networks are still there"
+  [[ -z "$(docker image ls -q --filter 'reference=hostforge/*')" ]] || problem "images of deployed applications are still there"
+  grep -q hostforge-db-e2e /root/e2e-uninstall.log || problem "uninstall did not name the database volume it kept"
+  [[ "${problems}" -eq 0 ]]
+}
+
+# With --keep-data, everything a later install needs to carry on must stay.
+check_kept() {
+  check_removed
+  grep -q '^HOSTFORGE_ENV_ENCRYPTION_KEY=.' "${ENV_FILE}" || problem "the key that decrypts the kept data is gone"
+  cmp -s /root/e2e-canary <(sqlite3 /var/lib/hostforge/hostforge.db 'SELECT hex(canary_ct) FROM encryption_canary') ||
+    problem "the kept database changed or is gone"
+  [[ "$(stat -c %U /var/lib/hostforge/hostforge.db)" == hostforge ]] || problem "the kept data has no owner"
+  for name in e2e-app e2e-database e2e-gateway; do
+    running "${name}" || problem "${name} was stopped"
+  done
+  [[ "${problems}" -eq 0 ]]
+}
+
 case "${1:-}" in
   prepare) prepare ;;
   install) install_hostforge "${2:-}" ;;
-  check) check ;;
+  check) check "${@:2}" ;;
+  deploy_leftovers) deploy_leftovers ;;
+  uninstall) uninstall "${@:2}" ;;
+  check_uninstalled) check_uninstalled ;;
+  check_kept) check_kept ;;
   *) fail "unknown phase ${1:-}" ;;
 esac

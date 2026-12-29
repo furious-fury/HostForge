@@ -30,6 +30,10 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **Uninstalling removes deployed applications and database containers.**
+  They used to keep running without a word about it. Database volumes are
+  never deleted; the script prints their names. With `--keep-data`, the
+  containers stay and keep running.
 - **Visitors no longer get a 502 while a deploy switches versions.** The
   old container used to be removed right after HostForge asked Caddy to
   switch, a moment before Caddy did, so requests in between got a 502. A
@@ -67,6 +71,14 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **HostForge can be uninstalled and installed again on the same server.**
+  The documented uninstall command failed with "permission denied".
+  Uninstalling left Caddy with a configuration it could not start from. A
+  second install stopped to ask about a key file from the first one.
+- **`uninstall.sh --keep-data` keeps the data usable.** It used to delete the
+  encryption key, so the next install could not start on the kept database
+  and its secrets were lost. It now keeps `/etc/hostforge` and the service
+  user too.
 - **A deploy no longer starts when the disk is nearly full.**
   `HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES` was validated but never compared
   with free space, so a build could fill the disk that also holds the

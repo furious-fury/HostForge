@@ -5,16 +5,19 @@
 # an interruption is safe.
 #
 # Does NOT touch Docker, Node, Caddy, fail2ban, or other packages
-# bootstrap-ubuntu.sh installs -- those are shared system packages, and
-# bootstrap-ubuntu.sh reconfigures Caddy's Caddyfile unconditionally on
-# every run anyway. This only removes what is specifically HostForge's.
+# bootstrap-ubuntu.sh installs -- those are shared system packages. This only
+# removes what is specifically HostForge's: that includes the containers of
+# deployed applications and databases, but never a database's volume.
 #
 # Usage:
 #   sudo HF_CONFIRM_UNINSTALL=UNINSTALL ./scripts/uninstall.sh
 #   sudo ./scripts/uninstall.sh --yes [--keep-data] [--keep-user]
 #
-# --keep-data   Leave /var/lib/hostforge (the sqlite database, worktrees,
-#               build artifacts, and deploy logs) in place.
+# --keep-data   Leave everything a later install needs to carry on: the data
+#               directory (sqlite database, worktrees, build artifacts and
+#               deploy logs), /etc/hostforge with the key that decrypts it,
+#               the hostforge user that owns it, and the application and
+#               database containers, which keep running.
 # --keep-user   Leave the hostforge system user/group in place.
 set -uo pipefail
 
@@ -70,10 +73,11 @@ KEEP_USER=0
 for arg in "$@"; do
   case "$arg" in
     --yes|-y) CONFIRM="UNINSTALL" ;;
-    --keep-data) KEEP_DATA=1 ;;
+    # The kept files belong to the user, so it has to stay with them.
+    --keep-data) KEEP_DATA=1; KEEP_USER=1 ;;
     --keep-user) KEEP_USER=1 ;;
     -h|--help)
-      sed -n '1,20p' "$0" | sed -n '/^# /s/^# //p'
+      sed -n '1,23p' "$0" | sed -n '/^# /s/^# //p'
       exit 0
       ;;
     *)
@@ -88,7 +92,7 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 if [[ "${CONFIRM}" != "UNINSTALL" ]]; then
-  echo "error: this stops HostForge and deletes its systemd units, /etc/hostforge, and (unless --keep-data) ${DATA_DIR}." >&2
+  echo "error: this stops HostForge and deletes its systemd units and, unless --keep-data, ${DATA_DIR}, /etc/hostforge, and the containers of every deployed application and database." >&2
   echo "rerun with --yes, or HF_CONFIRM_UNINSTALL=UNINSTALL $0" >&2
   exit 1
 fi
@@ -109,13 +113,33 @@ docker volume rm hostforge-buildkit 2>/dev/null || true
 
 systemctl daemon-reload 2>/dev/null || true
 
+kept_volumes=""
+if ! docker info >/dev/null 2>&1; then
+  echo "warning: Docker is not answering; HostForge's containers were not checked." >&2
+elif [[ "${KEEP_DATA}" -eq 1 ]]; then
+  echo "==> Keeping application and database containers (--keep-data)"
+else
+  echo "==> Removing application and database containers"
+  managed="label=dev.hostforge.managed=true"
+  # Stopped first, with time to spare: a database must finish writing.
+  docker ps -q --filter "${managed}" | xargs -r docker stop --time 60 >/dev/null
+  docker ps -aq --filter "${managed}" | xargs -r docker rm -fv >/dev/null
+  docker network ls -q --filter "${managed}" | xargs -r docker network rm >/dev/null
+  docker image ls --filter 'reference=hostforge/*' --format '{{.Repository}}:{{.Tag}}' | xargs -r docker image rm >/dev/null
+  kept_volumes="$(docker volume ls -q --filter "${managed}")"
+fi
+
 echo "==> Removing HostForge binaries and Railpack/BuildKit helpers"
 rm -f "${PREFIX}/bin/hostforge-server"
 rm -f /usr/local/bin/railpack /usr/local/bin/buildctl
 rm -rf /usr/local/lib/hostforge
 
-echo "==> Removing /etc/hostforge (secrets, config)"
-rm -rf /etc/hostforge
+if [[ "${KEEP_DATA}" -eq 1 ]]; then
+  echo "==> Keeping /etc/hostforge (--keep-data): its key decrypts the kept data"
+else
+  echo "==> Removing /etc/hostforge (secrets, config)"
+  rm -rf /etc/hostforge
+fi
 
 # The install tree: a source checkout, or the release tree the bootstrapper
 # unpacks. Leaving it behind means the next install silently starts from
@@ -134,14 +158,28 @@ else
 fi
 
 echo "==> Removing HostForge's Caddy routes"
-rm -f /etc/caddy/hostforge.d/control-plane.caddy /etc/caddy/hostforge.d/routes.caddy
-rmdir /etc/caddy/hostforge.d 2>/dev/null || true
-# Caddy itself, and any non-HostForge Caddyfile content, is left alone.
-# bootstrap-ubuntu.sh overwrites /etc/caddy/Caddyfile unconditionally on
-# every run, so there is nothing to restore here.
+# Caddy itself, and any non-HostForge Caddyfile content, is left alone. Caddy
+# refuses to start when an imported file is missing, so the imports go together
+# with the files. The kept settings still name the files, so with --keep-data
+# both stay and the files are emptied.
+if [[ "${KEEP_DATA}" -eq 1 ]]; then
+  for snippet in /etc/caddy/hostforge.d/control-plane.caddy /etc/caddy/hostforge.d/routes.caddy; do
+    [[ ! -f "${snippet}" ]] || : >"${snippet}"
+  done
+else
+  rm -f /etc/caddy/hostforge.d/control-plane.caddy /etc/caddy/hostforge.d/routes.caddy
+  rmdir /etc/caddy/hostforge.d 2>/dev/null || true
+  sed -i -E \
+    -e '\#^[[:space:]]*import[[:space:]]+/etc/caddy/hostforge\.d/(control-plane|routes)\.caddy[[:space:]]*$#d' \
+    -e '/^# HostForge control-plane and deployment routes are managed in writable imports\.$/d' \
+    /etc/caddy/Caddyfile 2>/dev/null || true
+fi
+if systemctl is-active --quiet caddy && ! systemctl reload caddy; then
+  echo "warning: Caddy could not reload /etc/caddy/Caddyfile; it still serves the old routes." >&2
+fi
 
 if [[ "${KEEP_USER}" -eq 1 ]]; then
-  echo "==> Keeping the hostforge system user (--keep-user)"
+  echo "==> Keeping the hostforge system user"
 else
   echo "==> Removing the hostforge system user and group"
   userdel hostforge 2>/dev/null || true
@@ -161,3 +199,18 @@ HostForge removed. Docker, Node.js, Caddy, and fail2ban were left installed
 Re-install with:
   curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash
 EOF
+
+if [[ "${KEEP_DATA}" -eq 1 ]]; then
+  cat <<'EOF'
+
+Your data, settings and secrets were kept. Applications and databases are
+still running, but no domain reaches them until HostForge is installed again.
+EOF
+elif [[ -n "${kept_volumes}" ]]; then
+  cat <<EOF
+
+These volumes still hold the contents of your databases:
+${kept_volumes}
+Delete one for good with: docker volume rm NAME
+EOF
+fi

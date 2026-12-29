@@ -29,7 +29,21 @@ environment-file template when one does not already exist. Configure secrets in
 `/etc/hostforge/hostforge.env`; never commit that file.
 
 Upgrades and rollbacks are covered in [the VPS update runbook](./vps-update.md).
-Removing an installation is `sudo ./scripts/uninstall.sh --yes`.
+
+### Uninstalling
+
+```bash
+cd /opt/hostforge
+sudo ./scripts/uninstall.sh --yes
+```
+
+This removes HostForge, its settings and data, and the containers of every
+deployed application and database. Database volumes stay, and the script prints
+their names. Docker, Caddy and other shared packages stay installed.
+
+Add `--keep-data` to install again later and carry on. It keeps the data, the
+settings and the encryption key, and leaves applications and databases running.
+No domain reaches them until HostForge is installed again.
 
 See [`scripts/hostforge-server.env.example`](../scripts/hostforge-server.env.example)
 for the configuration reference, including disabled-by-default Railpack/BuildKit
