@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"log/slog"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -51,6 +52,9 @@ type Reconciler struct {
 	// livePorts are the upstream ports in the configuration Caddy last
 	// accepted. Separate from mu, which is held for a whole pass.
 	livePorts atomic.Pointer[map[int]struct{}]
+
+	// httpBlocked is set when Caddy could not open the plain HTTP port.
+	httpBlocked bool
 }
 
 // RoutesTo reports whether Caddy is sending requests to hostPort. It never
@@ -187,7 +191,7 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		}
 		candidates = append(candidates, reconcileCandidate{
 			id:                  dr.ID,
-			route:               caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort},
+			route:               r.routeFor(ctx, dr),
 			definitionUpdatedAt: dr.DefinitionUpdatedAt,
 		})
 	}
@@ -235,6 +239,15 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 			r.lastHash = sha256Hex(renderCandidates(candidates, certificateDomains))
 			r.log.Info("caddy reconcile complete", "routes", len(candidates), "applied", syncRes.Applied, "quarantined", len(quarantinedIDs))
 			return Result{Applied: syncRes.Applied, Routes: len(candidates)}, nil
+		}
+
+		// Something else owns the HTTP port. Without this, one sslip.io
+		// address would stop every HTTPS route from updating. HTTP stays off
+		// until HostForge restarts.
+		if !r.httpBlocked && strings.Contains(syncErr.Error(), "address already in use") && dropHTTP(candidates) {
+			r.httpBlocked = true
+			r.log.Warn("another program uses the HTTP port; sslip.io addresses work only over HTTPS", "error", syncErr)
+			continue
 		}
 
 		culprit, ok := worstOffender(candidates)

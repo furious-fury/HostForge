@@ -1083,7 +1083,7 @@ The fix is not a single mechanism. It is a **tiered model** where the zero-confi
 
 | Tier | Operator setup | Hostname shape | Issuance | Ephemeral capacity |
 | --- | --- | --- | --- | --- |
-| **0 — default** | none | `web-myapp-198-51-100-7.sslip.io` | HTTP-01 | Slot pool |
+| **0 — default** | none | `web-myapp.198-51-100-7.sslip.io` | HTTP-01 | Slot pool |
 | **1 — platform domain** | wildcard `A` record | `web-myapp.apps.example.com` | HTTP-01 | Slot pool |
 | **2 — platform domain + DNS token** | `A` record + DNS API token | `pr-42-web-myapp.apps.example.com` | One wildcard, DNS-01 | Unlimited |
 | **custom domains** | user points their own DNS | `myapp.com`, `staging.myapp.com` | HTTP-01, user's own rate-limit bucket | n/a |
@@ -1093,6 +1093,8 @@ Custom domains are available at every tier and are independent of the platform d
 ### 22.3 Tier 0 — sslip.io by default
 
 `sslip.io` is a public DNS service that resolves any hostname containing an embedded IP to that IP. It supports **dash notation with arbitrary label prefixes**, so `web-myapp-198-51-100-7.sslip.io` resolves to `198.51.100.7`.
+
+**Correction, 2026-12-29:** HostForge puts a dot before the address: `web-myapp.198-51-100-7.sslip.io`. sslip.io uses the first address it finds, so with a dash an application named `2` gives `web-2-198-51-100-7.sslip.io`, which resolves to `2.198.51.100`: somebody else's server.
 
 This is the same default Dokploy ships, and it is the right one:
 

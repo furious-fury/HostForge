@@ -32,14 +32,20 @@ func (s *Store) MarkGitHubAppComplete(ctx context.Context) error {
 	return err
 }
 
-// CompleteOnboarding records the permanent ingress only after the caller has validated and reloaded it.
+// CompleteOnboarding records the permanent ingress only after the caller has
+// validated and reloaded it, and moves generated addresses beneath it.
 func (s *Store) CompleteOnboarding(ctx context.Context, domain string) error {
 	d := strings.ToLower(strings.TrimSpace(domain))
 	if d == "" {
 		return fmt.Errorf("platform domain is required")
 	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
 	now := time.Now().UTC().Format(time.RFC3339)
-	res, err := s.db.ExecContext(ctx, `
+	res, err := tx.ExecContext(ctx, `
 		UPDATE onboarding_state
 		SET github_app_complete=1,platform_domain=?,permanent_ingress_complete=1,bootstrap_complete=1,completed_at=?,updated_at=?
 		WHERE id=1 AND (github_app_complete=1 OR EXISTS(SELECT 1 FROM github_app WHERE id=1))`,
@@ -54,7 +60,20 @@ func (s *Store) CompleteOnboarding(ctx context.Context, domain string) error {
 	if n != 1 {
 		return fmt.Errorf("github app must be completed first")
 	}
-	return nil
+	// Addresses generated before now are under sslip.io. A custom domain may
+	// already hold the new name; that address is dropped, and the caller's
+	// EnsureActivePlatformServiceDomains generates another.
+	if _, err := tx.ExecContext(ctx, `
+		UPDATE OR IGNORE domains
+		SET domain_name=substr(domain_name,1,instr(domain_name,'.')) || ?,
+		    ssl_status='PENDING',last_cert_message='',cert_checked_at='',updated_at=?,definition_updated_at=?
+		WHERE kind='platform' AND domain_name NOT LIKE ?`, d, now, nowDefinitionStamp(), "%."+d); err != nil {
+		return fmt.Errorf("move generated domains: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM domains WHERE kind='platform' AND domain_name NOT LIKE ?`, "%."+d); err != nil {
+		return fmt.Errorf("drop conflicting generated domains: %w", err)
+	}
+	return tx.Commit()
 }
 
 // UpdatePlatformDomain changes the control-plane hostname and preserves every

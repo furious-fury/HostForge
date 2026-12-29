@@ -413,7 +413,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		return DeployResult{}, err
 	}
 
-	platformDomain, platformDomainCreated, err := store.EnsurePlatformServiceDomain(ctx, job.Target.Application.ID, job.Target.Environment.ID, job.Target.Service.ID)
+	platformDomain, platformDomainCreated, err := store.EnsurePlatformServiceDomain(ctx, cfg.SslipDomain(), job.Target.Application.ID, job.Target.Environment.ID, job.Target.Service.ID)
 	if err != nil {
 		e := ErrCode("platform_domain_provision_failed", err)
 		markFailed(e)

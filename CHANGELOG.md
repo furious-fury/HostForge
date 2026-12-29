@@ -9,6 +9,23 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
+### Added
+
+- **Apps get a working address without a domain.** Until a platform domain is
+  registered, each deployed app gets a free `sslip.io` address that contains
+  the server's IP, such as `web-shop.198-51-100-7.sslip.io` (ADR-0002 §22.3).
+  It stays the same across deploys. Everyone who uses `sslip.io` shares one
+  certificate limit, so the app opens over HTTP until its certificate arrives,
+  and the service page says why. Registering a platform domain moves the
+  addresses under it. Servers installed before this release must open the HTTP
+  port first: `sudo ufw allow 80/tcp`.
+
+### Changed
+
+- **Generated addresses are named after the service and application.** A new
+  one reads `web-shop.example.com` instead of three random words. Existing
+  addresses keep their names.
+
 ## [0.9.8] - 2026-12-29
 
 ### Added

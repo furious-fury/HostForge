@@ -264,3 +264,37 @@ func TestRoutesToFollowsTheConfigurationCaddyAccepted(t *testing.T) {
 		t.Fatal("the upstream is gone from the applied configuration")
 	}
 }
+
+func TestReconcileServesSslipDomainOverHTTPWithoutACertificate(t *testing.T) {
+	r, store, _ := newTestReconciler(t, 0)
+	ctx := context.Background()
+	applicationID, environmentID, domainID := seedDomain(t, store, 4100)
+	domain, err := store.UpdateServiceDomainName(ctx, applicationID, environmentID, domainID, "web.198-51-100-7.sslip.io")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Nothing listens here, so the reconciler learns nothing about the
+	// certificate and must keep what it knew.
+	r.cfg.BootstrapHTTPSPort = 1
+	for _, test := range []struct {
+		status string
+		plain  bool
+	}{{models.SSLStatusPending, true}, {models.SSLStatusActive, false}} {
+		if err := store.UpdateDomainSSLStatus(ctx, domainID, test.status); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := r.Reconcile(ctx); err != nil {
+			t.Fatal(err)
+		}
+		rendered, err := os.ReadFile(r.cfg.CaddyGeneratedPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(string(rendered), "http://"+domain.DomainName); got != test.plain {
+			t.Errorf("%s: served over HTTP = %v, want %v\n%s", test.status, got, test.plain, rendered)
+		}
+		if current, err := store.GetServiceDomain(ctx, applicationID, environmentID, domainID); err != nil || current.SSLStatus != test.status {
+			t.Errorf("%s changed to %q while Caddy was down (err=%v)", test.status, current.SSLStatus, err)
+		}
+	}
+}

@@ -89,6 +89,11 @@ func PollCaddyCertObservations(ctx context.Context, log *slog.Logger, cfg *confi
 		certRoot = filepath.Join(storageRoot, "certificates")
 	}
 	for _, d := range domains {
+		// The Caddy reconciler tracks these itself: it needs the answer to
+		// decide between HTTP and HTTPS, and this loop is off by default.
+		if models.IsSslipDomain(d.DomainName) {
+			continue
+		}
 		observation := observeCertificateFile(certRoot, d.DomainName)
 		msg := buildCertObservationMessage(storageRoot, observation, adminNote)
 		msg = truncateStr(msg, maxCertMessageLen)

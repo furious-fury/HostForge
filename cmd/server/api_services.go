@@ -44,10 +44,10 @@ func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Se
 			switch {
 			case onboardingErr != nil:
 				state["public_url_status"] = "platform_state_unavailable"
-			case strings.TrimSpace(onboarding.PlatformDomain) == "":
+			case strings.TrimSpace(onboarding.PlatformDomain) == "" && s.cfg.SslipDomain() == "":
 				state["public_url_status"] = "platform_domain_required"
 			default:
-				generated, created, ensureErr := s.store.EnsurePlatformServiceDomain(r.Context(), service.ApplicationID, binding.EnvironmentID, service.ID)
+				generated, created, ensureErr := s.store.EnsurePlatformServiceDomain(r.Context(), s.cfg.SslipDomain(), service.ApplicationID, binding.EnvironmentID, service.ID)
 				if ensureErr != nil {
 					state["public_url_status"] = "platform_domain_generation_failed"
 				} else if generated.DomainName != "" {
@@ -57,7 +57,7 @@ func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Se
 			}
 		}
 		if domainErr == nil && len(domains) > 0 {
-			state["public_url"] = "https://" + domains[0].DomainName
+			state["public_url"] = domains[0].URL
 			state["domains"] = domains
 			state["public_url_status"] = "ready"
 		}

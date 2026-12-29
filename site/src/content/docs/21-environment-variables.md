@@ -54,7 +54,7 @@ The **`hostforge-server`** process reads configuration from the environment (and
 
 | Variable | Purpose |
 |----------|---------|
-| `HOSTFORGE_DNS_SERVER_IPV4` | Fixed IPv4 for UI/CLI hints (skips auto-detect). |
+| `HOSTFORGE_DNS_SERVER_IPV4` | Fixed IPv4 for UI/CLI hints (skips auto-detect) and for free `sslip.io` app addresses. |
 | `HOSTFORGE_DNS_SERVER_IPV6` | Fixed IPv6 for AAAA hints. |
 | `HOSTFORGE_DNS_DETECT_URL` | Plain-text IPv4 discovery URL. |
 | `HOSTFORGE_DNS_DETECT_IPV6_URL` | Plain-text IPv6 discovery URL. |

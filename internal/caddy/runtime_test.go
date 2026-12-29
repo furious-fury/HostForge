@@ -236,3 +236,23 @@ func TestSyncValidationFailureIsErrValidationFailed(t *testing.T) {
 		t.Fatalf("a validate failure from Sync must wrap ErrValidationFailed so callers can tell it apart from a reload failure: %v", err)
 	}
 }
+
+func TestRenderConfigServesPlainHTTPOnlyWhereAsked(t *testing.T) {
+	const redirect = "http:// {\n    redir https://{host}{uri} 302\n}\n"
+	custom := Route{Domain: "shop.example.com", HostPort: 3001}
+	if got := RenderConfig([]Route{custom}); strings.Contains(got, "http://") {
+		t.Fatalf("a custom domain alone must not open the HTTP port:\n%s", got)
+	}
+
+	waiting := RenderConfig([]Route{custom, {Domain: "web.198-51-100-7.sslip.io", HostPort: 3002, PlainHTTP: true, RedirectHTTP: true}})
+	for _, want := range []string{"shop.example.com {\n", "http://web.198-51-100-7.sslip.io, https://web.198-51-100-7.sslip.io {\n    reverse_proxy 127.0.0.1:3002\n", redirect} {
+		if !strings.Contains(waiting, want) {
+			t.Errorf("missing %q in:\n%s", want, waiting)
+		}
+	}
+
+	ready := RenderConfig([]Route{{Domain: "web.198-51-100-7.sslip.io", HostPort: 3002, RedirectHTTP: true}})
+	if strings.Contains(ready, "http://web") || !strings.Contains(ready, redirect) {
+		t.Errorf("a domain with a certificate must redirect:\n%s", ready)
+	}
+}
