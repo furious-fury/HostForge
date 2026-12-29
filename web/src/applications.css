@@ -6,16 +6,9 @@
   display: flex;
   width: 15rem;
   flex-direction: column;
-  border-right: 1px solid color-mix(in oklch, var(--border) 82%, var(--foreground));
-  background: color-mix(in oklch, var(--card) 68%, var(--muted));
-  box-shadow: 8px 0 26px rgb(31 35 30 / 0.07);
+  border-right: 1px solid var(--border);
+  background: var(--sidebar);
   transition: transform 200ms ease;
-}
-
-.dark .hf-sidebar {
-  border-right-color: var(--border);
-  background: color-mix(in oklch, var(--card) 88%, var(--muted));
-  box-shadow: 10px 0 28px rgb(0 0 0 / 0.18);
 }
 
 .hf-nav-item {
@@ -32,27 +25,19 @@
 }
 
 .hf-nav-item:hover {
-  background: color-mix(in oklch, var(--muted) 82%, transparent);
+  background: color-mix(in srgb, var(--muted) 82%, transparent);
   color: var(--foreground);
 }
 
 .hf-nav-item-active,
 .hf-nav-item-active:hover {
-  background: var(--accent);
-  color: var(--accent-foreground);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 0 0 1px var(--border), var(--raised);
 }
 
 .hf-topbar {
-  border-bottom-color: color-mix(in oklch, var(--border) 82%, var(--foreground));
-  background: color-mix(in oklch, var(--card) 74%, var(--muted));
-  box-shadow: 0 4px 20px rgb(31 35 30 / 0.06);
-}
-
-.dark .hf-topbar {
-  border-bottom-color: var(--border);
-  background: color-mix(in oklch, var(--card) 90%, var(--muted));
-  box-shadow: 0 4px 18px rgb(0 0 0 / 0.14);
+  background: var(--background);
 }
 
 .hf-command {
@@ -71,8 +56,8 @@
 }
 
 .hf-command:focus-within {
-  border-color: color-mix(in oklch, var(--accent) 55%, var(--border));
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 12%, transparent), 0 3px 12px rgb(31 35 30 / 0.07);
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 12%, transparent), 0 3px 12px rgb(31 35 30 / 0.07);
 }
 
 .hf-command-keys {
@@ -95,25 +80,25 @@
 }
 
 .hf-command-item[data-selected="true"] {
-  background: var(--accent) !important;
-  color: var(--accent-foreground);
+  background: var(--primary) !important;
+  color: var(--primary-foreground);
 }
 
 .hf-command-item[data-selected="true"] .hf-command-item-icon {
-  border-color: color-mix(in oklch, var(--accent-foreground) 32%, var(--accent));
-  background: var(--accent);
-  color: var(--accent-foreground);
+  border-color: color-mix(in srgb, var(--primary-foreground) 32%, var(--primary));
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .hf-command-item[data-selected="true"] .hf-command-item-detail,
 .hf-command-item[data-selected="true"] [cmdk-shortcuts],
 .hf-command-item[data-selected="true"] .hf-command-key {
-  color: var(--accent-foreground);
+  color: var(--primary-foreground);
 }
 
 .hf-command-item[data-selected="true"] .hf-command-key {
-  border-color: color-mix(in oklch, var(--accent-foreground) 28%, transparent);
-  background: color-mix(in oklch, var(--accent-foreground) 12%, transparent);
+  border-color: color-mix(in srgb, var(--primary-foreground) 28%, transparent);
+  background: color-mix(in srgb, var(--primary-foreground) 12%, transparent);
 }
 
 .hf-app-summary {

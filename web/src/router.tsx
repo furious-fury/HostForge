@@ -14,6 +14,11 @@ function RouteLoading() {
 export default function AppRouter() {
   const { pathname } = useLocation()
 
+  return <div className="hf-old-screens"><OldScreens pathname={pathname} /></div>
+}
+
+/** Screens from before docs/design-system.md. Take a route out when its screen is rebuilt. */
+function OldScreens({ pathname }: { pathname: string }) {
   if (pathname === "/login") return <Suspense fallback={<RouteLoading />}><LoginScreen /></Suspense>
   if (pathname === "/onboarding") return <ProtectedRoute><Suspense fallback={<RouteLoading />}><OnboardingScreen /></Suspense></ProtectedRoute>
 

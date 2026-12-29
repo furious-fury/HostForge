@@ -177,11 +177,11 @@ describe("application shell with a newly created empty application", () => {
     renderApp(path)
 
     expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Application settings" : "Deployments" })).toBeInTheDocument()
-    const tabs = screen.getByRole("tablist", { name: "Application navigation" })
+    const tabs = screen.getByRole("navigation", { name: "Application navigation" })
     for (const label of ["Overview", "Services", "Deployments", "Domains", "Environment", "Activity", "Settings"]) {
-      expect(within(tabs).getByRole("tab", { name: label })).toBeInTheDocument()
+      expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
-    expect(within(tabs).getByRole("tab", { name: activeTab })).toHaveAttribute("data-state", "active")
+    expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")
   })
 
   it.each([
@@ -192,10 +192,10 @@ describe("application shell with a newly created empty application", () => {
     renderApp(path)
 
     expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Service settings" : "Deployments" })).toBeInTheDocument()
-    const tabs = screen.getByRole("tablist", { name: "Service navigation" })
+    const tabs = screen.getByRole("navigation", { name: "Service navigation" })
     for (const label of ["Overview", "Deployments", "Logs", "Metrics", "Environment", "Domains", "Settings"]) {
-      expect(within(tabs).getByRole("tab", { name: label })).toBeInTheDocument()
+      expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
-    expect(within(tabs).getByRole("tab", { name: activeTab })).toHaveAttribute("data-state", "active")
+    expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")
   })
 })

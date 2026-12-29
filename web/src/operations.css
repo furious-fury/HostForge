@@ -27,7 +27,7 @@
 }
 
 .hf-level {
-  font-family: "Cascadia Code", monospace;
+  font-family: var(--font-mono);
   font-size: 0.58rem;
   font-weight: 700;
 }

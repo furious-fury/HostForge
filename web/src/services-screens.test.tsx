@@ -380,7 +380,7 @@ describe("service overview", () => {
     expect(await screen.findByText("Primary database")).toBeInTheDocument()
 	expect(screen.getByRole("region", { name: "Database instance overview" })).not.toHaveClass("xl:grid-cols-2")
 	expect(screen.getByRole("img", { name: "PostgreSQL database icon" })).toHaveAttribute("src", "/db/postgresql.png")
-	const databaseNavigation = screen.getByRole("tablist", { name: "Database service navigation" })
+	const databaseNavigation = screen.getByRole("navigation", { name: "Database service navigation" })
 	expect(databaseNavigation).toHaveTextContent("Backups")
 	expect(databaseNavigation).toHaveTextContent("Data & connections")
 	expect(databaseNavigation).toHaveTextContent("Metrics")
@@ -389,19 +389,19 @@ describe("service overview", () => {
     expect(logs).not.toHaveBeenCalled()
     expect(metrics).not.toHaveBeenCalled()
 
-    await user.click(within(databaseNavigation).getByRole("tab", { name: "Data & connections" }))
+    await user.click(within(databaseNavigation).getByRole("link", { name: "Data & connections" }))
     expect(await screen.findByText("primary_a1b2c3d4")).toBeInTheDocument()
     expect(screen.getByRole("region", { name: "Database data and connections" }).querySelector(".xl\\:grid-cols-2")).toBeNull()
     expect(screen.getByText("hf_primary_a1b2c3d4")).toBeInTheDocument()
     expect(screen.queryByRole("log", { name: "Database logs" })).not.toBeInTheDocument()
 
-    await user.click(within(databaseNavigation).getByRole("tab", { name: "Logs" }))
+    await user.click(within(databaseNavigation).getByRole("link", { name: "Logs" }))
 
     expect(await screen.findByText("database system is ready")).toBeInTheDocument()
     expect(logs).toHaveBeenCalledWith("db-instance-1", 200, expect.any(AbortSignal))
 	  expect(metrics).not.toHaveBeenCalled()
 
-	  await user.click(within(databaseNavigation).getByRole("tab", { name: "Metrics" }))
+	  await user.click(within(databaseNavigation).getByRole("link", { name: "Metrics" }))
 	  expect((await screen.findAllByText("128.0 MB")).length).toBeGreaterThan(0)
     expect(screen.getByRole("img", { name: /CPU usage live trend/i })).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /Memory usage live trend/i })).toBeInTheDocument()
@@ -470,8 +470,8 @@ describe("service overview", () => {
     const logs = vi.spyOn(api, "databaseLogs")
 
     renderOverview()
-    const databaseNavigation = await screen.findByRole("tablist", { name: "Database service navigation" })
-    await user.click(within(databaseNavigation).getByRole("tab", { name: "Logs" }))
+    const databaseNavigation = await screen.findByRole("navigation", { name: "Database service navigation" })
+    await user.click(within(databaseNavigation).getByRole("link", { name: "Logs" }))
 
     expect(await screen.findByText("PostgreSQL application-user setup exited with code 2")).toBeInTheDocument()
     expect(screen.getByText(/failed container was removed by the earlier provisioning workflow/i)).toBeInTheDocument()

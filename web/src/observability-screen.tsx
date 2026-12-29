@@ -19,7 +19,7 @@ export function ObservabilityScreen() {
   const summary = useQuery({ queryKey: queryKeys.observabilitySummary, queryFn: ({ signal }) => api.observabilitySummary(signal), refetchInterval: 15000 })
   return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
     <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">Observability</h1><p className="mt-2 text-sm text-muted-foreground">Persisted request, deployment, event, and host telemetry.</p></div><Button className="sm:ml-auto" variant="outline" onClick={() => summary.refetch()}><ArrowsClockwiseIcon />Refresh</Button></div>
-    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="mb-5 overflow-x-auto rounded-xl border bg-card p-1"><TabsList className="h-auto min-w-max justify-start bg-transparent p-0">{(["Overview", "Requests", "Deploy steps", "Host", "Events"] as Tab[]).map((item) => <TabsTrigger key={item} value={item} className="px-3.5 py-2 text-xs data-[state=active]:bg-accent data-[state=active]:text-accent-foreground">{item}</TabsTrigger>)}</TabsList></Tabs>
+    <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="mb-5 overflow-x-auto rounded-xl border bg-card p-1"><TabsList className="h-auto min-w-max justify-start bg-transparent p-0">{(["Overview", "Requests", "Deploy steps", "Host", "Events"] as Tab[]).map((item) => <TabsTrigger key={item} value={item} className="px-3.5 py-2 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{item}</TabsTrigger>)}</TabsList></Tabs>
     {tab === "Overview" && <Overview summary={summary} onOpen={setTab} />}
     {tab === "Requests" && <Requests />}
     {tab === "Deploy steps" && <DeploySteps />}
@@ -131,7 +131,7 @@ function netRx(sample: HostSampleDTO) { return sample.net.reduce((sum, item) => 
 
 function Metric({ title, value, suffix, icon: Icon, samples }: { title: string; value: number; suffix: string; icon: React.ComponentType<{ size?: number; className?: string }>; samples: number[] }) {
   const max = Math.max(...samples, 1)
-  return <Panel title={title} subtitle="Sampled host telemetry"><div className="p-5"><div className="mb-5 flex items-center gap-2"><Icon size={18} className="text-muted-foreground" /><span className="text-2xl font-semibold">{value.toFixed(1)}{suffix}</span></div>{samples.length ? <div className="flex h-36 items-end gap-1 border-b">{samples.map((point, index) => <div key={index} className="flex-1 rounded-t-sm bg-accent/80" style={{ height: Math.max(3, point / max * 100) + "%" }} />)}</div> : <Empty text="No history samples yet." />}</div></Panel>
+  return <Panel title={title} subtitle="Sampled host telemetry"><div className="p-5"><div className="mb-5 flex items-center gap-2"><Icon size={18} className="text-muted-foreground" /><span className="text-2xl font-semibold">{value.toFixed(1)}{suffix}</span></div>{samples.length ? <div className="flex h-36 items-end gap-1 border-b">{samples.map((point, index) => <div key={index} className="flex-1 rounded-t-sm bg-primary/80" style={{ height: Math.max(3, point / max * 100) + "%" }} />)}</div> : <Empty text="No history samples yet." />}</div></Panel>
 }
 
 function Events() {
@@ -151,7 +151,7 @@ function Events() {
 }
 
 function EventRow({ row }: { row: PlatformEventDTO }) {
-  return <div className="flex gap-4 px-5 py-4"><span className={`mt-1 size-2.5 shrink-0 rounded-full ${row.status === "FAILED" || row.status === "error" ? "bg-red-500" : row.status === "SUCCESS" ? "bg-emerald-500" : "bg-accent"}`} /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">{row.message}</p><Badge variant="secondary">{row.event_type}</Badge></div><p className="mt-1 break-words text-[11px] text-muted-foreground">{row.detail || [row.application_id, row.service_id, row.deployment_id].filter(Boolean).join(" / ")}</p></div><span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{new Date(row.created_at).toLocaleString()}</span></div>
+  return <div className="flex gap-4 px-5 py-4"><span className={`mt-1 size-2.5 shrink-0 rounded-full ${row.status === "FAILED" || row.status === "error" ? "bg-red-500" : row.status === "SUCCESS" ? "bg-emerald-500" : "bg-accent-mark"}`} /><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold">{row.message}</p><Badge variant="secondary">{row.event_type}</Badge></div><p className="mt-1 break-words text-[11px] text-muted-foreground">{row.detail || [row.application_id, row.service_id, row.deployment_id].filter(Boolean).join(" / ")}</p></div><span className="ml-auto shrink-0 font-mono text-[10px] text-muted-foreground">{new Date(row.created_at).toLocaleString()}</span></div>
 }
 
 function Search({ value, onChange, border = true }: { value: string; onChange: (value: string) => void; border?: boolean }) {
