@@ -71,7 +71,10 @@ apt-get update
 # needs no such package -- it uses a pure-Go SQLite driver -- so this is for
 # the operator's toolkit, not the runtime.
 apt-get install -y acl ca-certificates curl gnupg iproute2 ufw fail2ban snapd sqlite3
-if [[ -n "$(ss -H -ltn 'sport = :5432')" ]]; then
+# HostForge's own gateway may hold the port after uninstall.sh --keep-data;
+# install.sh checks again that it is really HostForge's.
+if [[ -n "$(ss -H -ltn 'sport = :5432')" ]] &&
+  [[ -z "$(docker ps -q --filter label=dev.hostforge.resource-type=database-gateway-container --filter publish=5432 2>/dev/null)" ]]; then
   echo "error: TCP/5432 is already occupied; remove or reconfigure the existing listener before installing HostForge." >&2
   exit 1
 fi
@@ -84,7 +87,9 @@ ufw --force enable
 systemctl enable --now fail2ban
 
 install -m 0755 -d /etc/apt/keyrings
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+# --yes, here and for Caddy below: the key is already there when HostForge is
+# installed again on the same host, and gpg would stop to ask about it.
+curl -fsSL https://download.docker.com/linux/ubuntu/gpg | gpg --batch --yes --dearmor -o /etc/apt/keyrings/docker.gpg
 chmod a+r /etc/apt/keyrings/docker.gpg
 source /etc/os-release
 echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/ubuntu ${VERSION_CODENAME} stable" >/etc/apt/sources.list.d/docker.list
@@ -104,7 +109,7 @@ if [[ "${FROM_SOURCE}" -eq 1 ]]; then
 fi
 
 apt-get install -y debian-keyring debian-archive-keyring apt-transport-https
-curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/gpg.key | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
 curl -1sLf https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt >/etc/apt/sources.list.d/caddy-stable.list
 chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg /etc/apt/sources.list.d/caddy-stable.list
 apt-get update

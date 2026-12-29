@@ -2,7 +2,8 @@
 # Installs HostForge on a clean Ubuntu 24.04 virtual machine, the way an
 # operator does, and checks that it works. CI runs this same script.
 #
-#   scripts/e2e-install.sh source    # this checkout, built on the machine
+#   scripts/e2e-install.sh source    # this checkout, built on the machine;
+#                                    # also uninstalls and installs again
 #   scripts/e2e-install.sh release   # the public command and latest release
 #
 # Needs Linux x86_64 with /dev/kvm (WSL works), git, curl, and a Docker daemon
@@ -157,4 +158,19 @@ phase install "${MODE}"
 phase check
 reboot_guest
 phase check
+
+# The release keeps its own uninstaller, so a fix here cannot reach it before
+# the next release. Only this checkout is held to these checks.
+if [[ "${MODE}" == source ]]; then
+  phase deploy_leftovers
+  phase uninstall --keep-data
+  phase check_kept
+  phase install source
+  # The build tools get their full check after the second reinstall.
+  phase check --no-deploy
+  phase uninstall
+  phase check_uninstalled
+  phase install source
+  phase check
+fi
 echo "==> All install checks passed"
