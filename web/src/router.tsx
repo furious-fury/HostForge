@@ -7,12 +7,17 @@ const ApplicationsApp = lazy(() => import("@/applications-app"))
 const LoginScreen = lazy(() => import("@/auth-screens").then((module) => ({ default: module.LoginScreen })))
 const OnboardingScreen = lazy(() => import("@/auth-screens").then((module) => ({ default: module.OnboardingScreen })))
 
+// Vite drops this import from a build, so the page never ships.
+const PartsPage = import.meta.env.DEV ? lazy(() => import("@/parts-page").then((module) => ({ default: module.PartsPage }))) : null
+
 function RouteLoading() {
   return <main className="min-h-svh bg-background p-6 text-foreground" aria-busy="true" aria-label="Loading page"><div className="mx-auto max-w-[1600px] animate-pulse"><div className="mb-8 h-8 w-48 rounded-md bg-muted" /><div className="h-64 rounded-xl border bg-card" /></div></main>
 }
 
 export default function AppRouter() {
   const { pathname } = useLocation()
+
+  if (PartsPage && pathname === "/dev/parts") return <Suspense fallback={<RouteLoading />}><PartsPage /></Suspense>
 
   return <div className="hf-old-screens"><OldScreens pathname={pathname} /></div>
 }

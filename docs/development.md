@@ -29,6 +29,8 @@ Vite proxies `/api`, `/auth`, and `/hooks` to the Go server.
 
 Read [design-system.md](design-system.md) and [ui-revamp-plan.md](ui-revamp-plan.md) before you create or change a screen.
 
+Open `http://localhost:5173/dev/parts` to see every shared part in every state. The page exists only in development.
+
 ## Verify
 
 ```bash
