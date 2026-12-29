@@ -11,6 +11,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **The installer is tested on a clean Ubuntu 24.04 machine.**
+  `scripts/e2e-install.sh` installs HostForge in a throwaway virtual machine
+  the way an operator does, then checks sign-in over HTTPS, the UI, the
+  firewall and two real deploys, before and after a reboot. CI runs it when an
+  install script changes, and weekly against the latest release.
 - **One malformed domain can no longer block every other domain's
   routing.** The generated Caddy config is validated as a single unit, so a
   typo in any one custom domain used to fail validation for the whole

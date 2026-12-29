@@ -1,0 +1,49 @@
+name: Install
+
+# Installs HostForge on a clean Ubuntu virtual machine. It takes much longer
+# than the checks in ci.yml, so a pull request runs it only when it changes
+# something the installer uses. The weekly run also tries the public command,
+# which can break without a change here: it depends on Ubuntu, Docker, Caddy
+# and the published release.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/install.yml
+      - scripts/bootstrap-ubuntu.sh
+      - scripts/e2e-install*.sh
+      - scripts/install.sh
+      - scripts/lib/**
+      - scripts/migrate-caddy-layout.sh
+      - scripts/uninstall.sh
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: install-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  install:
+    name: Install (${{ matrix.mode }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(github.event_name == 'pull_request' && '["source"]' || '["source", "release"]') }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install on a clean Ubuntu machine
+        run: bash scripts/e2e-install.sh ${{ matrix.mode }}

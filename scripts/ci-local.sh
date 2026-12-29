@@ -7,9 +7,11 @@
 #   scripts/ci-local.sh go       # Go checks only
 #   scripts/ci-local.sh web      # web checks only
 #   scripts/ci-local.sh e2e      # real deploys only; needs Linux and Docker
+#   scripts/ci-local.sh install  # install on a clean Ubuntu VM; also needs KVM
 #
-# The end-to-end deploy is not part of the default run: it downloads several
-# hundred megabytes of builder images. CI always runs it.
+# The last two are not part of the default run: they download several hundred
+# megabytes. CI always runs the deploys, and runs the install when a script it
+# uses changes.
 #
 # The race detector needs cgo and a C compiler. When neither is available the
 # step is reported as skipped rather than passed, because CI still runs it.
@@ -65,6 +67,10 @@ fi
 
 if [ "$target" = "e2e" ]; then
   step "Deploy (end to end)" bash scripts/e2e-deploy.sh
+fi
+
+if [ "$target" = "install" ]; then
+  step "Install (clean Ubuntu)" bash scripts/e2e-install.sh source
 fi
 
 if [ "$target" = "all" ] || [ "$target" = "web" ]; then
