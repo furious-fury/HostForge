@@ -48,7 +48,7 @@ func (s *server) deploymentToV2WithContext(ctx context.Context, item models.Depl
 			if domains, domainErr := s.store.ListServiceDomains(ctx, service.ApplicationID, item.EnvironmentID, item.ServiceID); domainErr == nil {
 				urls := make([]string, 0, len(domains))
 				for _, domain := range domains {
-					urls = append(urls, "https://"+domain.DomainName)
+					urls = append(urls, domain.URL)
 				}
 				row["urls"] = urls
 				if len(urls) > 0 {

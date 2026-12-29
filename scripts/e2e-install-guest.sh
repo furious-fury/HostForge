@@ -146,6 +146,7 @@ check() {
 
   [[ "$(stat -c '%U:%G %a' "${ENV_FILE}")" == "root:hostforge 640" ]] || fail "${ENV_FILE} is not private"
   ufw status | grep -q '^Status: active' || fail "the firewall is off"
+  ufw status | grep -q '^80/tcp' || fail "the firewall blocks HTTP, which sslip.io addresses need"
   # Everything that listens beyond loopback must be SSH, Caddy, or the
   # database gateway once a phase below has started one.
   listeners="$(ss -H -ltnp | awk '$4 !~ /^(127\.|\[::1\])/' | grep -v '"caddy"\|"sshd"\|:22 ' || true)"

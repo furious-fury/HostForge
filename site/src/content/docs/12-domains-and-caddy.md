@@ -10,6 +10,23 @@ A domain belongs to an **application environment** and targets one **service**. 
 
 Create, edit, and remove domains in the UI or v2 management API. HostForge validates the hostname, stores certificate observations, and reports Caddy synchronization outcomes. Operators still own registrar DNS and must point the hostname at the server.
 
+## Addresses without a domain
+
+A deployed service gets an address even when no platform domain is registered: `<service>-<application>.<server IP>.sslip.io`, for example `web-shop.198-51-100-7.sslip.io`. Staging adds `-staging` to the first part. The address stays the same across deploys.
+
+[sslip.io](https://sslip.io) is a public DNS service that answers with the IP address written in the name. Know its limits:
+
+- **Certificates can be late.** Everyone who uses sslip.io shares one Let's Encrypt limit. Until a certificate arrives, the app opens over plain HTTP. Do not send passwords over it. HostForge switches to HTTPS and redirects HTTP by itself.
+- **It is a dependency.** If sslip.io stops answering, these addresses stop working. Your apps keep running.
+- **Cookies can leak.** An app that sets a cookie for all of `.sslip.io` shares it with every other sslip.io site.
+- **TCP port 80 must be open** for the plain HTTP fallback. The installer opens it. On a server installed before this feature, run `sudo ufw allow 80/tcp`.
+
+Register a platform domain to avoid all four. HostForge then renames the addresses to sit under your domain, and the sslip.io links stop working.
+
+The IP comes from `HOSTFORGE_DNS_SERVER_IPV4`, or from `HOSTFORGE_BOOTSTRAP_PUBLIC_IP`, which the installer sets. A private address gives no sslip.io names.
+
+## Caddy configuration
+
 HostForge writes a generated Caddy fragment and validates the root configuration before reload. Important settings include:
 
 - `HOSTFORGE_CADDY_ROOT_CONFIG`

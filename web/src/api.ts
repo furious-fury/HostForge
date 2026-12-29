@@ -504,6 +504,8 @@ export type DomainDTO = {
   environment_id: string
   service_id: string
   domain_name: string
+  // The address to open now: http:// while an sslip.io name has no certificate.
+  url: string
   kind?: "custom" | "platform"
   ssl_status: "PENDING" | "ACTIVE" | "ERROR"
   last_cert_message?: string

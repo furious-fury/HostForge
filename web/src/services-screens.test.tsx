@@ -330,6 +330,30 @@ describe("service overview", () => {
     expect(screen.getByText("Staging")).toBeInTheDocument()
     expect(screen.getAllByRole("img", { name: "Node.js · Vite stack icon" }).length).toBeGreaterThan(0)
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument()
+    expect(screen.queryByText(/Open over HTTP for now/)).not.toBeInTheDocument()
+  })
+
+  it("explains why an sslip.io address is still on HTTP", async () => {
+    const address = "http://api-payments.198-51-100-7.sslip.io"
+    const binding = {
+      service_id: service.id,
+      environment_id: environment.id,
+      branch: "main",
+      auto_deploy: true,
+      active_deployment_id: "deployment-1",
+      desired_state: "running" as const,
+      created_at: "2026-07-01T00:00:00Z",
+      updated_at: "2026-07-01T00:00:00Z",
+    }
+    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [service], service_bindings: {} })
+    vi.spyOn(api, "service").mockResolvedValue({ service, bindings: [binding], environment_states: [{ ...binding, public_url: address, public_url_status: "ready" }] })
+    vi.spyOn(api, "deployments").mockResolvedValue({ deployments: [], next_cursor: "" })
+
+    renderOverview()
+
+    expect(await screen.findByRole("link", { name: /sslip\.io/ })).toHaveAttribute("href", address)
+    expect(screen.getByText(/Open over HTTP for now/)).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Use your own domain" })).toHaveAttribute("href", "/settings")
   })
 
   it("renders distinct database tab views and loads diagnostics on demand", async () => {

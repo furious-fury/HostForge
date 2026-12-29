@@ -192,7 +192,12 @@ func runServer(log *slog.Logger, args []string) int {
 	// a synchronous reconcile. Its periodic loop starts later, alongside the
 	// rest of the background loops, once shutdownCtx is available.
 	caddyReconciler := reconcilecaddy.New(log, cfg, store)
-	if created, err := store.EnsureActivePlatformServiceDomains(ctx); err != nil {
+	if moved, err := store.MoveSslipServiceDomains(ctx, cfg.SslipDomain()); err != nil {
+		log.Warn("move sslip.io domains to the current address failed", "error", err)
+	} else if moved > 0 {
+		log.Info("moved sslip.io domains to the current address", "moved", moved)
+	}
+	if created, err := store.EnsureActivePlatformServiceDomains(ctx, cfg.SslipDomain()); err != nil {
 		log.Warn("backfill platform share domains failed", "error", err)
 	} else if created > 0 {
 		if _, err := caddyReconciler.Reconcile(ctx); err != nil {

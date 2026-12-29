@@ -109,9 +109,11 @@ func (s *server) handleOnboardingComplete(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "onboarding_completion_failed"})
 		return
 	}
-	if created, provisionErr := s.store.EnsureActivePlatformServiceDomains(r.Context()); provisionErr != nil {
+	if _, provisionErr := s.store.EnsureActivePlatformServiceDomains(r.Context(), ""); provisionErr != nil {
 		s.requestLog(r).Warn("provision existing platform share domains failed", "error", provisionErr)
-	} else if created > 0 && s.routeNotifier != nil {
+	}
+	// Always: completing onboarding also renames existing sslip.io addresses.
+	if s.routeNotifier != nil {
 		s.routeNotifier.Notify()
 	}
 	_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{EventType: "configuration", Status: "completed", Actor: "operator", Message: "Onboarding completed", Detail: domain})

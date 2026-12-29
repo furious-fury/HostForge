@@ -80,6 +80,8 @@ if [[ -n "$(ss -H -ltn 'sport = :5432')" ]] &&
 fi
 ufw allow OpenSSH
 ufw allow 443/tcp
+# Free sslip.io app addresses use plain HTTP until their certificate arrives.
+ufw allow 80/tcp
 # Reserve the single PostgreSQL gateway ingress. No process listens here until
 # the feature is explicitly enabled and its fail-closed checks pass.
 ufw allow 5432/tcp

@@ -30,14 +30,14 @@ func TestEnsurePlatformServiceDomainIsStableAndCustomDomainsRemainPreferred(t *t
 	if err != nil {
 		t.Fatal(err)
 	}
-	generated, created, err := store.EnsurePlatformServiceDomain(ctx, app.ID, environments[0].ID, service.ID)
+	generated, created, err := store.EnsurePlatformServiceDomain(ctx, "", app.ID, environments[0].ID, service.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !created || generated.Kind != "platform" || !strings.HasSuffix(generated.DomainName, ".forge.example.com") {
 		t.Fatalf("unexpected generated domain: created=%v domain=%+v", created, generated)
 	}
-	reused, created, err := store.EnsurePlatformServiceDomain(ctx, app.ID, environments[0].ID, service.ID)
+	reused, created, err := store.EnsurePlatformServiceDomain(ctx, "", app.ID, environments[0].ID, service.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

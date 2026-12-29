@@ -834,6 +834,19 @@ func TestActiveServiceReportsPlatformDomainRegistrationRequirement(t *testing.T)
 	if activeState == nil || activeState["public_url_status"] != "platform_domain_required" {
 		t.Fatalf("unexpected environment states: %#v", states)
 	}
+
+	// With a known public address, the same service gets a link right away.
+	s.cfg.BootstrapPublicIP = "198.51.100.7"
+	states = s.serviceEnvironmentStates(httptest.NewRequest(http.MethodGet, "/api/services/"+service.ID, nil), service, bindings)
+	links := 0
+	for _, state := range states {
+		if state["public_url_status"] == "ready" && strings.HasPrefix(state["public_url"].(string), "http://api-payments") {
+			links++
+		}
+	}
+	if links != 1 {
+		t.Fatalf("sslip.io links = %d, want 1: %#v", links, states)
+	}
 }
 
 func TestRequestResourceScopeResolvesV2Routes(t *testing.T) {

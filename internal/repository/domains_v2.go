@@ -5,7 +5,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"fmt"
-	"math/big"
+	"regexp"
 	"strings"
 	"time"
 
@@ -26,11 +26,14 @@ type ServiceDomain struct {
 	PublishError     string `json:"publish_error,omitempty"`
 	CreatedAt        string `json:"created_at"`
 	UpdatedAt        string `json:"updated_at"`
+	// URL is the address to open now; see models.DomainURL.
+	URL string `json:"url"`
 }
 
 func scanServiceDomain(scanner interface{ Scan(...any) error }) (ServiceDomain, error) {
 	var item ServiceDomain
 	err := scanner.Scan(&item.ID, &item.ApplicationID, &item.EnvironmentID, &item.ServiceID, &item.DomainName, &item.Kind, &item.SSLStatus, &item.LastCertMessage, &item.CertCheckedAtRaw, &item.PublishState, &item.PublishError, &item.CreatedAt, &item.UpdatedAt)
+	item.URL = models.DomainURL(item.DomainName, item.SSLStatus)
 	return item, err
 }
 
@@ -199,35 +202,43 @@ func (s *Store) RestoreServiceDomain(ctx context.Context, item ServiceDomain) er
 	return nil
 }
 
-var platformDomainAdjectives = []string{"amber", "bright", "calm", "clear", "cool", "gentle", "golden", "lively", "quiet", "rapid", "silver", "sunny"}
-var platformDomainNouns = []string{"brook", "cloud", "field", "forest", "harbor", "meadow", "orbit", "river", "sparrow", "summit", "willow", "wave"}
+// embeddedIPv4 matches a dashed IPv4 address inside a label.
+var embeddedIPv4 = regexp.MustCompile(`(^|-)\d{1,3}(-\d{1,3}){3}(-|$)`)
 
-func randomPlatformLabel() (string, error) {
-	pick := func(values []string) (string, error) {
-		index, err := rand.Int(rand.Reader, big.NewInt(int64(len(values))))
-		if err != nil {
-			return "", err
+// platformLabel names a service environment, such as "web-shop" or
+// "web-shop-staging". It never contains anything tied to one deployment, so a
+// redeploy keeps the address and its certificate (ADR-0002 §22.3).
+func platformLabel(service, application, environmentSlug, environmentKind string) string {
+	parts := []string{service, application}
+	if environmentKind != "production" {
+		parts = append(parts, environmentSlug)
+	}
+	var b strings.Builder
+	for _, char := range strings.ToLower(strings.Join(parts, "-")) {
+		if (char >= 'a' && char <= 'z') || (char >= '0' && char <= '9') {
+			b.WriteRune(char)
+		} else if b.Len() > 0 && !strings.HasSuffix(b.String(), "-") {
+			b.WriteByte('-')
 		}
-		return values[index.Int64()], nil
 	}
-	adjective, err := pick(platformDomainAdjectives)
-	if err != nil {
-		return "", err
+	label := b.String()
+	// 63 is the DNS limit; the rest is room for a "-xxxx" suffix.
+	if len(label) > 58 {
+		label = label[:58]
 	}
-	noun, err := pick(platformDomainNouns)
-	if err != nil {
-		return "", err
+	label = strings.Trim(label, "-")
+	// sslip.io answers with the first address it finds in a name, so
+	// "web-1-2-3-4" would send visitors to somebody else's server.
+	if label == "" || embeddedIPv4.MatchString(label) {
+		return "app"
 	}
-	suffix := make([]byte, 2)
-	if _, err := rand.Read(suffix); err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("%s-%s-%x", adjective, noun, suffix), nil
+	return label
 }
 
 // EnsurePlatformServiceDomain returns the stable HostForge-managed hostname for
-// a service environment. It is a no-op until onboarding has a platform domain.
-func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, applicationID, environmentID, serviceID string) (ServiceDomain, bool, error) {
+// a service environment. It lives under the platform domain, or under
+// sslipDomain until one is registered. It is a no-op when neither is known.
+func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, sslipDomain, applicationID, environmentID, serviceID string) (ServiceDomain, bool, error) {
 	existing, err := scanServiceDomain(s.db.QueryRowContext(ctx, `SELECT `+serviceDomainColumns+` FROM domains WHERE service_id=? AND environment_id=? AND kind='platform' LIMIT 1`, strings.TrimSpace(serviceID), strings.TrimSpace(environmentID)))
 	if err == nil {
 		return existing, false, nil
@@ -241,24 +252,35 @@ func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, applicationID, 
 	}
 	platformDomain := strings.ToLower(strings.TrimSpace(state.PlatformDomain))
 	if platformDomain == "" {
+		platformDomain = sslipDomain
+	}
+	if platformDomain == "" {
 		return ServiceDomain{}, false, nil
 	}
-	var valid int
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(1) FROM service_environments se
+	var serviceName, applicationName, environmentSlug, environmentKind string
+	err = s.db.QueryRowContext(ctx, `
+		SELECT svc.name,app.name,env.slug,env.kind FROM service_environments se
 		JOIN services svc ON svc.id=se.service_id
+		JOIN applications app ON app.id=svc.application_id
 		JOIN environments env ON env.id=se.environment_id
 		WHERE svc.application_id=? AND env.application_id=? AND se.environment_id=? AND se.service_id=?`,
-		strings.TrimSpace(applicationID), strings.TrimSpace(applicationID), strings.TrimSpace(environmentID), strings.TrimSpace(serviceID)).Scan(&valid); err != nil {
-		return ServiceDomain{}, false, err
-	}
-	if valid == 0 {
+		strings.TrimSpace(applicationID), strings.TrimSpace(applicationID), strings.TrimSpace(environmentID), strings.TrimSpace(serviceID)).Scan(&serviceName, &applicationName, &environmentSlug, &environmentKind)
+	if err == sql.ErrNoRows {
 		return ServiceDomain{}, false, ErrEnvironmentNotFound
 	}
+	if err != nil {
+		return ServiceDomain{}, false, err
+	}
+	baseLabel := platformLabel(serviceName, applicationName, environmentSlug, environmentKind)
 	for attempt := 0; attempt < 12; attempt++ {
-		label, err := randomPlatformLabel()
-		if err != nil {
-			return ServiceDomain{}, false, err
+		label := baseLabel
+		// Two applications may share a name, and "app" names nothing.
+		if attempt > 0 || label == "app" {
+			suffix := make([]byte, 2)
+			if _, err := rand.Read(suffix); err != nil {
+				return ServiceDomain{}, false, err
+			}
+			label = fmt.Sprintf("%s-%x", baseLabel, suffix)
 		}
 		now := time.Now().UTC().Format(time.RFC3339)
 		id := newID()
@@ -284,7 +306,7 @@ func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, applicationID, 
 
 // EnsureActivePlatformServiceDomains backfills managed share URLs for releases
 // that were already active when the platform-domain feature was enabled.
-func (s *Store) EnsureActivePlatformServiceDomains(ctx context.Context) (int, error) {
+func (s *Store) EnsureActivePlatformServiceDomains(ctx context.Context, sslipDomain string) (int, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT svc.application_id,se.environment_id,se.service_id
 		FROM service_environments se
@@ -308,7 +330,7 @@ func (s *Store) EnsureActivePlatformServiceDomains(ctx context.Context) (int, er
 	}
 	created := 0
 	for _, item := range targets {
-		_, wasCreated, err := s.EnsurePlatformServiceDomain(ctx, item.applicationID, item.environmentID, item.serviceID)
+		_, wasCreated, err := s.EnsurePlatformServiceDomain(ctx, sslipDomain, item.applicationID, item.environmentID, item.serviceID)
 		if err != nil {
 			return created, err
 		}
@@ -317,4 +339,26 @@ func (s *Store) EnsureActivePlatformServiceDomains(ctx context.Context) (int, er
 		}
 	}
 	return created, nil
+}
+
+// MoveSslipServiceDomains renames generated sslip.io addresses to sslipDomain
+// after the server's IP address changed: a name with the old address in it
+// leads to a machine that is no longer this one. Addresses under a registered
+// platform domain are left alone.
+func (s *Store) MoveSslipServiceDomains(ctx context.Context, sslipDomain string) (int, error) {
+	if sslipDomain == "" {
+		return 0, nil
+	}
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE domains
+		SET domain_name=substr(domain_name,1,instr(domain_name,'.')) || ?,
+		    ssl_status='PENDING',last_cert_message='',cert_checked_at='',updated_at=?,definition_updated_at=?
+		WHERE kind='platform' AND domain_name LIKE '%.sslip.io' AND domain_name NOT LIKE ?
+		  AND EXISTS(SELECT 1 FROM onboarding_state WHERE id=1 AND platform_domain='')`,
+		sslipDomain, time.Now().UTC().Format(time.RFC3339), nowDefinitionStamp(), "%."+sslipDomain)
+	if err != nil {
+		return 0, fmt.Errorf("move sslip.io domains: %w", err)
+	}
+	moved, err := result.RowsAffected()
+	return int(moved), err
 }
