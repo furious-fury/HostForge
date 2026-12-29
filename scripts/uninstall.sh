@@ -102,7 +102,10 @@ echo "==> Stopping the BuildKit daemon (bootstrap-ubuntu.sh)"
 systemctl stop buildkitd 2>/dev/null || true
 systemctl disable buildkitd 2>/dev/null || true
 rm -f /etc/systemd/system/buildkitd.service
-docker rm -f buildkitd 2>/dev/null || true
+# -v also drops the anonymous cache volume of units written before the cache
+# had a named one. The cache is rebuildable, so --keep-data does not cover it.
+docker rm -fv buildkitd 2>/dev/null || true
+docker volume rm hostforge-buildkit 2>/dev/null || true
 
 systemctl daemon-reload 2>/dev/null || true
 
