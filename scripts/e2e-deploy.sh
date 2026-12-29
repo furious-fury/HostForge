@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs the end-to-end deploy tests: real deploys, good and bad, through a real
-# BuildKit and Docker daemon. CI runs this same script.
+# BuildKit, Docker daemon and Caddy. CI runs this same script.
 #
 #   scripts/e2e-deploy.sh
 #
@@ -38,6 +38,11 @@ RAILPACK_FRONTEND="$(pin RAILPACK_FRONTEND)"
 # whenever RAILPACK_VERSION changes in the bootstrapper.
 RAILPACK_SHA256="e8bffc181c13e68c1c78ec618f1418e60b1602ec548f3ec1054996394ce0f06a"
 
+# The bootstrapper installs whatever Caddy is current, so there is no pin to
+# share. This is the release the routing test runs against.
+CADDY_VERSION="2.11.9"
+CADDY_SHA256="5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
+
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hostforge-e2e.XXXXXXXX")"
 BUILDKIT_CONTAINER="$(basename "${ROOT}")-buildkitd"
 
@@ -64,6 +69,16 @@ if ! echo "${RAILPACK_SHA256}  ${archive}" | sha256sum --check --status; then
   exit 1
 fi
 tar -xzf "${archive}" -C "${ROOT}/bin" railpack
+
+echo "==> Installing Caddy ${CADDY_VERSION}"
+archive="${ROOT}/download/caddy.tar.gz"
+curl -fsSL --retry 3 -o "${archive}" \
+  "https://github.com/caddyserver/caddy/releases/download/v${CADDY_VERSION}/caddy_${CADDY_VERSION}_linux_amd64.tar.gz"
+if ! echo "${CADDY_SHA256}  ${archive}" | sha256sum --check --status; then
+  echo "error: Caddy ${CADDY_VERSION} checksum mismatch" >&2
+  exit 1
+fi
+tar -xzf "${archive}" -C "${ROOT}/bin" caddy
 
 echo "==> Starting BuildKit"
 docker run -d --name "${BUILDKIT_CONTAINER}" --privileged \
@@ -97,6 +112,7 @@ export HOSTFORGE_RAILPACK_ENABLED=true
 export HOSTFORGE_RAILPACK_BIN="${ROOT}/bin/railpack"
 export HOSTFORGE_RAILPACK_VERSION="${RAILPACK_VERSION}"
 export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${RAILPACK_FRONTEND}"
+export HOSTFORGE_CADDY_BIN="${ROOT}/bin/caddy"
 export HOSTFORGE_BUILDKIT_BIN="${ROOT}/bin/buildctl"
 export HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock
 export HOSTFORGE_RAILPACK_ARTIFACTS_DIR="${ROOT}/data/railpack"

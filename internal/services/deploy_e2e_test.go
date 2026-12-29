@@ -113,6 +113,13 @@ type deployed struct {
 
 func newDeployHarness(t *testing.T) *deployHarness {
 	t.Helper()
+	return startDeployHarness(t, func(*deployHarness) services.RouteNotifier { return nil })
+}
+
+// startDeployHarness calls newNotifier once the store and config exist and
+// before any deploy can run.
+func startDeployHarness(t *testing.T, newNotifier func(*deployHarness) services.RouteNotifier) *deployHarness {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -150,7 +157,7 @@ func newDeployHarness(t *testing.T) *deployHarness {
 	h.createRepository(filepath.Join(root, "repo"))
 	h.createTarget()
 	t.Cleanup(h.removeDockerResources)
-	h.startDeployRuntime(cancel)
+	h.startDeployRuntime(cancel, newNotifier(h))
 	return h
 }
 
@@ -194,7 +201,7 @@ func (h *deployHarness) createTarget() {
 	}
 }
 
-func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc) {
+func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc, notifier services.RouteNotifier) {
 	h.t.Helper()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	runtime, err := workers.New(workers.Config{Log: log, Store: h.store, Concurrency: 1, PollInterval: 100 * time.Millisecond})
@@ -202,7 +209,7 @@ func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc) {
 		h.t.Fatal(err)
 	}
 	if err := runtime.Register(services.NewDeployOperationHandler(log, h.cfg, h.store, nil, h.docker,
-		func(context.Context) services.GitAuthResolver { return anonymousGitAuth{} }, nil)); err != nil {
+		func(context.Context) services.GitAuthResolver { return anonymousGitAuth{} }, notifier)); err != nil {
 		h.t.Fatal(err)
 	}
 	if err := runtime.Start(h.ctx); err != nil {
