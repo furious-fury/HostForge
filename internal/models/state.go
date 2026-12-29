@@ -148,6 +148,11 @@ func (d Domain) CertCheckedAt() time.Time {
 type DomainRoute struct {
 	Domain
 	HostPort int
+	// DefinitionUpdatedAt is when this domain's own routable definition --
+	// its name, or the service it points at -- last changed. Deliberately
+	// not Domain.UpdatedAt, which publish-state and certificate bookkeeping
+	// also move; see migration 0030 and reconcile/caddy.worstOffender.
+	DefinitionUpdatedAt time.Time
 }
 
 // DeployStepRecord is one persisted deploy or system observability span (SQLite observability UI).
