@@ -35,10 +35,10 @@ npm --prefix web run build
 npm --prefix site run build
 ```
 
-These checks use a fake Docker API. To run real deploys of a small fixture application, and check that a good version replaces the old one and a bad version does not:
+These checks use a fake Docker API. To run real deploys of a small fixture application, and check that a good version replaces the old one, a bad version does not, and a domain reaches the right version over HTTPS:
 
 ```bash
 scripts/e2e-deploy.sh
 ```
 
-This needs Linux x86_64 (WSL works), Go, and a Docker daemon your user can reach. It downloads its own pinned Railpack and BuildKit, and removes the containers, network, images and files it creates. CI runs it on every pull request.
+This needs Linux x86_64 (WSL works), Go, and a Docker daemon your user can reach. It downloads its own pinned Railpack, BuildKit and Caddy, and removes the containers, network, images and files it creates. CI runs it on every pull request.

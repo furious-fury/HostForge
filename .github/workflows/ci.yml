@@ -79,7 +79,7 @@ jobs:
 
       # Builds and runs a fixture application against the runner's own Docker
       # daemon, with the builder versions pinned in bootstrap-ubuntu.sh.
-      - name: Check cutover and failed deploys
+      - name: Check cutover, failed deploys and Caddy routing
         run: bash scripts/e2e-deploy.sh
 
   web:
