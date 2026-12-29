@@ -10,7 +10,7 @@ Read [design-system.md](design-system.md) first. That file says how things look.
 ## How to use this plan
 
 1. Find the screen below. Build what its section lists, and nothing more.
-2. Check its "Server" line. If it names a gap (G1 to G11), build the version that works without it.
+2. Check its "Server" line. If it names a gap (G1 to G13), build the version that works without it.
 3. Use only parts from the design system.
 4. Run the [ready checklist](#ready-checklist).
 
@@ -18,15 +18,35 @@ If something is missing or wrong here, change this file in the same pull request
 
 ## The map
 
-Five places in the menu, and nothing else at the top level:
+The menu has four groups. Each item opens a page you can work on.
 
-| Menu item | Question it answers |
-|---|---|
-| Overview | What is broken? What is running? |
-| Applications | What is deployed here? |
-| Activity | What happened, and when? |
-| Observability | How is it doing over time? |
-| Settings | How is HostForge set up? |
+| Group | Item | Question it answers |
+|---|---|---|
+| **Workspace** | Overview | What is broken? What is running? |
+| | Applications | What is deployed here? |
+| | Databases | Is my data running and backed up? |
+| | Domains | Which addresses work? |
+| **History** | Deployments | What shipped, and did it work? |
+| | Activity | What else changed, and when? |
+| **Server** | Observability | How is it doing over time? |
+| | Backups | Can I get my data back? |
+| | Health | Is HostForge itself fine? |
+| **Settings** | Address | Where does HostForge live? |
+| | GitHub | Can it reach my code? |
+| | General | What is set up, and how? |
+
+**Rules for the menu**
+
+- An item shows only when its page works. No "coming soon" items.
+- No two items do the same job. Deployments shows deploys. Activity shows everything else.
+- The whole menu fits on a screen 900 px high without scrolling.
+- It folds down to icons on desktop. The browser remembers the choice.
+- Below the menu: server health, the version, "Update available" (G13), the theme switcher and Sign out.
+- On a phone, the bottom bar has Overview, Apps, Activity and More. More opens the full menu.
+
+**Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, Sandboxes in Workspace, and Sign-in in Settings.
+
+**Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
 An application has environments. An environment has services and databases. A service has deployments.
 Production and Staging are a switch at the top of the page, not separate pages.
@@ -56,12 +76,17 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/apps/:app/:env/:svc/variables` | 17 Variables | `.../environment` |
 | `/apps/:app/:env/:svc/domains` | 18 Domains | `.../domains` |
 | `/apps/:app/:env/:svc/settings` | 19 Service settings | `.../settings` |
-| `/activity` | 21 Activity | `/deployments`, `/applications/:id/activity` |
+| `/activity` | 21 Activity | `/applications/:id/activity` |
 | `/observability` | 22 Observability | same |
-| `/settings` | 23 Settings | `/settings`, `/status` |
+| `/settings/address`, `/settings/github`, `/settings/general` | 23 Settings | `/settings` |
+| `/databases` | 24 All databases | new |
+| `/domains` | 25 All domains | new |
+| `/deployments` | 26 All deployments | same |
+| `/backups` | 27 Backups | part of `/settings` |
+| `/health` | 28 Health | `/status` |
 
 Old addresses redirect to the new ones. `/apps/:app` goes to its production environment.
-`/docs` goes away, and Settings links to the documentation site.
+`/settings` opens Address. `/docs` goes away, and General links to the documentation site.
 
 ## Rules for every screen
 
@@ -114,9 +139,10 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Must have, in this order**
 1. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
 2. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
-3. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy.
-4. **Server.** CPU, memory and disk now, with CPU history.
-5. **Setup.** One line with "Continue setup", until it is done.
+3. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. The title row counts them: running, failed, stopped.
+4. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
+5. **Server.** CPU, memory and disk now, with CPU history.
+6. **Setup.** One line with "Continue setup", until it is done.
 
 **Must not:** show totals nobody acts on, such as "12 applications".
 
@@ -409,14 +435,14 @@ It opens in place of the service page when the service is a database. Tabs: Over
 **Job:** what happened, and when?
 
 **Must have**
-- One list, newest first: deployments, backups, database work and changes.
+- One list, newest first: settings changes, domain changes, backups and database work.
+- Not deployments. Those have their own page, and a link to it here.
 - Filters: application, service, type, result and dates. They stay in the page address.
 - Each row opens the thing it is about.
-- Work that runs now stays at the top.
 
 **Must not:** show who did it, until there are real users.
 
-**Phone:** made for. **Server:** works for deployments and events today. G9 puts everything in one list.
+**Phone:** made for. **Server:** works for events today. G9 adds database work and backups.
 
 ### 22. Observability
 
@@ -434,26 +460,84 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Job:** see and change how HostForge is set up.
 
-One page with a short list on the left. On a phone, the list comes first.
+Three pages, each with its own menu item.
 
-| Section | Must have |
+| Page | Must have |
 |---|---|
 | Address | The dashboard address, your domain, DNS records and their check. Warn that changing it stops old app links. |
 | GitHub | Connected or not, accounts, sync, disconnect. |
-| Backup storage | Cloudflare R2 and S3 places: add, test, edit, remove. |
-| Database access | The PostgreSQL gateway: state, certificate, turn on, remove. |
-| Server health | Docker, Caddy and webhook checks, with the fix for each problem. Check routes and sync routes. |
-| Server details | Version, addresses, ports, folders, sizes, limits and session times. Read only. |
-| Look | Light, dark, system and accent. |
-| Help | Link to the documentation. |
+| General | Version, server addresses, ports, folders, sizes, limits and session times, all read only. Light, dark, system and accent. A link to the documentation. |
+
+**Phone:** works. **Server:** ready.
+
+### 24. All databases
+
+**Job:** see that every database runs and has a fresh backup.
+
+**Must have**
+- Name, engine, application, environment, what it does now, storage used, last backup.
+- A warning on a database with no backup schedule.
+- Search, and a filter for the engine.
+- "Add database" asks which application it is for, then opens screen 11.
+- Outside access: the state of the PostgreSQL gateway, its certificate, turn on, remove.
+- Deleted databases that can still be restored, with the days left.
+
+**Phone:** made for. **Server:** works with many requests. G12 makes it one.
+
+### 25. All domains
+
+**Job:** find the address that does not work.
+
+**Must have**
+- Domain, service, environment, and two facts: is it routed, and does it have a certificate.
+- Domains with a problem first.
+- Search, and a filter for free addresses and your own.
+- A row opens the domain in its service. Adding a domain happens there too.
+
+**Phone:** works. **Server:** works with many requests. G12 makes it one.
+
+### 26. All deployments
+
+**Job:** see what shipped across every application.
+
+**Must have**
+- Running and waiting deploys at the top.
+- Service, application, environment, result, commit, what started it, when, how long it took, and a link to the log.
+- Filters: application, service, environment, result, what started it, branch and dates. They stay in the page address.
+
+**Phone:** made for. **Server:** ready. G2 adds commit messages.
+
+### 27. Backups
+
+**Job:** know that the data can come back.
+
+**Must have**
+- Every scheduled backup: database, last result, next run, where it goes.
+- Failed backups and databases without a schedule first.
+- The server time and time zone, because schedules depend on them.
+- Storage places, Cloudflare R2 and S3: add, test, edit, remove.
+- A row opens the Backups tab of its database. Restoring happens there.
+
+**Empty:** what backups need, and one button to add a storage place.
+**Phone:** works. **Server:** storage is ready. The list needs G12.
+
+### 28. Health
+
+**Job:** find out what is wrong with HostForge itself.
+
+**Must have**
+- Docker, Caddy, webhooks and the other server checks, each with its state and the fix.
+- Check routes and sync routes.
+- Free disk space, and what uses it as far as the server knows.
+- Copy a short report to paste into a bug report. It never has secrets in it.
 
 **Phone:** works. **Server:** ready.
 
 ### Everywhere: menu, search and theme
 
 **Must have**
-- The menu with five items, the server name and server health.
-- A count on Activity while something runs.
+- The menu from [The map](#the-map), with the server name on top.
+- A count on Deployments while something runs.
 - Search with `Ctrl K`: every application, service, database, setting, and the actions Deploy and Logs.
 - The theme switcher, and Sign out.
 - A clear message when the server does not answer, and when it is back.
@@ -475,9 +559,11 @@ A screen never fakes these. Each gap is its own pull request.
 | **G6** | The start of a step. Only its end is saved | Deployment |
 | **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
 | **G8** | The request ID in every error answer | All screens |
-| **G9** | One list of deployments, events and database work | Activity |
+| **G9** | One list of events, backups and database work | Activity |
 | **G10** | Short names for applications and services in addresses | All addresses |
 | **G11** | The last answer of a failed health check, as data | Deployment |
+| **G12** | One request for every database, every domain and every backup schedule | All databases, All domains, Backups |
+| **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
 
 G1 and G2 come first. They change what people see on day one.
 
@@ -486,17 +572,31 @@ G1 and G2 come first. They change what people see on day one.
 Each step is one pull request or a few small ones. The app works after every step.
 
 1. **Foundation.** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
-2. **Menu, search and Overview** (screen 3). New addresses and redirects start here.
-3. **Deployment and service** (12 to 14), with G2.
+2. **Menu, search and Overview** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
+3. **Deployment and service** (12 to 14, 26), with G2.
 4. **The other service tabs** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Applications** (4 to 10).
-7. **Databases** (11, 20).
-8. **Activity and Observability** (21, 22).
-9. **Settings** (23).
+7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
+8. **Activity, Observability and Health** (21, 22, 28).
+9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step: they use the accent for main buttons, and the new system does not.
+
+## After the UI: a better sign-in
+
+This is not part of the revamp. It is written here so that screen 1 stays simple and leaves room for it.
+
+**Wanted**
+- Sign in with an account and a password, in place of the shared access token.
+- A command on the server that sets a new password, for when you are locked out. It needs a login on the server, so it needs no email.
+- Setting a new password signs out every open session.
+
+**Decide first.** Decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says the opposite: sign in with GitHub, no passwords and no reset. Change D12 before anyone builds this.
+The suggestion is password first, with GitHub sign-in as an optional extra later. On a new server GitHub is not connected yet, and a password still works when GitHub or the domain does not.
+
+**What the UI gets then:** a new screen 1, "Create your account" as the first step of Setup, and a Sign-in page in Settings with the password, open sessions and access tokens for scripts.
 
 ## Ready checklist
 

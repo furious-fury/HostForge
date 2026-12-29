@@ -132,6 +132,7 @@ Build screens from these parts. If a part does not fit, change the part, not the
 | Part | Rules |
 |---|---|
 | **Page header** (new) | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
+| **Menu** (new) | Groups with a 13 px label, then items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
 | **Tray** (new) | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** (new) | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
 | **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
@@ -175,7 +176,7 @@ Every screen must work at 390 px with no sideways page scroll. Sideways scroll i
 
 - **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the applications list.
 - **Works on the phone:** everything else.
-- The bottom bar has four items: Overview, Apps, Activity and More.
+- The bottom bar has four items: Overview, Apps, Activity and More. More opens the full menu.
 
 ## 9. Access
 
