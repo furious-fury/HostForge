@@ -18,7 +18,9 @@ Every deployment records its service, environment, trigger, actor, exact commit,
 
 ## Cutover guarantees
 
-The previous active container remains running while the candidate builds and passes health checks. HostForge promotes the candidate before rendering Caddy routes. If validation/reload fails, it restores the previous active deployment, marks the candidate failed, and removes the candidate container.
+The previous active container remains running while the candidate builds and passes health checks. HostForge then promotes the candidate and asks Caddy to switch its routes in the background. A Caddy problem does not fail the deployment; HostForge retries the switch.
+
+HostForge removes the previous container only after Caddy has stopped routing to it, plus a few seconds for requests already in progress. Both containers run during that time. If Caddy keeps rejecting the new configuration, the previous container keeps serving visitors.
 
 Redeploy creates a new deployment for the same exact commit. Rollback accepts a successful historical deployment and creates a new auditable deployment referencing it; history is never rewritten.
 

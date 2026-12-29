@@ -30,41 +30,49 @@ func SweepOrphanedDeployContainers(ctx context.Context, log *slog.Logger, store 
 		return 0, err
 	}
 	for _, candidate := range candidates {
-		inspection, inspectErr := docker.InspectManagedContainer(ctx, dockerClient, candidate.DockerContainerID)
-		if inspectErr != nil {
-			// Already gone: the container gets no reprieve, but the row is
-			// stale and should stop appearing in this sweep and in port
-			// accounting.
-			if docker.IsNotFound(inspectErr) {
-				if statusErr := store.UpdateContainerStatus(ctx, candidate.ContainerRowID, "REMOVED"); statusErr != nil {
-					log.Warn("failed to mark missing orphan container removed", "container_row_id", candidate.ContainerRowID, "error", statusErr)
-				}
-				continue
-			}
-			log.Warn("orphan container inspection failed; leaving it alone", "docker_container_id", ShortID(candidate.DockerContainerID), "error", inspectErr)
-			continue
+		if removeOwnedDeployContainer(ctx, log, store, dockerClient, candidate) {
+			removed++
 		}
-		if inspection.Labels[docker.ResourceTypeLabel] != "application-container" ||
-			inspection.Labels[docker.ServiceIDLabel] != candidate.ServiceID ||
-			inspection.Labels[docker.EnvironmentIDLabel] != candidate.EnvironmentID {
-			log.Warn("orphan container ownership labels do not match its row; leaving it alone",
-				"docker_container_id", ShortID(candidate.DockerContainerID),
-				"container_row_id", candidate.ContainerRowID)
-			continue
-		}
-		if stopErr := docker.StopAndRemove(ctx, dockerClient, candidate.DockerContainerID); stopErr != nil {
-			log.Warn("failed to remove orphan container", "docker_container_id", ShortID(candidate.DockerContainerID), "error", stopErr)
-			continue
-		}
-		if statusErr := store.UpdateContainerStatus(ctx, candidate.ContainerRowID, "REMOVED"); statusErr != nil {
-			log.Warn("removed orphan container but failed to mark its row", "container_row_id", candidate.ContainerRowID, "error", statusErr)
-		}
-		log.Info("swept orphaned deploy container",
-			"docker_container_id", ShortID(candidate.DockerContainerID),
-			"deployment_id", candidate.DeploymentID,
-			"service_id", candidate.ServiceID,
-			"environment_id", candidate.EnvironmentID)
-		removed++
 	}
 	return removed, nil
+}
+
+// removeOwnedDeployContainer stops and removes one container and marks its row
+// REMOVED, but only after its live labels confirm that it belongs to that row.
+// It reports whether it removed the container, and logs why when it did not.
+func removeOwnedDeployContainer(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client, candidate repository.SweepableContainer) bool {
+	log = log.With(
+		"docker_container_id", ShortID(candidate.DockerContainerID),
+		"container_row_id", candidate.ContainerRowID,
+		"deployment_id", candidate.DeploymentID,
+		"service_id", candidate.ServiceID,
+		"environment_id", candidate.EnvironmentID)
+	inspection, err := docker.InspectManagedContainer(ctx, dockerClient, candidate.DockerContainerID)
+	if err != nil {
+		// Already gone: the container gets no reprieve, but the row is stale
+		// and should stop being selected and counted in port accounting.
+		if docker.IsNotFound(err) {
+			if err := store.UpdateContainerStatus(ctx, candidate.ContainerRowID, "REMOVED"); err != nil {
+				log.Warn("failed to mark missing deploy container removed", "error", err)
+			}
+			return false
+		}
+		log.Warn("deploy container inspection failed; leaving it alone", "error", err)
+		return false
+	}
+	if inspection.Labels[docker.ResourceTypeLabel] != "application-container" ||
+		inspection.Labels[docker.ServiceIDLabel] != candidate.ServiceID ||
+		inspection.Labels[docker.EnvironmentIDLabel] != candidate.EnvironmentID {
+		log.Warn("deploy container ownership labels do not match its row; leaving it alone")
+		return false
+	}
+	if err := docker.StopAndRemove(ctx, dockerClient, candidate.DockerContainerID); err != nil {
+		log.Warn("failed to remove deploy container", "error", err)
+		return false
+	}
+	if err := store.UpdateContainerStatus(ctx, candidate.ContainerRowID, "REMOVED"); err != nil {
+		log.Warn("removed deploy container but failed to mark its row", "error", err)
+	}
+	log.Info("removed deploy container")
+	return true
 }

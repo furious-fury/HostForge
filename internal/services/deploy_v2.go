@@ -5,7 +5,6 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/url"
@@ -135,18 +134,6 @@ func PrepareServiceDeploy(ctx context.Context, cfg *config.Config, store *reposi
 		return DeployJob{}, err
 	}
 
-	previousDeployment, err := store.GetLatestSuccessfulServiceDeployment(ctx, target.Service.ID, target.Environment.ID)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return DeployJob{}, fmt.Errorf("previous deployment state: %w", err)
-	}
-	var previousContainer models.Container
-	if err == nil {
-		previousContainer, err = store.GetContainerByDeploymentID(ctx, previousDeployment.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return DeployJob{}, fmt.Errorf("previous container state: %w", err)
-		}
-	}
-
 	deployment, err := store.CreateServiceDeployment(ctx, repository.CreateServiceDeploymentInput{
 		ServiceID: target.Service.ID, EnvironmentID: target.Environment.ID,
 		CommitHash: commitHash, ImageRef: imageRef, Worktree: worktree,
@@ -190,7 +177,7 @@ func PrepareServiceDeploy(ctx context.Context, cfg *config.Config, store *reposi
 	}
 
 	return DeployJob{
-		Target: &target, Deployment: deployment, PreviousContainer: previousContainer,
+		Target: &target, Deployment: deployment,
 		RepoURL: repoURL, Branch: branch, Worktree: worktree, BuildDirectory: buildDirectory, ImageRef: imageRef,
 		ContainerName: containerName, LogsPath: logsPath,
 	}, nil
@@ -233,20 +220,8 @@ func LoadDeployJob(ctx context.Context, cfg *config.Config, store *repository.St
 		return DeployJob{}, err
 	}
 
-	previousDeployment, err := store.GetLatestSuccessfulServiceDeployment(ctx, target.Service.ID, target.Environment.ID)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return DeployJob{}, fmt.Errorf("previous deployment state: %w", err)
-	}
-	var previousContainer models.Container
-	if err == nil {
-		previousContainer, err = store.GetContainerByDeploymentID(ctx, previousDeployment.ID)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return DeployJob{}, fmt.Errorf("previous container state: %w", err)
-		}
-	}
-
 	return DeployJob{
-		Target: &target, Deployment: deployment, PreviousContainer: previousContainer,
+		Target: &target, Deployment: deployment,
 		RepoURL: repoURL, Branch: branch, Worktree: worktree, BuildDirectory: buildDirectory, ImageRef: deployment.ImageRef,
 		ContainerName: containerName, LogsPath: deployment.LogsPath,
 	}, nil

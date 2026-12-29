@@ -227,10 +227,9 @@ func (s *Store) ListRetainedImageRefs(ctx context.Context, retain int) (map[stri
 	return keep, rows.Err()
 }
 
-// SweepableContainer is a still-RUNNING container row whose deployment ended
-// in a terminal state and is not the one currently serving its binding -- the
-// signature of a container a crash left behind. The Docker id and the identity
-// fields let the caller inspect the container and confirm ownership before it
+// SweepableContainer is a container row whose deployment is not the one
+// currently serving its binding: a crash left it behind, or a newer deploy
+// replaced it. The Docker id and the identity fields let the caller inspect the container and confirm ownership before it
 // removes anything.
 type SweepableContainer struct {
 	ContainerRowID    string
@@ -238,6 +237,7 @@ type SweepableContainer struct {
 	DeploymentID      string
 	ServiceID         string
 	EnvironmentID     string
+	HostPort          int
 }
 
 // ListSweepableDeployContainers returns RUNNING application-container rows whose
@@ -253,8 +253,8 @@ type SweepableContainer struct {
 // terminal deployment is never the active one. The explicit inequality is kept
 // as a guard on that invariant, cheap against the status index.
 func (s *Store) ListSweepableDeployContainers(ctx context.Context) ([]SweepableContainer, error) {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT c.id,c.docker_container_id,c.deployment_id,d.service_id,d.environment_id
+	return s.listSweepableContainers(ctx, `
+		SELECT c.id,c.docker_container_id,c.deployment_id,d.service_id,d.environment_id,c.host_port
 		FROM containers c
 		JOIN deployments d ON d.id=c.deployment_id
 		LEFT JOIN service_environments se
@@ -264,15 +264,38 @@ func (s *Store) ListSweepableDeployContainers(ctx context.Context) ([]SweepableC
 		  AND d.status IN ('FAILED','CANCELLED')
 		  AND (se.active_deployment_id IS NULL OR se.active_deployment_id<>c.deployment_id)
 		ORDER BY c.created_at`)
+}
+
+// ListSupersededDeployContainers returns containers of successful deployments
+// that a newer deployment has replaced as the active one. A stopped container
+// counts too: it still holds its host port. A binding with no active
+// deployment selects nothing, because nothing has replaced its containers.
+func (s *Store) ListSupersededDeployContainers(ctx context.Context) ([]SweepableContainer, error) {
+	return s.listSweepableContainers(ctx, `
+		SELECT c.id,c.docker_container_id,c.deployment_id,d.service_id,d.environment_id,c.host_port
+		FROM containers c
+		JOIN deployments d ON d.id=c.deployment_id
+		JOIN service_environments se
+		  ON se.service_id=d.service_id AND se.environment_id=d.environment_id
+		WHERE c.status<>'REMOVED'
+		  AND c.docker_container_id<>''
+		  AND d.status='SUCCESS'
+		  AND se.active_deployment_id<>''
+		  AND se.active_deployment_id<>c.deployment_id
+		ORDER BY c.created_at`)
+}
+
+func (s *Store) listSweepableContainers(ctx context.Context, query string) ([]SweepableContainer, error) {
+	rows, err := s.db.QueryContext(ctx, query)
 	if err != nil {
-		return nil, fmt.Errorf("list sweepable deploy containers: %w", err)
+		return nil, fmt.Errorf("list deploy containers to remove: %w", err)
 	}
 	defer rows.Close()
 	out := []SweepableContainer{}
 	for rows.Next() {
 		var item SweepableContainer
-		if err := rows.Scan(&item.ContainerRowID, &item.DockerContainerID, &item.DeploymentID, &item.ServiceID, &item.EnvironmentID); err != nil {
-			return nil, fmt.Errorf("scan sweepable deploy container: %w", err)
+		if err := rows.Scan(&item.ContainerRowID, &item.DockerContainerID, &item.DeploymentID, &item.ServiceID, &item.EnvironmentID, &item.HostPort); err != nil {
+			return nil, fmt.Errorf("scan deploy container to remove: %w", err)
 		}
 		out = append(out, item)
 	}

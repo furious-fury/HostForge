@@ -1,6 +1,7 @@
 // The application the end-to-end deploy tests deploy. It answers every request
 // with the contents of version.txt, which the tests rewrite between deploys.
 // The version "unhealthy" answers 500, so it starts but fails its health check.
+// A "sleep" query parameter, such as ?sleep=2s, delays the answer.
 package main
 
 import (
@@ -10,13 +11,17 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 )
 
 //go:embed version.txt
 var version string
 
 func main() {
-	http.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+	http.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if delay, err := time.ParseDuration(r.URL.Query().Get("sleep")); err == nil {
+			time.Sleep(delay)
+		}
 		if strings.TrimSpace(version) == "unhealthy" {
 			w.WriteHeader(http.StatusInternalServerError)
 		}

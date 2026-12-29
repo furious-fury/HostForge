@@ -25,6 +25,13 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **Visitors no longer get a 502 while a deploy switches versions.** The
+  old container used to be removed right after HostForge asked Caddy to
+  switch, a moment before Caddy did, so requests in between got a 502. A
+  background loop now removes a replaced container only after Caddy has
+  stopped routing to it, plus a short grace period for requests already in
+  flight. For up to about 20 seconds after a deploy both containers run; if
+  Caddy keeps rejecting the new configuration, the old one keeps serving.
 - **Caddy is no longer synced inline during a deploy.** A deploy's cutover
   used to call Caddy synchronously: a reload failure rolled the service's
   active deployment back to the previous one, marked the just-finished

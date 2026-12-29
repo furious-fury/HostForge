@@ -138,3 +138,65 @@ func TestListSweepableDeployContainersIncludesCancelled(t *testing.T) {
 		t.Fatalf("cancelled orphan not selected: %+v", candidates)
 	}
 }
+
+// ListSupersededDeployContainers selects what a newer deploy replaced, running
+// or stopped, and never the active container or anything already removed.
+func TestListSupersededDeployContainersSelectsOnlyReplacedOnes(t *testing.T) {
+	ctx := context.Background()
+	store := newTestStore(t)
+	application, err := store.CreateApplication(ctx, "Superseded", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := store.ListApplicationEnvironments(ctx, application.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := environments[0].ID
+	service, err := store.CreateService(ctx, CreateServiceInput{ApplicationID: application.ID, Name: "api", RepoURL: "https://github.com/acme/api.git"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	add := func(name, deploymentStatus, containerStatus string, port int) string {
+		t.Helper()
+		deployment, err := store.CreateServiceDeployment(ctx, CreateServiceDeploymentInput{ServiceID: service.ID, EnvironmentID: env})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AttachContainer(ctx, AttachContainerInput{DeploymentID: deployment.ID, DockerContainerID: name, InternalPort: 3000, HostPort: port, Status: containerStatus}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateDeploymentStatus(ctx, deployment.ID, deploymentStatus, ""); err != nil {
+			t.Fatal(err)
+		}
+		return deployment.ID
+	}
+	add("replaced-running", "SUCCESS", "RUNNING", 20001)
+	add("replaced-stopped", "SUCCESS", "STOPPED", 20002)
+	add("replaced-removed", "SUCCESS", "REMOVED", 20003)
+	add("failed", "FAILED", "RUNNING", 20004)
+	active := add("active", "SUCCESS", "RUNNING", 20005)
+
+	before, err := store.ListSupersededDeployContainers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before) != 0 {
+		t.Fatalf("no deployment is active yet, but selected %+v", before)
+	}
+	if err := store.ActivateServiceDeployment(ctx, service.ID, env, active); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := store.ListSupersededDeployContainers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ports := map[string]int{}
+	for _, item := range got {
+		ports[item.DockerContainerID] = item.HostPort
+	}
+	if len(got) != 2 || ports["replaced-running"] != 20001 || ports["replaced-stopped"] != 20002 {
+		t.Fatalf("selected %+v, want replaced-running on 20001 and replaced-stopped on 20002", got)
+	}
+}
