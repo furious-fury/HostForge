@@ -34,3 +34,11 @@ npm --prefix web run lint
 npm --prefix web run build
 npm --prefix site run build
 ```
+
+These checks use a fake Docker API. To run two real deploys of a small fixture application and check that the second replaces the first:
+
+```bash
+scripts/e2e-deploy.sh
+```
+
+This needs Linux x86_64 (WSL works), Go, and a Docker daemon your user can reach. It downloads its own pinned Railpack and BuildKit, and removes the containers, network, images and files it creates. CI runs it on every pull request.

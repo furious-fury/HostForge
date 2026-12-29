@@ -1,0 +1,331 @@
+//go:build e2e
+
+package services_test
+
+import (
+	"context"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/furious-fury/HostForge/internal/config"
+	"github.com/furious-fury/HostForge/internal/database"
+	"github.com/furious-fury/HostForge/internal/docker"
+	"github.com/furious-fury/HostForge/internal/git"
+	"github.com/furious-fury/HostForge/internal/models"
+	"github.com/furious-fury/HostForge/internal/repository"
+	"github.com/furious-fury/HostForge/internal/services"
+	"github.com/furious-fury/HostForge/internal/workers"
+	gogit "github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
+	"github.com/go-git/go-git/v5/plumbing/object"
+	mobyclient "github.com/moby/moby/client"
+)
+
+// deployTimeout bounds one deploy, including a cold pull of the builder and
+// runtime base images.
+const deployTimeout = 8 * time.Minute
+
+// anonymousGitAuth stands in for the GitHub App: the fixture repository is
+// cloned from local disk and needs no credential.
+type anonymousGitAuth struct{}
+
+func (anonymousGitAuth) ResolveInstallationAuth(context.Context, int64) (git.AuthOptions, error) {
+	return git.AuthOptions{}, nil
+}
+
+// TestDeployEndToEnd builds and runs a real application twice through the
+// deploy queue, against a real Docker daemon and a real BuildKit, and checks
+// that the second deploy takes over from the first.
+//
+// Run it with scripts/e2e-deploy.sh, which provides the pinned builder. A
+// missing dependency fails the test rather than skipping it: a skip prints
+// "ok", which would hide that nothing was deployed.
+func TestDeployEndToEnd(t *testing.T) {
+	h := newDeployHarness(t)
+
+	firstCommit := h.commitVersion("v1")
+	first := h.deploy()
+	h.assertServing(first, "v1", firstCommit)
+
+	secondCommit := h.commitVersion("v2")
+	second := h.deploy()
+	h.assertServing(second, "v2", secondCommit)
+
+	if first.deployment.ID == second.deployment.ID || first.container.DockerContainerID == second.container.DockerContainerID {
+		t.Fatalf("second deploy reused the first: deployment %s, container %s", second.deployment.ID, second.container.DockerContainerID)
+	}
+	h.assertRetired(first)
+}
+
+type deployHarness struct {
+	t        *testing.T
+	ctx      context.Context
+	cfg      *config.Config
+	store    *repository.Store
+	docker   *mobyclient.Client
+	target   services.DeployTarget
+	repoDir  string
+	repo     *gogit.Repository
+	worktree *gogit.Worktree
+}
+
+type deployed struct {
+	deployment models.Deployment
+	container  models.Container
+}
+
+func newDeployHarness(t *testing.T) *deployHarness {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+
+	// BuildKit reads the worktree through a bind mount, so it must live in
+	// the directory the script mounted, not in t.TempDir.
+	root := os.Getenv("HOSTFORGE_E2E_ROOT")
+	if root == "" {
+		t.Fatal("HOSTFORGE_E2E_ROOT is not set; run scripts/e2e-deploy.sh")
+	}
+	cfg, err := config.Load(filepath.Join(root, "data"))
+	if err != nil {
+		t.Fatalf("load config: %v", err)
+	}
+	if err := services.ValidateRuntimeConfig(cfg); err != nil {
+		t.Fatalf("invalid config: %v", err)
+	}
+	if err := services.ValidateRailpackReadiness(ctx, cfg); err != nil {
+		t.Fatalf("builder is not ready: %v", err)
+	}
+
+	dockerClient, err := docker.NewClient(ctx)
+	if err != nil {
+		t.Fatalf("docker is required: %v", err)
+	}
+	t.Cleanup(func() { _ = dockerClient.Close() })
+
+	db, err := database.OpenSQLite(ctx, filepath.Join(t.TempDir(), "hostforge.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	h := &deployHarness{t: t, ctx: ctx, cfg: cfg, store: repository.New(db), docker: dockerClient}
+	h.createRepository(filepath.Join(root, "repo"))
+	h.createTarget()
+	t.Cleanup(h.removeDockerResources)
+	h.startDeployRuntime(cancel)
+	return h
+}
+
+func (h *deployHarness) createRepository(dir string) {
+	h.t.Helper()
+	if err := os.CopyFS(dir, os.DirFS("testdata/e2e-app")); err != nil {
+		h.t.Fatalf("copy fixture: %v", err)
+	}
+	repo, err := gogit.PlainInitWithOptions(dir, &gogit.PlainInitOptions{
+		InitOptions: gogit.InitOptions{DefaultBranch: plumbing.NewBranchReferenceName("main")},
+	})
+	if err != nil {
+		h.t.Fatalf("init fixture repository: %v", err)
+	}
+	h.repoDir, h.repo = dir, repo
+	if h.worktree, err = repo.Worktree(); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *deployHarness) createTarget() {
+	h.t.Helper()
+	app, err := h.store.CreateApplication(h.ctx, "Deploy E2E", "")
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	environments, err := h.store.ListApplicationEnvironments(h.ctx, app.ID)
+	if err != nil || len(environments) == 0 {
+		h.t.Fatalf("list environments: %d found, error %v", len(environments), err)
+	}
+	service, err := h.store.CreateService(h.ctx, repository.CreateServiceInput{
+		ApplicationID: app.ID, Name: "e2e-app", RepoURL: h.repoDir, GitHubInstallationID: 1,
+		InternalPort: 8080, HealthCheckPath: "/",
+		InitialEnvironmentID: environments[0].ID, InitialBranch: "main",
+	})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if h.target, err = services.ResolveDeployTarget(h.ctx, h.store, service.ID, environments[0].ID); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc) {
+	h.t.Helper()
+	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
+	runtime, err := workers.New(workers.Config{Log: log, Store: h.store, Concurrency: 1, PollInterval: 100 * time.Millisecond})
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if err := runtime.Register(services.NewDeployOperationHandler(log, h.cfg, h.store, nil, h.docker,
+		func(context.Context) services.GitAuthResolver { return anonymousGitAuth{} }, nil)); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := runtime.Start(h.ctx); err != nil {
+		h.t.Fatal(err)
+	}
+	// Registered last so it runs first: the worker must stop before its
+	// containers are removed and its database is closed.
+	h.t.Cleanup(func() {
+		cancel()
+		waitCtx, done := context.WithTimeout(context.Background(), time.Minute)
+		defer done()
+		if err := runtime.Wait(waitCtx); err != nil {
+			h.t.Errorf("stop deploy runtime: %v", err)
+		}
+	})
+}
+
+func (h *deployHarness) commitVersion(version string) string {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.repoDir, "version.txt"), []byte(version+"\n"), 0o644); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := h.worktree.AddWithOptions(&gogit.AddOptions{All: true}); err != nil {
+		h.t.Fatal(err)
+	}
+	hash, err := h.worktree.Commit(version, &gogit.CommitOptions{
+		AllowEmptyCommits: true,
+		Author:            &object.Signature{Name: "e2e", Email: "e2e@example.com", When: time.Now()},
+	})
+	if err != nil {
+		h.t.Fatalf("commit %s: %v", version, err)
+	}
+	return hash.String()
+}
+
+// deploy queues one deploy and waits for its operation, not its deployment
+// row: the row reads SUCCESS before the previous container is torn down.
+func (h *deployHarness) deploy() deployed {
+	h.t.Helper()
+	job, err := services.PrepareServiceDeploy(h.ctx, h.cfg, h.store, h.target, "manual", "e2e", "", "")
+	if err != nil {
+		h.t.Fatalf("queue deploy: %v", err)
+	}
+	id := job.Deployment.ID
+	deadline := time.Now().Add(deployTimeout)
+	for {
+		operation, err := h.store.GetOperation(h.ctx, id)
+		if err != nil {
+			h.t.Fatalf("read operation: %v", err)
+		}
+		if operation.Status != "queued" && operation.Status != "running" {
+			break
+		}
+		if time.Now().After(deadline) {
+			h.t.Fatalf("deploy %s still %s after %s", id, operation.Status, deployTimeout)
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
+	deployment, err := h.store.GetServiceDeployment(h.ctx, id)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if deployment.Status != models.DeploymentSuccess {
+		h.t.Fatalf("deploy %s finished %s: %s", id, deployment.Status, deployment.ErrorMessage)
+	}
+	container, err := h.store.GetContainerByDeploymentID(h.ctx, id)
+	if err != nil {
+		h.t.Fatalf("read container row: %v", err)
+	}
+	return deployed{deployment: deployment, container: container}
+}
+
+func (h *deployHarness) assertServing(d deployed, version, commit string) {
+	h.t.Helper()
+	if body, err := get(d.container.HostPort); err != nil || body != version {
+		h.t.Errorf("port %d answered %q, error %v; want %q", d.container.HostPort, body, err, version)
+	}
+	if d.deployment.CommitHash != commit {
+		h.t.Errorf("deployed commit = %s, want %s", d.deployment.CommitHash, commit)
+	}
+	inspection, err := docker.InspectManagedContainer(h.ctx, h.docker, d.container.DockerContainerID)
+	if err != nil {
+		h.t.Errorf("inspect container: %v", err)
+	} else if !inspection.Running {
+		h.t.Errorf("container is %s, want running", inspection.Status)
+	}
+	binding, err := h.store.GetServiceEnvironment(h.ctx, h.target.Service.ID, h.target.Environment.ID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if binding.ActiveDeploymentID != d.deployment.ID {
+		h.t.Errorf("active_deployment_id = %s, want %s", binding.ActiveDeploymentID, d.deployment.ID)
+	}
+}
+
+func (h *deployHarness) assertRetired(d deployed) {
+	h.t.Helper()
+	if _, err := docker.InspectManagedContainer(h.ctx, h.docker, d.container.DockerContainerID); !docker.IsNotFound(err) {
+		h.t.Errorf("previous container still exists (inspect error: %v)", err)
+	}
+	if body, err := get(d.container.HostPort); err == nil {
+		h.t.Errorf("previous port %d still answers %q", d.container.HostPort, body)
+	}
+	row, err := h.store.GetContainerByDeploymentID(h.ctx, d.deployment.ID)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if row.Status != "REMOVED" {
+		h.t.Errorf("previous container row = %s, want REMOVED", row.Status)
+	}
+}
+
+// removeDockerResources deletes only what this run created. Containers are
+// found by service id label, so one that never reached the database, such as
+// a deploy that failed halfway, is still removed.
+func (h *deployHarness) removeDockerResources() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	containers, err := h.docker.ContainerList(ctx, mobyclient.ContainerListOptions{
+		All:     true,
+		Filters: mobyclient.Filters{}.Add("label", docker.ServiceIDLabel+"="+h.target.Service.ID),
+	})
+	if err != nil {
+		h.t.Errorf("list containers to clean up: %v", err)
+	}
+	for _, item := range containers.Items {
+		if err := docker.StopAndRemove(ctx, h.docker, item.ID); err != nil {
+			h.t.Errorf("clean up container: %v", err)
+		}
+	}
+	if _, err := docker.RemoveEnvironmentNetworkIfEmpty(ctx, h.docker, h.target.Environment.ID); err != nil {
+		h.t.Errorf("clean up network: %v", err)
+	}
+	slug := git.WorktreeDir(services.DeployLockKey(h.target.Service.ID, h.target.Environment.ID), h.repoDir, "main")
+	images, err := docker.ListImagesByRepoPrefix(ctx, h.docker, "hostforge/"+slug)
+	if err != nil {
+		h.t.Errorf("list images to clean up: %v", err)
+	}
+	for _, image := range images {
+		for _, tag := range image.RepoTags {
+			if err := docker.RemoveImage(ctx, h.docker, tag); err != nil {
+				h.t.Errorf("clean up image: %v", err)
+			}
+		}
+	}
+}
+
+func get(port int) (string, error) {
+	client := &http.Client{Timeout: 5 * time.Second}
+	response, err := client.Get("http://127.0.0.1:" + strconv.Itoa(port) + "/")
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(response.Body)
+	return strings.TrimSpace(string(body)), err
+}
