@@ -7,6 +7,7 @@ import (
 	"errors"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	caddyruntime "github.com/furious-fury/HostForge/internal/caddy"
@@ -46,6 +47,27 @@ type Reconciler struct {
 
 	mu       sync.Mutex
 	lastHash string // sha256 of the last successfully applied render; empty forces a render
+
+	// livePorts are the upstream ports in the configuration Caddy last
+	// accepted. Separate from mu, which is held for a whole pass.
+	livePorts atomic.Pointer[map[int]struct{}]
+}
+
+// RoutesTo reports whether Caddy is sending requests to hostPort. It never
+// blocks. It answers from the last configuration Caddy accepted, not from the
+// database, so it stays true for a replaced container until the switch away
+// from it has really happened -- including when reloads keep failing.
+//
+// Before the first successful pass the answer is false. That is a moment at
+// startup, or a Caddy that HostForge cannot configure at all; waiting for a
+// switch that may never come would keep every replaced container forever.
+func (r *Reconciler) RoutesTo(hostPort int) bool {
+	ports := r.livePorts.Load()
+	if ports == nil {
+		return false
+	}
+	_, routed := (*ports)[hostPort]
+	return routed
 }
 
 // New builds a Reconciler. Call Start to run its loop; Reconcile and Notify
@@ -197,6 +219,13 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 			CertificateDomains: certificateDomains,
 		})
 		if syncErr == nil {
+			// Also when the reload was skipped: Caddy is down then, and will
+			// start from the configuration just written.
+			ports := make(map[int]struct{}, len(routes))
+			for _, route := range routes {
+				ports[route.HostPort] = struct{}{}
+			}
+			r.livePorts.Store(&ports)
 			if !syncRes.Applied {
 				r.log.Warn("caddy reload skipped (admin API unreachable); snippet written and validated -- start caddy, or it will apply on the next successful reconcile")
 			}

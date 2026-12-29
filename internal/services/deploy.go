@@ -31,16 +31,15 @@ import (
 
 // DeployJob contains persisted and computed data for a deployment execution.
 type DeployJob struct {
-	Target            *DeployTarget
-	Deployment        models.Deployment
-	PreviousContainer models.Container
-	RepoURL           string
-	Branch            string
-	Worktree          string
-	BuildDirectory    string
-	ImageRef          string
-	ContainerName     string
-	LogsPath          string
+	Target         *DeployTarget
+	Deployment     models.Deployment
+	RepoURL        string
+	Branch         string
+	Worktree       string
+	BuildDirectory string
+	ImageRef       string
+	ContainerName  string
+	LogsPath       string
 }
 
 // DeployResult captures output values from a successful deployment.
@@ -448,7 +447,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 
 	// Caddy resolves each domain to the latest SUCCESS deployment. Promote the
 	// healthy candidate before rendering routes so the generated upstream is the
-	// new container, not the one that is about to be removed after cutover.
+	// new container, not the one this deploy replaces.
 	if err := store.UpdateDeploymentStatus(ctx, job.Deployment.ID, models.DeploymentSuccess, ""); err != nil {
 		e := ErrCode("deployment_state_update_failed", fmt.Errorf("mark deployment success: %w", err))
 		markFailed(e)
@@ -473,13 +472,8 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		routeNotifier.Notify()
 	}
 
-	if job.PreviousContainer.DockerContainerID != "" && job.PreviousContainer.DockerContainerID != containerID {
-		if err := docker.StopAndRemove(ctx, dockerClient, job.PreviousContainer.DockerContainerID); err != nil {
-			log.Warn("old container teardown failed", "docker_container_id", ShortID(job.PreviousContainer.DockerContainerID), "error", err)
-		} else if err := store.UpdateContainerStatus(ctx, job.PreviousContainer.ID, "REMOVED"); err != nil {
-			log.Warn("failed to mark previous container removed", "container_row_id", job.PreviousContainer.ID, "error", err)
-		}
-	}
+	// The previous container keeps running: Caddy may still be sending it
+	// requests. StartSupersededContainerLoop removes it after the switch.
 
 	result = DeployResult{
 		DeploymentID:  job.Deployment.ID,

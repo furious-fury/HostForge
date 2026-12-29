@@ -225,3 +225,42 @@ func TestNotifyNeverBlocks(t *testing.T) {
 		t.Fatal("Notify blocked -- the buffered send is no longer non-blocking")
 	}
 }
+
+// RoutesTo follows what Caddy accepted, not what the database wants: a
+// replaced container is kept alive on the strength of this answer.
+func TestRoutesToFollowsTheConfigurationCaddyAccepted(t *testing.T) {
+	r, store, _ := newTestReconciler(t, 0)
+	ctx := context.Background()
+	appID, envID, domainID := seedDomain(t, store, 18080)
+
+	if r.RoutesTo(18080) {
+		t.Fatal("nothing has been applied yet")
+	}
+	if _, err := r.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !r.RoutesTo(18080) {
+		t.Fatal("the applied upstream must be reported")
+	}
+
+	// Desired state moves away, but Caddy rejects the reload.
+	workingCaddy := r.cfg.CaddyBin
+	r.cfg.CaddyBin = filepath.Join(t.TempDir(), "missing-caddy")
+	if err := store.DeleteServiceDomain(ctx, appID, envID, domainID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(ctx); err == nil {
+		t.Fatal("expected the reconcile to fail")
+	}
+	if !r.RoutesTo(18080) {
+		t.Fatal("Caddy still runs the old configuration after a failed reload")
+	}
+
+	r.cfg.CaddyBin = workingCaddy
+	if _, err := r.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if r.RoutesTo(18080) {
+		t.Fatal("the upstream is gone from the applied configuration")
+	}
+}

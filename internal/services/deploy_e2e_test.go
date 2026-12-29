@@ -4,6 +4,7 @@ package services_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -157,9 +158,20 @@ func startDeployHarness(t *testing.T, newNotifier func(*deployHarness) services.
 	h.createRepository(filepath.Join(root, "repo"))
 	h.createTarget()
 	t.Cleanup(h.removeDockerResources)
-	h.startDeployRuntime(cancel, newNotifier(h))
+	notifier := newNotifier(h)
+	h.startDeployRuntime(cancel, notifier)
+	routes, ok := notifier.(services.RouteTable)
+	if !ok {
+		routes = noRoutes{}
+	}
+	services.StartSupersededContainerLoop(h.ctx, slog.New(slog.NewTextHandler(os.Stdout, nil)), h.store, h.docker, routes)
 	return h
 }
+
+// noRoutes stands in for Caddy in a test that runs without it.
+type noRoutes struct{}
+
+func (noRoutes) RoutesTo(int) bool { return false }
 
 func (h *deployHarness) createRepository(dir string) {
 	h.t.Helper()
@@ -327,18 +339,18 @@ func (h *deployHarness) assertServing(d deployed, version, commit string) {
 
 func (h *deployHarness) assertRetired(d deployed) {
 	h.t.Helper()
+	eventually(h.t, "the previous container to be removed", func() error {
+		row, err := h.store.GetContainerByDeploymentID(h.ctx, d.deployment.ID)
+		if err == nil && row.Status != "REMOVED" {
+			err = fmt.Errorf("container row = %s", row.Status)
+		}
+		return err
+	})
 	if _, err := docker.InspectManagedContainer(h.ctx, h.docker, d.container.DockerContainerID); !docker.IsNotFound(err) {
 		h.t.Errorf("previous container still exists (inspect error: %v)", err)
 	}
 	if body, err := get(d.container.HostPort); err == nil {
 		h.t.Errorf("previous port %d still answers %q", d.container.HostPort, body)
-	}
-	row, err := h.store.GetContainerByDeploymentID(h.ctx, d.deployment.ID)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	if row.Status != "REMOVED" {
-		h.t.Errorf("previous container row = %s, want REMOVED", row.Status)
 	}
 }
 

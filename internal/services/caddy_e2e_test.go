@@ -7,15 +7,18 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -33,7 +36,7 @@ const (
 	caddyHTTPSAddress = "127.0.0.1:28443"
 	caddyHTTPPort     = 28080
 
-	routeTimeout = 20 * time.Second
+	routeTimeout = 40 * time.Second
 )
 
 // TestCaddyRoutingEndToEnd checks what a visitor sees: HTTPS requests to a
@@ -77,6 +80,92 @@ func TestCaddyRoutingEndToEnd(t *testing.T) {
 	caddy.start()
 	caddy.waitForVersion(app, "v3")
 	caddy.waitForVersion(second, "v3")
+}
+
+// TestCutoverUnderTrafficEndToEnd keeps requests flowing while new versions
+// replace old ones. No visitor may see an error, including one whose request
+// started on the old version and was still running at the switch.
+func TestCutoverUnderTrafficEndToEnd(t *testing.T) {
+	h, caddy := newRoutedHarness(t)
+
+	const app = "app.e2e.test"
+	h.addDomain(app)
+	h.commitVersion("v0")
+	previous := h.deploy()
+	caddy.waitForVersion(app, "v0")
+
+	traffic := caddy.startTraffic(app+"/", app+"/", app+"/", app+"/?sleep=2s")
+	defer traffic.stop()
+	for _, version := range []string{"v1", "v2", "v3"} {
+		h.commitVersion(version)
+		current := h.deploy()
+		caddy.waitForVersion(app, version)
+		h.assertRetired(previous)
+		previous = current
+	}
+
+	requests, failures := traffic.stop()
+	t.Logf("%d requests during 3 cutovers, %d failed, %d retried after Caddy dropped the connection", requests, len(failures), traffic.dropped)
+	if len(failures) > 0 {
+		t.Errorf("visitors saw %d errors; first: %s", len(failures), failures[0])
+	}
+}
+
+// traffic is a set of clients that each repeat one request until stopped.
+type traffic struct {
+	done     chan struct{}
+	stopOnce sync.Once
+	clients  sync.WaitGroup
+
+	mu       sync.Mutex
+	requests int
+	dropped  int
+	failures []string
+}
+
+// connectionDropped reports whether a request failed without any answer.
+// Caddy itself closes a few brand-new connections during every reload, with or
+// without HostForge, so traffic retries those once. A container removed too
+// early looks different: Caddy answers, with a 502.
+func connectionDropped(err error) bool {
+	var failure *url.Error
+	return errors.As(err, &failure) && !failure.Timeout()
+}
+
+func (c *caddyServer) startTraffic(addresses ...string) *traffic {
+	run := &traffic{done: make(chan struct{})}
+	for _, address := range addresses {
+		run.clients.Go(func() {
+			for {
+				select {
+				case <-run.done:
+					return
+				case <-time.After(5 * time.Millisecond):
+				}
+				_, err := c.get(address)
+				dropped := connectionDropped(err)
+				if dropped {
+					_, err = c.get(address)
+				}
+				run.mu.Lock()
+				run.requests++
+				if dropped {
+					run.dropped++
+				}
+				if err != nil {
+					run.failures = append(run.failures, fmt.Sprintf("%s: %v", time.Now().Format("15:04:05.000"), err))
+				}
+				run.mu.Unlock()
+			}
+		})
+	}
+	return run
+}
+
+func (r *traffic) stop() (requests int, failures []string) {
+	r.stopOnce.Do(func() { close(r.done) })
+	r.clients.Wait()
+	return r.requests, r.failures
 }
 
 type caddyServer struct {
@@ -182,10 +271,10 @@ func (c *caddyServer) stop() {
 	c.process = nil
 }
 
-// get requests https://domain/ the way a browser would, except that it dials
+// get requests https://address the way a browser would, except that it dials
 // the local Caddy instead of resolving the name. The certificate must be valid
 // for the domain.
-func (c *caddyServer) get(domain string) (string, error) {
+func (c *caddyServer) get(address string) (string, error) {
 	ca, err := os.ReadFile(c.caPath)
 	if err != nil {
 		return "", err
@@ -204,7 +293,7 @@ func (c *caddyServer) get(domain string) (string, error) {
 			},
 		},
 	}
-	response, err := client.Get("https://" + domain + "/")
+	response, err := client.Get("https://" + address)
 	if err != nil {
 		return "", err
 	}
