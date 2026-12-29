@@ -36,6 +36,20 @@ func scanServiceDomain(scanner interface{ Scan(...any) error }) (ServiceDomain, 
 
 const serviceDomainColumns = `id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,publish_state,publish_error,created_at,updated_at`
 
+// nowDefinitionStamp formats the current time for domains.definition_updated_at
+// -- the column the Caddy reconciler reads to decide which domain changed most
+// recently (ADR-0002 §19.3). Write it from a path that changes what a domain
+// routes, and from nowhere else: the point of the column is that publish-state
+// and certificate bookkeeping leave it alone.
+//
+// Nanoseconds, unlike the second-resolution RFC3339 everything else in this
+// schema uses. Two domains added in the same second have to stay orderable,
+// because ordering them is all this value is for. It is absent from
+// ServiceDomain on purpose, so it stays out of the API response.
+func nowDefinitionStamp() string {
+	return time.Now().UTC().Format(time.RFC3339Nano)
+}
+
 func (s *Store) CreateServiceDomain(ctx context.Context, applicationID, environmentID, serviceID, domainName string) (ServiceDomain, error) {
 	applicationID = strings.TrimSpace(applicationID)
 	environmentID = strings.TrimSpace(environmentID)
@@ -56,9 +70,9 @@ func (s *Store) CreateServiceDomain(ctx context.Context, applicationID, environm
 	now := time.Now().UTC().Format(time.RFC3339)
 	id := newID()
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,created_at,updated_at)
-		VALUES(?,?,?,?,?,'custom',?,?,?,?,?)`,
-		id, applicationID, environmentID, serviceID, domainName, models.SSLStatusPending, "", "", now, now)
+		INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,created_at,updated_at,definition_updated_at)
+		VALUES(?,?,?,?,?,'custom',?,?,?,?,?,?)`,
+		id, applicationID, environmentID, serviceID, domainName, models.SSLStatusPending, "", "", now, now, nowDefinitionStamp())
 	if err != nil {
 		if isUniqueConstraint(err) {
 			return ServiceDomain{}, ErrDuplicateDomain
@@ -128,9 +142,9 @@ func (s *Store) UpdateServiceDomain(ctx context.Context, applicationID, environm
 		return ServiceDomain{}, ErrEnvironmentNotFound
 	}
 	result, err := s.db.ExecContext(ctx, `
-		UPDATE domains SET domain_name=?,service_id=?,ssl_status=?,last_cert_message='',cert_checked_at='',publish_state=?,publish_error='',updated_at=?
+		UPDATE domains SET domain_name=?,service_id=?,ssl_status=?,last_cert_message='',cert_checked_at='',publish_state=?,publish_error='',updated_at=?,definition_updated_at=?
 		WHERE id=? AND application_id=? AND environment_id=?`,
-		strings.TrimSpace(domainName), strings.TrimSpace(serviceID), models.SSLStatusPending, models.PublishStateUnpublished, time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(id), strings.TrimSpace(applicationID), strings.TrimSpace(environmentID))
+		strings.TrimSpace(domainName), strings.TrimSpace(serviceID), models.SSLStatusPending, models.PublishStateUnpublished, time.Now().UTC().Format(time.RFC3339), nowDefinitionStamp(), strings.TrimSpace(id), strings.TrimSpace(applicationID), strings.TrimSpace(environmentID))
 	if err != nil {
 		if isUniqueConstraint(err) {
 			return ServiceDomain{}, ErrDuplicateDomain
@@ -171,10 +185,14 @@ func (s *Store) RestoreServiceDomain(ctx context.Context, item ServiceDomain) er
 		item.PublishState = models.PublishStateUnpublished
 	}
 	_, err := s.db.ExecContext(ctx, `
-		INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,publish_state,publish_error,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,publish_state,publish_error,created_at,updated_at,definition_updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		item.ID, item.ApplicationID, item.EnvironmentID, item.ServiceID, item.DomainName, item.Kind, item.SSLStatus,
-		item.LastCertMessage, item.CertCheckedAtRaw, item.PublishState, item.PublishError, item.CreatedAt, item.UpdatedAt)
+		item.LastCertMessage, item.CertCheckedAtRaw, item.PublishState, item.PublishError, item.CreatedAt, item.UpdatedAt,
+		// A snapshot predates this column, and ServiceDomain does not carry
+		// it, so a restored row seeds its definition stamp from updated_at --
+		// the same fallback migration 0030 gives every pre-existing row.
+		item.UpdatedAt)
 	if err != nil {
 		return fmt.Errorf("restore service domain: %w", err)
 	}
@@ -246,10 +264,10 @@ func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, applicationID, 
 		id := newID()
 		domainName := label + "." + platformDomain
 		_, err = s.db.ExecContext(ctx, `
-			INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,created_at,updated_at)
-			VALUES(?,?,?,?,?,'platform',?,?,?,?,?)`,
+			INSERT INTO domains(id,application_id,environment_id,service_id,domain_name,kind,ssl_status,last_cert_message,cert_checked_at,created_at,updated_at,definition_updated_at)
+			VALUES(?,?,?,?,?,'platform',?,?,?,?,?,?)`,
 			id, strings.TrimSpace(applicationID), strings.TrimSpace(environmentID), strings.TrimSpace(serviceID), domainName,
-			models.SSLStatusPending, "", "", now, now)
+			models.SSLStatusPending, "", "", now, now, nowDefinitionStamp())
 		if err == nil {
 			item, lookupErr := s.GetServiceDomain(ctx, applicationID, environmentID, id)
 			return item, true, lookupErr

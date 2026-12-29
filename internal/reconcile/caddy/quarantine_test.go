@@ -7,7 +7,6 @@ import (
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/database"
@@ -20,7 +19,13 @@ import (
 // the rendered config and fail only when it contains one of badDomains --
 // letting a test control which domain(s) the fleet render rejects, rather
 // than only whether it succeeds at all.
-func newQuarantineTestReconciler(t *testing.T, badDomains ...string) (r *Reconciler, store *repository.Store) {
+//
+// rejectGate is a file that exists on return: while it is there the stub
+// rejects badDomains, and removing it makes the stub accept every render.
+// That is how a test moves a domain from valid to rejected between passes
+// without touching the domain's own row, which would change the very
+// timestamps the test is measuring.
+func newQuarantineTestReconciler(t *testing.T, badDomains ...string) (r *Reconciler, store *repository.Store, rejectGate string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("test uses a POSIX shell stub for the caddy binary")
@@ -36,9 +41,13 @@ func newQuarantineTestReconciler(t *testing.T, badDomains ...string) (r *Reconci
 
 	dir := t.TempDir()
 	bin := filepath.Join(dir, "caddy")
+	rejectGate = filepath.Join(dir, "reject-gate")
+	if err := os.WriteFile(rejectGate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	var checks []string
 	for _, domain := range badDomains {
-		checks = append(checks, `if grep -q "`+domain+`" $files 2>/dev/null; then echo "parse error near `+domain+`" >&2; exit 1; fi`)
+		checks = append(checks, `  if grep -q "`+domain+`" $files 2>/dev/null; then echo "parse error near `+domain+`" >&2; exit 1; fi`)
 	}
 	// Sync validates the *root* Caddyfile, which holds nothing but an
 	// import of the generated snippet. Real `caddy validate` follows that
@@ -53,7 +62,9 @@ func newQuarantineTestReconciler(t *testing.T, badDomains ...string) (r *Reconci
 		"for f in $(awk '/^[[:space:]]*import[[:space:]]/ { print $2 }' \"$cfg\" 2>/dev/null); do\n" +
 		"  files=\"$files $f\"\n" +
 		"done\n" +
+		"if [ -f \"" + rejectGate + "\" ]; then\n" +
 		strings.Join(checks, "\n") + "\n" +
+		"fi\n" +
 		"exit 0\n"
 	if err := os.WriteFile(bin, []byte(script), 0o750); err != nil {
 		t.Fatal(err)
@@ -67,7 +78,7 @@ func newQuarantineTestReconciler(t *testing.T, badDomains ...string) (r *Reconci
 	if err := os.WriteFile(cfg.CaddyRootConfig, []byte("import "+cfg.CaddyGeneratedPath+"\n"), 0o640); err != nil {
 		t.Fatal(err)
 	}
-	return New(discardLog(), cfg, store), store
+	return New(discardLog(), cfg, store), store, rejectGate
 }
 
 // seedFleet creates the one application and environment a quarantine test's
@@ -91,9 +102,9 @@ func seedFleet(t *testing.T, store *repository.Store) (applicationID, environmen
 }
 
 // seedRoutableDomain adds one service with a running container and one
-// custom domain pointed at it to an existing fleet. Callers needing several
-// domains ordered by updated_at should sleep briefly between calls:
-// RFC3339 (what the repository stores) has one-second resolution.
+// custom domain pointed at it to an existing fleet. Call order fixes
+// culprit-selection order: domains.definition_updated_at carries
+// nanoseconds, so successive calls are distinguishable without a sleep.
 func seedRoutableDomain(t *testing.T, store *repository.Store, applicationID, environmentID, hostname string) (domainID string) {
 	t.Helper()
 	ctx := context.Background()
@@ -132,12 +143,11 @@ func domainByID(t *testing.T, store *repository.Store, appID, envID, domainID st
 
 // The core §19 guarantee: one malformed domain does not block the fleet.
 // The bad domain is created last, so it is unambiguously the most
-// recently changed candidate -- the culprit-selection heuristic.
+// recently defined candidate -- the culprit-selection heuristic.
 func TestReconcileQuarantinesOneDomainAndPublishesTheRest(t *testing.T) {
-	r, store := newQuarantineTestReconciler(t, "bad.invalid.test")
+	r, store, _ := newQuarantineTestReconciler(t, "bad.invalid.test")
 	appID, envID := seedFleet(t, store)
 	goodID := seedRoutableDomain(t, store, appID, envID, "good.example.test")
-	time.Sleep(1100 * time.Millisecond) // force a distinct, later updated_at
 	badID := seedRoutableDomain(t, store, appID, envID, "bad.invalid.test")
 
 	result, err := r.Reconcile(context.Background())
@@ -161,15 +171,63 @@ func TestReconcileQuarantinesOneDomainAndPublishesTheRest(t *testing.T) {
 	}
 }
 
+// §19.3 presumes the most recently changed candidate guilty. "Changed" has
+// to mean the domain's own definition and not the row's updated_at, because
+// this package writes updated_at itself: publishing stamps one identical
+// timestamp across the whole fleet. Read from there, the comparison
+// collapses after a single successful pass into "whichever domain sorts
+// first by name" -- so here the innocent domain is deliberately the one
+// that sorts first.
+func TestWorstOffenderIgnoresThePublishBookkeepingStamp(t *testing.T) {
+	r, store, rejectGate := newQuarantineTestReconciler(t, "zzz.example.test")
+	appID, envID := seedFleet(t, store)
+	// Seeded first so it is never the most recently defined. It exists only
+	// to be deleted before the second pass: that changes the render, and
+	// without a change the hash skip would return early and never reach the
+	// validator again.
+	spacerID := seedRoutableDomain(t, store, appID, envID, "aab.example.test")
+	innocentID := seedRoutableDomain(t, store, appID, envID, "aaa.example.test")
+	culpritID := seedRoutableDomain(t, store, appID, envID, "zzz.example.test")
+
+	// Pass one accepts everything, and publishing flattens updated_at across
+	// all three rows -- the write that used to destroy the heuristic.
+	if err := os.Remove(rejectGate); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.Reconcile(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.DeleteServiceDomain(context.Background(), appID, envID, spacerID); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rejectGate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	result, err := r.Reconcile(context.Background())
+	if err != nil {
+		t.Fatalf("quarantining the culprit should have let the rest publish: %v", err)
+	}
+	if result.Routes != 1 {
+		t.Fatalf("routes = %d, want 1: only the culprit should have been excluded", result.Routes)
+	}
+	if got := domainByID(t, store, appID, envID, culpritID); got.PublishState != models.PublishStateInvalid {
+		t.Fatalf("culprit publish_state = %q, want invalid: its definition changed last", got.PublishState)
+	}
+	if got := domainByID(t, store, appID, envID, innocentID); got.PublishState != models.PublishStatePublished {
+		t.Fatalf("innocent publish_state = %q, want published: it only sorts first by name", got.PublishState)
+	}
+}
+
 // Editing an invalid domain is how it re-enters the fleet: the repository
 // resets publish_state to unpublished on any domain_name update
 // (internal/repository/domains_v2.go), which is what makes it a candidate
 // again on the next Reconcile.
 func TestEditingAnInvalidDomainReadmitsItToTheFleet(t *testing.T) {
-	r, store := newQuarantineTestReconciler(t, "bad.invalid.test")
+	r, store, _ := newQuarantineTestReconciler(t, "bad.invalid.test")
 	appID, envID := seedFleet(t, store)
 	goodID := seedRoutableDomain(t, store, appID, envID, "good.example.test")
-	time.Sleep(1100 * time.Millisecond)
 	badID := seedRoutableDomain(t, store, appID, envID, "bad.invalid.test")
 
 	if _, err := r.Reconcile(context.Background()); err != nil {
@@ -210,13 +268,10 @@ func TestReconcileQuarantineCapTerminates(t *testing.T) {
 	for i := 0; i < maxQuarantinesPerPass+2; i++ {
 		names = append(names, "bad-"+string(rune('a'+i))+".invalid.test")
 	}
-	r, store := newQuarantineTestReconciler(t, names...)
+	r, store, _ := newQuarantineTestReconciler(t, names...)
 	appID, envID := seedFleet(t, store)
 	ids := make([]string, 0, len(names))
-	for i, name := range names {
-		if i > 0 {
-			time.Sleep(1100 * time.Millisecond)
-		}
+	for _, name := range names {
 		ids = append(ids, seedRoutableDomain(t, store, appID, envID, name))
 	}
 
@@ -256,7 +311,6 @@ func TestReconcileReleasesQuarantinesWhenTheEmptyFleetStillFails(t *testing.T) {
 	r, store, _ := newTestReconciler(t, 1)
 	appID, envID := seedFleet(t, store)
 	firstID := seedRoutableDomain(t, store, appID, envID, "a.example.test")
-	time.Sleep(1100 * time.Millisecond)
 	secondID := seedRoutableDomain(t, store, appID, envID, "b.example.test")
 
 	if _, err := r.Reconcile(context.Background()); err == nil {

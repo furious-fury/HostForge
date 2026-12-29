@@ -108,12 +108,13 @@ const maxQuarantinesPerPass = 5
 
 // reconcileCandidate is one domain still in contention for this pass: its
 // row id (to write publish_state back), the route it would render as, and
-// updatedAt, which is how a validation failure is attributed to a domain
-// (ADR-0002 §19.3: the most-recently-changed candidate is presumed guilty).
+// definitionUpdatedAt, which is how a validation failure is attributed to a
+// domain (ADR-0002 §19.3: the most-recently-changed candidate is presumed
+// guilty).
 type reconcileCandidate struct {
-	id        string
-	route     caddyruntime.Route
-	updatedAt time.Time
+	id                  string
+	route               caddyruntime.Route
+	definitionUpdatedAt time.Time
 }
 
 // Reconcile renders the desired routes from the database, skips the
@@ -163,9 +164,9 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 			continue
 		}
 		candidates = append(candidates, reconcileCandidate{
-			id:        dr.ID,
-			route:     caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort},
-			updatedAt: dr.UpdatedAt,
+			id:                  dr.ID,
+			route:               caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort},
+			definitionUpdatedAt: dr.DefinitionUpdatedAt,
 		})
 	}
 	// Marking "not yet routable" domains is cheap and idempotent, so it runs
@@ -259,17 +260,24 @@ func idsOf(candidates []reconcileCandidate) []string {
 	return ids
 }
 
-// worstOffender returns the candidate with the greatest updatedAt -- the
-// one most likely to be responsible for a fleet-wide validation failure,
-// since a set that validated at the end of the last successful pass only
-// breaks when something in it just changed (ADR-0002 §19.3).
+// worstOffender returns the candidate whose definition changed most
+// recently -- the one most likely to be responsible for a fleet-wide
+// validation failure, since a set that validated at the end of the last
+// successful pass only breaks when something in it just changed
+// (ADR-0002 §19.3).
+//
+// It reads definition_updated_at and not the row's updated_at for a
+// concrete reason: this package writes updated_at itself on every pass, with
+// one identical timestamp across the whole fleet, which would flatten the
+// comparison below into "whichever domain sorts first by name" after a
+// single successful reconcile. See migration 0030.
 func worstOffender(candidates []reconcileCandidate) (reconcileCandidate, bool) {
 	if len(candidates) == 0 {
 		return reconcileCandidate{}, false
 	}
 	worst := candidates[0]
 	for _, c := range candidates[1:] {
-		if c.updatedAt.After(worst.updatedAt) {
+		if c.definitionUpdatedAt.After(worst.definitionUpdatedAt) {
 			worst = c
 		}
 	}

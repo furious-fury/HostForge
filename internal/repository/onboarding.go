@@ -101,9 +101,9 @@ func (s *Store) UpdatePlatformDomain(ctx context.Context, currentDomain, nextDom
 	if _, err := tx.ExecContext(ctx, `
 		UPDATE domains
 		SET domain_name=substr(domain_name,1,length(domain_name)-length(?)) || ?,
-		    ssl_status='PENDING',last_cert_message='',cert_checked_at='',updated_at=?
+		    ssl_status='PENDING',last_cert_message='',cert_checked_at='',updated_at=?,definition_updated_at=?
 		WHERE kind='platform'`,
-		current, next, stamp); err != nil {
+		current, next, stamp, nowDefinitionStamp()); err != nil {
 		return fmt.Errorf("move managed platform domains: %w", err)
 	}
 	if _, err := tx.ExecContext(ctx, `

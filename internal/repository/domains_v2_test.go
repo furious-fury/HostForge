@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/furious-fury/HostForge/internal/models"
 )
@@ -225,5 +226,76 @@ func TestRestoreServiceDomainPreservesRecord(t *testing.T) {
 	}
 	if restored != domain {
 		t.Fatalf("restored domain changed: got=%+v want=%+v", restored, domain)
+	}
+}
+
+// definitionStamp reads domains.definition_updated_at, which ServiceDomain
+// deliberately does not carry: it is reconciler bookkeeping, not part of the
+// API response.
+func definitionStamp(t *testing.T, store *Store, domainID string) string {
+	t.Helper()
+	var stamp string
+	if err := store.db.QueryRowContext(context.Background(), `SELECT definition_updated_at FROM domains WHERE id=?`, domainID).Scan(&stamp); err != nil {
+		t.Fatal(err)
+	}
+	return stamp
+}
+
+// definition_updated_at exists so the Caddy reconciler can tell "an operator
+// changed this domain" from "the reconciler wrote this row" (ADR-0002 §19.3,
+// migration 0030). Every bookkeeping write has to leave it alone: the moment
+// one of them moves it, culprit selection collapses back to blaming whichever
+// domain sorts first by name. See internal/reconcile/caddy.worstOffender.
+func TestPublishBookkeepingDoesNotMoveTheDefinitionTimestamp(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	app, err := store.CreateApplication(ctx, "Definition stamp", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := store.ListApplicationEnvironments(ctx, app.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := environments[0]
+	service, err := store.CreateService(ctx, CreateServiceInput{ApplicationID: app.ID, Name: "web", RepoURL: "https://github.com/acme/web.git", InternalPort: 3000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	domain, err := store.CreateServiceDomain(ctx, app.ID, env.ID, service.ID, "app.customer.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	before := definitionStamp(t, store, domain.ID)
+	if before == "" {
+		t.Fatal("creating a domain should have stamped definition_updated_at")
+	}
+
+	for name, write := range map[string]func() error{
+		"SetDomainsPublishState": func() error {
+			return store.SetDomainsPublishState(ctx, []string{domain.ID}, models.PublishStatePublished)
+		},
+		"SetDomainPublishState": func() error {
+			return store.SetDomainPublishState(ctx, domain.ID, models.PublishStateInvalid, "parse error")
+		},
+		"UpdateDomainSSLStatus":       func() error { return store.UpdateDomainSSLStatus(ctx, domain.ID, models.SSLStatusActive) },
+		"UpdateDomainCertObservation": func() error { return store.UpdateDomainCertObservation(ctx, domain.ID, "issued", time.Now()) },
+	} {
+		if err := write(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := definitionStamp(t, store, domain.ID); got != before {
+			t.Fatalf("%s moved definition_updated_at: %q -> %q", name, before, got)
+		}
+	}
+
+	// Renaming the domain is a definition change, and the one that readmits a
+	// quarantined domain to the fleet -- it must move.
+	if _, err := store.UpdateServiceDomain(ctx, app.ID, env.ID, domain.ID, "renamed.customer.example", service.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := definitionStamp(t, store, domain.ID); got == before {
+		t.Fatalf("renaming the domain left definition_updated_at at %q", got)
 	}
 }

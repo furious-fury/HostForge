@@ -356,7 +356,8 @@ func (s *Store) SetDomainsPublishState(ctx context.Context, domainIDs []string, 
 func (s *Store) ListDomainRoutes(ctx context.Context) ([]models.DomainRoute, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT d.id,d.application_id,d.environment_id,d.service_id,d.domain_name,d.kind,d.ssl_status,
-		       d.last_cert_message,d.cert_checked_at,d.publish_state,d.publish_error,d.created_at,d.updated_at,c.host_port
+		       d.last_cert_message,d.cert_checked_at,d.publish_state,d.publish_error,d.created_at,d.updated_at,
+		       d.definition_updated_at,c.host_port
 		FROM domains d
 		JOIN service_environments se ON se.service_id=d.service_id AND se.environment_id=d.environment_id
 		LEFT JOIN containers c ON c.deployment_id=se.active_deployment_id AND c.status='RUNNING'
@@ -368,13 +369,14 @@ func (s *Store) ListDomainRoutes(ctx context.Context) ([]models.DomainRoute, err
 	out := []models.DomainRoute{}
 	for rows.Next() {
 		var item models.DomainRoute
-		var createdAt, updatedAt string
+		var createdAt, updatedAt, definitionUpdatedAt string
 		var hostPort sql.NullInt64
-		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.EnvironmentID, &item.ServiceID, &item.DomainName, &item.Kind, &item.SSLStatus, &item.LastCertMessage, &item.CertCheckedAtRaw, &item.PublishState, &item.PublishError, &createdAt, &updatedAt, &hostPort); err != nil {
+		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.EnvironmentID, &item.ServiceID, &item.DomainName, &item.Kind, &item.SSLStatus, &item.LastCertMessage, &item.CertCheckedAtRaw, &item.PublishState, &item.PublishError, &createdAt, &updatedAt, &definitionUpdatedAt, &hostPort); err != nil {
 			return nil, err
 		}
 		item.CreatedAt = parseTime(createdAt)
 		item.UpdatedAt = parseTime(updatedAt)
+		item.DefinitionUpdatedAt = parseTime(definitionUpdatedAt)
 		if hostPort.Valid {
 			item.HostPort = int(hostPort.Int64)
 		}
