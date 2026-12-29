@@ -157,8 +157,10 @@ trap cleanup EXIT
 # server rather than the filesystem because that is the version actually
 # being served; a half-finished earlier update could leave the tree and the
 # running binary disagreeing, and the binary is the one users are hitting.
+# A server that does not answer must not stop the update: that is when an
+# update or a rollback is needed most.
 previous_version="$(curl --silent --fail --max-time 5 "${HF_LOCAL_SERVER_URL%/}/api/version" 2>/dev/null |
-  sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+  sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)" || true
 previous_version="${previous_version:-unknown}"
 
 resolve_release_tag() {

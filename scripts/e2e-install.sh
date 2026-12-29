@@ -159,9 +159,11 @@ phase check
 reboot_guest
 phase check
 
-# The release keeps its own uninstaller, so a fix here cannot reach it before
+# The release keeps its own scripts, so a fix here cannot reach it before
 # the next release. Only this checkout is held to these checks.
 if [[ "${MODE}" == source ]]; then
+  phase update_stopped
+  phase restore_snapshot
   phase deploy_leftovers
   phase uninstall --keep-data
   phase check_kept

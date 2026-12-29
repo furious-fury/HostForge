@@ -10,11 +10,13 @@ on:
     paths:
       - .github/workflows/install.yml
       - scripts/bootstrap-ubuntu.sh
+      - scripts/control-plane-restore.sh
       - scripts/e2e-install*.sh
       - scripts/install.sh
       - scripts/lib/**
       - scripts/migrate-caddy-layout.sh
       - scripts/uninstall.sh
+      - scripts/vps-update-and-smoke.sh
   schedule:
     - cron: "17 5 * * 1"
   workflow_dispatch:
