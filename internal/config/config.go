@@ -90,7 +90,7 @@ type Config struct {
 	BuildKitAddress string
 	// RailpackArtifactsDir keeps generated plans outside source worktrees.
 	RailpackArtifactsDir string
-	// RailpackMinFreeDiskBytes is the admission threshold for future build workers.
+	// RailpackMinFreeDiskBytes is the free space a deploy needs before it starts.
 	RailpackMinFreeDiskBytes int64
 	// DatabaseMinFreeDiskBytes blocks database provisioning, backup, and restore
 	// before the Docker data filesystem crosses the operator safety reserve.
@@ -266,7 +266,7 @@ const (
 	BuildKitAddressEnv = "HOSTFORGE_BUILDKIT_ADDRESS"
 	// RailpackArtifactsDirEnv overrides temporary generated-plan storage.
 	RailpackArtifactsDirEnv = "HOSTFORGE_RAILPACK_ARTIFACTS_DIR"
-	// RailpackMinFreeDiskBytesEnv gates future builds under disk pressure.
+	// RailpackMinFreeDiskBytesEnv blocks deploys under disk pressure.
 	RailpackMinFreeDiskBytesEnv = "HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES"
 	// DatabaseMinFreeDiskBytesEnv reserves host storage for database safety.
 	DatabaseMinFreeDiskBytesEnv = "HOSTFORGE_DATABASE_MIN_FREE_DISK_BYTES"

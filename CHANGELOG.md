@@ -55,6 +55,12 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **A deploy no longer starts when the disk is nearly full.**
+  `HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES` was validated but never compared
+  with free space, so a build could fill the disk that also holds the
+  databases. A deploy below the limit now fails with `low_disk_space` before
+  it clones anything, and the running version keeps serving. If free space
+  cannot be measured, the deploy fails with `disk_space_check_failed`.
 - **BuildKit no longer abandons its build cache on every restart.** The
   `buildkitd` service had no mount for the image's declared cache volume, so
   each start created a new anonymous Docker volume and orphaned the last

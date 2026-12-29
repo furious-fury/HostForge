@@ -616,11 +616,10 @@ func processDatabaseOperation(ctx context.Context, log *slog.Logger, store *repo
 }
 
 func requireDatabaseDiskReserve(ctx context.Context, dockerClient *mobyclient.Client, dataDir string, minFreeBytes int64) error {
-	info, err := dockerClient.Info(ctx, mobyclient.InfoOptions{})
+	path, err := dockerStorageRoot(ctx, dockerClient)
 	if err != nil {
-		return fmt.Errorf("inspect Docker storage root: %w", err)
+		return err
 	}
-	path := strings.TrimSpace(info.Info.DockerRootDir)
 	if path == "" {
 		path = strings.TrimSpace(dataDir)
 	}
