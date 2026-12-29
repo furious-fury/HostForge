@@ -9,6 +9,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-29
+
 ### Added
 
 - **The installer is tested on a clean Ubuntu 24.04 machine.**
