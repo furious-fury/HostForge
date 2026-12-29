@@ -6,6 +6,10 @@
 #   scripts/ci-local.sh          # Go checks, then web checks
 #   scripts/ci-local.sh go       # Go checks only
 #   scripts/ci-local.sh web      # web checks only
+#   scripts/ci-local.sh e2e      # two real deploys only; needs Linux and Docker
+#
+# The end-to-end deploy is not part of the default run: it downloads several
+# hundred megabytes of builder images. CI always runs it.
 #
 # The race detector needs cgo and a C compiler. When neither is available the
 # step is reported as skipped rather than passed, because CI still runs it.
@@ -57,6 +61,10 @@ if [ "$target" = "all" ] || [ "$target" = "go" ]; then
   step "Go build"      go build ./...
   step "Go test"       go test ./...
   run_race
+fi
+
+if [ "$target" = "e2e" ]; then
+  step "Deploy (end to end)" bash scripts/e2e-deploy.sh
 fi
 
 if [ "$target" = "all" ] || [ "$target" = "web" ]; then
