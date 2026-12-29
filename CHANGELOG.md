@@ -71,6 +71,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **A server that is down can be updated or rolled back.** The update helper
+  asked the running HostForge for its version first, and quit without a
+  message when nothing answered.
+- **`control-plane-restore.sh` can be run as documented.** It failed with
+  "permission denied" unless started through `bash`.
 - **The installer no longer reports success when HostForge does not start.**
   It printed "HostForge is available" as soon as the process was launched,
   even if it crashed right after. It now opens the address it is about to

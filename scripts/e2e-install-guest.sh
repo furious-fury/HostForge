@@ -270,10 +270,42 @@ install_crashing() {
   fi
 }
 
+# update_stopped runs the documented update while HostForge is down, which is
+# when an operator needs an update or a rollback most.
+update_stopped() {
+  systemctl stop hostforge-server
+  if ! (cd /opt/hostforge && HF_FROM_SOURCE=1 ./scripts/vps-update-and-smoke.sh) >/root/e2e-update.log 2>&1; then
+    tail -n 25 /root/e2e-update.log
+    fail "the update failed while HostForge was down"
+  fi
+  [[ "$(status_of /api/version)" == 200 ]] || fail "HostForge does not answer after the update"
+}
+
+# restore_snapshot takes a snapshot, changes the database, and restores it with
+# the documented command. The change must be gone and HostForge must answer.
+restore_snapshot() {
+  local db=/var/lib/hostforge/hostforge.db snapshot=/root/e2e-snapshot.sqlite
+  rm -f "${snapshot}"
+  sqlite3 "${db}" "VACUUM INTO '${snapshot}'"
+  sqlite3 "${db}" "INSERT INTO applications(id,name,created_at,updated_at) VALUES('e2e-late','late','2026-01-01T00:00:00Z','2026-01-01T00:00:00Z')"
+  if ! (cd /opt/hostforge && HF_CONFIRM_CONTROL_PLANE_RESTORE=RESTORE ./scripts/control-plane-restore.sh "${snapshot}") >/root/e2e-restore.log 2>&1; then
+    tail -n 25 /root/e2e-restore.log
+    fail "restoring a snapshot failed"
+  fi
+  [[ "$(sqlite3 "${db}" "SELECT count(*) FROM applications WHERE id='e2e-late'")" == 0 ]] || fail "the restore did not bring the snapshot back"
+  for _ in $(seq 1 15); do
+    [[ "$(status_of /api/version)" == 200 ]] && return
+    sleep 1
+  done
+  fail "HostForge does not answer after the restore"
+}
+
 case "${1:-}" in
   prepare) prepare ;;
   install) install_hostforge "${2:-}" ;;
   check) check "${@:2}" ;;
+  update_stopped) update_stopped ;;
+  restore_snapshot) restore_snapshot ;;
   deploy_leftovers) deploy_leftovers ;;
   uninstall) uninstall "${@:2}" ;;
   check_uninstalled) check_uninstalled ;;
