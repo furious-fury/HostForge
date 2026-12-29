@@ -35,7 +35,7 @@ npm --prefix web run build
 npm --prefix site run build
 ```
 
-These checks use a fake Docker API. To run two real deploys of a small fixture application and check that the second replaces the first:
+These checks use a fake Docker API. To run real deploys of a small fixture application, and check that a good version replaces the old one and a bad version does not:
 
 ```bash
 scripts/e2e-deploy.sh

@@ -77,9 +77,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      # Builds and runs a fixture application twice against the runner's own
-      # Docker daemon, with the builder versions pinned in bootstrap-ubuntu.sh.
-      - name: Deploy twice and check cutover
+      # Builds and runs a fixture application against the runner's own Docker
+      # daemon, with the builder versions pinned in bootstrap-ubuntu.sh.
+      - name: Check cutover and failed deploys
         run: bash scripts/e2e-deploy.sh
 
   web:

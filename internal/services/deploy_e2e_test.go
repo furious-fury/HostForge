@@ -64,6 +64,36 @@ func TestDeployEndToEnd(t *testing.T) {
 	h.assertRetired(first)
 }
 
+// TestFailedDeployEndToEnd deploys a working version, then two broken ones,
+// and checks after each failure that the working version still serves and that
+// nothing from the failed deploy is left running.
+func TestFailedDeployEndToEnd(t *testing.T) {
+	h := newDeployHarness(t)
+
+	goodCommit := h.commitVersion("v1")
+	good := h.deploy()
+	h.assertServing(good, "v1", goodCommit)
+
+	h.commitVersion("unhealthy")
+	unhealthy := h.deployExpectingFailure("health_check_failed")
+	h.assertServing(good, "v1", goodCommit)
+	h.assertOnlyContainer(good)
+	// The row proves the bad version really started, so this failure came
+	// from the health check and not from an earlier step.
+	row, err := h.store.GetContainerByDeploymentID(h.ctx, unhealthy.ID)
+	if err != nil {
+		t.Fatalf("read failed deploy's container row: %v", err)
+	}
+	if row.Status != "REMOVED" {
+		t.Errorf("failed deploy's container row = %s, want REMOVED", row.Status)
+	}
+
+	h.commitFile("broken.go", "package main\n\nfunc broken( {\n")
+	h.deployExpectingFailure("railpack_build_failed")
+	h.assertServing(good, "v1", goodCommit)
+	h.assertOnlyContainer(good)
+}
+
 type deployHarness struct {
 	t        *testing.T
 	ctx      context.Context
@@ -92,6 +122,7 @@ func newDeployHarness(t *testing.T) *deployHarness {
 	if root == "" {
 		t.Fatal("HOSTFORGE_E2E_ROOT is not set; run scripts/e2e-deploy.sh")
 	}
+	root = filepath.Join(root, t.Name())
 	cfg, err := config.Load(filepath.Join(root, "data"))
 	if err != nil {
 		t.Fatalf("load config: %v", err)
@@ -191,25 +222,30 @@ func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc) {
 
 func (h *deployHarness) commitVersion(version string) string {
 	h.t.Helper()
-	if err := os.WriteFile(filepath.Join(h.repoDir, "version.txt"), []byte(version+"\n"), 0o644); err != nil {
+	return h.commitFile("version.txt", version+"\n")
+}
+
+func (h *deployHarness) commitFile(name, content string) string {
+	h.t.Helper()
+	if err := os.WriteFile(filepath.Join(h.repoDir, name), []byte(content), 0o644); err != nil {
 		h.t.Fatal(err)
 	}
 	if err := h.worktree.AddWithOptions(&gogit.AddOptions{All: true}); err != nil {
 		h.t.Fatal(err)
 	}
-	hash, err := h.worktree.Commit(version, &gogit.CommitOptions{
+	hash, err := h.worktree.Commit("Update "+name, &gogit.CommitOptions{
 		AllowEmptyCommits: true,
 		Author:            &object.Signature{Name: "e2e", Email: "e2e@example.com", When: time.Now()},
 	})
 	if err != nil {
-		h.t.Fatalf("commit %s: %v", version, err)
+		h.t.Fatalf("commit %s: %v", name, err)
 	}
 	return hash.String()
 }
 
-// deploy queues one deploy and waits for its operation, not its deployment
-// row: the row reads SUCCESS before the previous container is torn down.
-func (h *deployHarness) deploy() deployed {
+// runDeploy queues one deploy and waits for its operation, not its deployment
+// row: the row is final before the leftover container is torn down.
+func (h *deployHarness) runDeploy() models.Deployment {
 	h.t.Helper()
 	job, err := services.PrepareServiceDeploy(h.ctx, h.cfg, h.store, h.target, "manual", "e2e", "", "")
 	if err != nil {
@@ -234,14 +270,29 @@ func (h *deployHarness) deploy() deployed {
 	if err != nil {
 		h.t.Fatal(err)
 	}
+	return deployment
+}
+
+func (h *deployHarness) deploy() deployed {
+	h.t.Helper()
+	deployment := h.runDeploy()
 	if deployment.Status != models.DeploymentSuccess {
-		h.t.Fatalf("deploy %s finished %s: %s", id, deployment.Status, deployment.ErrorMessage)
+		h.t.Fatalf("deploy %s finished %s: %s", deployment.ID, deployment.Status, deployment.ErrorMessage)
 	}
-	container, err := h.store.GetContainerByDeploymentID(h.ctx, id)
+	container, err := h.store.GetContainerByDeploymentID(h.ctx, deployment.ID)
 	if err != nil {
 		h.t.Fatalf("read container row: %v", err)
 	}
 	return deployed{deployment: deployment, container: container}
+}
+
+func (h *deployHarness) deployExpectingFailure(code string) models.Deployment {
+	h.t.Helper()
+	deployment := h.runDeploy()
+	if deployment.Status != models.DeploymentFailed || deployment.ErrorMessage != code {
+		h.t.Fatalf("deploy %s finished %s (%q), want %s (%q)", deployment.ID, deployment.Status, deployment.ErrorMessage, models.DeploymentFailed, code)
+	}
+	return deployment
 }
 
 func (h *deployHarness) assertServing(d deployed, version, commit string) {
@@ -284,21 +335,44 @@ func (h *deployHarness) assertRetired(d deployed) {
 	}
 }
 
-// removeDockerResources deletes only what this run created. Containers are
-// found by service id label, so one that never reached the database, such as
-// a deploy that failed halfway, is still removed.
-func (h *deployHarness) removeDockerResources() {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
+func (h *deployHarness) assertOnlyContainer(d deployed) {
+	h.t.Helper()
+	ids, err := h.serviceContainerIDs(h.ctx)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	if len(ids) != 1 || ids[0] != d.container.DockerContainerID {
+		h.t.Errorf("service containers = %v, want only %s", ids, d.container.DockerContainerID)
+	}
+}
+
+// serviceContainerIDs finds containers by service id label rather than by
+// database row, so it also sees one that a failed deploy never recorded.
+func (h *deployHarness) serviceContainerIDs(ctx context.Context) ([]string, error) {
 	containers, err := h.docker.ContainerList(ctx, mobyclient.ContainerListOptions{
 		All:     true,
 		Filters: mobyclient.Filters{}.Add("label", docker.ServiceIDLabel+"="+h.target.Service.ID),
 	})
 	if err != nil {
+		return nil, err
+	}
+	ids := make([]string, 0, len(containers.Items))
+	for _, item := range containers.Items {
+		ids = append(ids, item.ID)
+	}
+	return ids, nil
+}
+
+// removeDockerResources deletes only what this run created.
+func (h *deployHarness) removeDockerResources() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	ids, err := h.serviceContainerIDs(ctx)
+	if err != nil {
 		h.t.Errorf("list containers to clean up: %v", err)
 	}
-	for _, item := range containers.Items {
-		if err := docker.StopAndRemove(ctx, h.docker, item.ID); err != nil {
+	for _, id := range ids {
+		if err := docker.StopAndRemove(ctx, h.docker, id); err != nil {
 			h.t.Errorf("clean up container: %v", err)
 		}
 	}

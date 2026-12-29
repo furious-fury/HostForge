@@ -6,7 +6,7 @@
 #   scripts/ci-local.sh          # Go checks, then web checks
 #   scripts/ci-local.sh go       # Go checks only
 #   scripts/ci-local.sh web      # web checks only
-#   scripts/ci-local.sh e2e      # two real deploys only; needs Linux and Docker
+#   scripts/ci-local.sh e2e      # real deploys only; needs Linux and Docker
 #
 # The end-to-end deploy is not part of the default run: it downloads several
 # hundred megabytes of builder images. CI always runs it.

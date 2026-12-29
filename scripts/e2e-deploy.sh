@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs the end-to-end deploy test: two real deploys through a real BuildKit
-# and Docker daemon. CI runs this same script.
+# Runs the end-to-end deploy tests: real deploys, good and bad, through a real
+# BuildKit and Docker daemon. CI runs this same script.
 #
 #   scripts/e2e-deploy.sh
 #
@@ -91,7 +91,7 @@ if [[ "${ready}" -ne 1 ]]; then
   exit 1
 fi
 
-echo "==> Deploying the fixture application twice"
+echo "==> Running the end-to-end deploy tests"
 export HOSTFORGE_E2E_ROOT="${ROOT}"
 export HOSTFORGE_RAILPACK_ENABLED=true
 export HOSTFORGE_RAILPACK_BIN="${ROOT}/bin/railpack"
@@ -100,4 +100,4 @@ export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${RAILPACK_FRONTEND}"
 export HOSTFORGE_BUILDKIT_BIN="${ROOT}/bin/buildctl"
 export HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock
 export HOSTFORGE_RAILPACK_ARTIFACTS_DIR="${ROOT}/data/railpack"
-"${GO}" test -tags e2e -count=1 -timeout 18m -v -run '^TestDeployEndToEnd$' ./internal/services
+"${GO}" test -tags e2e -count=1 -timeout 18m -v -run 'EndToEnd$' ./internal/services
