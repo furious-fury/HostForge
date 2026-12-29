@@ -155,6 +155,10 @@ check() {
   [[ -z "${listeners}" ]] || fail "unexpected public listeners: ${listeners}"
 
   [[ "${1:-}" != --no-deploy ]] || return 0
+  # The deploys below keep their records in a database of their own. A running
+  # HostForge would not find their images in its database, and would delete them
+  # as leftovers. Two HostForges never share a server, so it stops meanwhile.
+  systemctl stop hostforge-server
   # Two real deploys, as the service user, with the configuration and the
   # build tools that the installer set up.
   rm -rf /var/lib/hostforge/e2e
@@ -167,6 +171,7 @@ check() {
   fi
   grep -q '^--- PASS: TestDeployEndToEnd' /root/e2e-deploy.log || fail "the deploy test did not run"
   rm -rf /var/lib/hostforge/e2e
+  systemctl start hostforge-server
 }
 
 # deploy_leftovers starts what a used server has: an application, a database
