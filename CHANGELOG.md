@@ -53,6 +53,15 @@ changes, since the API has not yet reached 1.0 stability.
   eventually consistent; a domain's own `publish_state` reports the current
   state instead.
 
+### Fixed
+
+- **BuildKit no longer abandons its build cache on every restart.** The
+  `buildkitd` service had no mount for the image's declared cache volume, so
+  each start created a new anonymous Docker volume and orphaned the last
+  one. The cache now lives in the `hostforge-buildkit` volume, survives
+  restarts, and is trimmed to about 20 GB. Existing servers need the one-time
+  steps in `docs/vps-update.md`.
+
 ## [0.9.7] - 2026-09-04
 
 ### Added

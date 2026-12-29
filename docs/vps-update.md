@@ -145,6 +145,44 @@ That installs the latest release into the existing tree. Set `HOSTFORGE_VERSION=
 
 After either path, hard-refresh the dashboard with `Ctrl+Shift+R`.
 
+## One-time BuildKit cache volume fix
+
+Servers bootstrapped with an older `bootstrap-ubuntu.sh` run a `buildkitd` service that abandons its build cache in a new anonymous Docker volume on every restart. The update helper does not change that service. Fix it once by hand, while no deploy is running:
+
+```bash
+unit=/etc/systemd/system/buildkitd.service
+if ! grep -q hostforge-buildkit "$unit"; then
+  sed -i \
+    -e 's|docker rm -f buildkitd|docker rm -fv buildkitd|' \
+    -e 's|-v /run/buildkit:/run/buildkit |&-v hostforge-buildkit:/var/lib/buildkit |' \
+    -e '/^ExecStart=/s|$| --oci-worker-gc-keepstorage 2000,15000,20000|' \
+    "$unit"
+  systemctl daemon-reload
+  systemctl restart buildkitd
+fi
+```
+
+The first build afterwards starts with an empty cache. The cache then survives restarts in the `hostforge-buildkit` volume. BuildKit trims it to about 20 GB, and further, down to 2 GB, when less than 15 GB of disk is free.
+
+List the volumes abandoned by earlier restarts. This prints only unused volumes that contain a BuildKit state directory:
+
+```bash
+for v in $(docker volume ls -qf dangling=true); do
+  if [ -d "/var/lib/docker/volumes/$v/_data/runc-overlayfs" ]; then echo "$v"; fi
+done
+```
+
+Check the list, then delete those volumes with `docker volume rm <name>`. Deleting a volume cannot be undone.
+
+If builds fail because the cache is damaged, reset it. The next build is slower:
+
+```bash
+systemctl stop buildkitd
+docker rm -fv buildkitd
+docker volume rm hostforge-buildkit
+systemctl start buildkitd
+```
+
 ## Database-services upgrade and restore drill
 
 Before restarting into a release that adds database migrations, copy the SQLite database and confirm the encryption key remains present:

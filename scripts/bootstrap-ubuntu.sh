@@ -118,14 +118,20 @@ fi
 
 docker pull "${BUILDKIT_IMAGE}"
 docker pull "${RAILPACK_FRONTEND}"
+# The image declares /var/lib/buildkit as a volume, so without the named mount
+# every start would create a new anonymous volume and abandon the last one,
+# build cache included. The cache now outlives restarts, so it is bounded:
+# keepstorage is "reserved,min free,max used" in MB. BuildKit's own defaults
+# scale with the disk and let the cache fill 80% of a small VPS that also
+# holds the databases and deployed images.
 cat >/etc/systemd/system/buildkitd.service <<EOF
 [Unit]
 Description=HostForge BuildKit daemon
 After=docker.service
 Requires=docker.service
 [Service]
-ExecStartPre=-/usr/bin/docker rm -f buildkitd
-ExecStart=/usr/bin/docker run --name buildkitd --privileged -v /run/buildkit:/run/buildkit ${BUILDKIT_IMAGE} --addr unix:///run/buildkit/buildkitd.sock
+ExecStartPre=-/usr/bin/docker rm -fv buildkitd
+ExecStart=/usr/bin/docker run --name buildkitd --privileged -v /run/buildkit:/run/buildkit -v hostforge-buildkit:/var/lib/buildkit ${BUILDKIT_IMAGE} --addr unix:///run/buildkit/buildkitd.sock --oci-worker-gc-keepstorage 2000,15000,20000
 ExecStop=/usr/bin/docker stop buildkitd
 Restart=always
 RestartSec=3
