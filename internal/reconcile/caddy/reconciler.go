@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"log/slog"
 	"sync"
 	"time"
@@ -18,7 +19,7 @@ import (
 // that need to assert the no-op path without inspecting internal state.
 type Result struct {
 	Applied bool // Caddy was reloaded (or the render didn't need one -- see Skipped)
-	Routes  int  // routable domains in the rendered config
+	Routes  int  // routable domains applied; 0 when the pass failed
 	Skipped bool // rendered content was unchanged since the last successful apply
 }
 
@@ -98,6 +99,23 @@ func (r *Reconciler) Start(ctx context.Context) {
 	}()
 }
 
+// maxQuarantinesPerPass bounds how many domains one Reconcile call will
+// quarantine before giving up and marking whatever remains unpublished
+// instead. Cheap insurance against a pathological render that keeps
+// failing for a reason unrelated to any single domain -- the loop
+// terminates instead of walking the whole fleet one quarantine at a time.
+const maxQuarantinesPerPass = 5
+
+// reconcileCandidate is one domain still in contention for this pass: its
+// row id (to write publish_state back), the route it would render as, and
+// updatedAt, which is how a validation failure is attributed to a domain
+// (ADR-0002 §19.3: the most-recently-changed candidate is presumed guilty).
+type reconcileCandidate struct {
+	id        string
+	route     caddyruntime.Route
+	updatedAt time.Time
+}
+
 // Reconcile renders the desired routes from the database, skips the
 // write/validate/reload cycle entirely if nothing changed since the last
 // successful apply, and otherwise writes, validates, and reloads Caddy --
@@ -106,11 +124,25 @@ func (r *Reconciler) Start(ctx context.Context) {
 // its container isn't RUNNING) is unpublished, not an error: it simply has
 // nothing to route to.
 //
-// PR2 (ADR-0002 §19) adds per-domain quarantine on top of this: today a
-// single malformed domain fails the whole render and every domain goes
-// unpublished together. That is worse than the eventual §19 behaviour but
-// strictly better than the deploy-path defect this package replaces --
-// nothing here can fail a deployment or roll back a binding.
+// A domain already marked invalid is excluded from the render entirely,
+// rather than being retried every pass only to fail the same way -- it
+// re-enters once its own row changes (an edit resets it to unpublished,
+// internal/repository/domains_v2.go).
+//
+// If the render still fails validation with other domains involved, that
+// is quarantine territory (ADR-0002 §19): the most-recently-changed
+// candidate is presumed guilty, marked invalid with the validator's
+// output, excluded, and the remainder retried -- up to
+// maxQuarantinesPerPass times -- so one malformed domain cannot block
+// every other domain from publishing. A reload failure (Caddy not
+// running, an unrelated process error) is not a domain problem and never
+// quarantines anything; every candidate just goes back to unpublished for
+// the next pass to retry as a whole.
+//
+// If quarantining empties the fleet and the render still fails, no domain
+// can be at fault, so the pass releases every quarantine it made back to
+// unpublished rather than leaving healthy domains sidelined by a problem
+// of Caddy's own.
 func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -120,16 +152,21 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		return Result{}, err
 	}
 
-	var routes []caddyruntime.Route
-	var routableIDs []string
+	var candidates []reconcileCandidate
 	var notYetIDs []string
 	for _, dr := range domainRoutes {
+		if dr.PublishState == models.PublishStateInvalid {
+			continue
+		}
 		if dr.HostPort <= 0 {
 			notYetIDs = append(notYetIDs, dr.ID)
 			continue
 		}
-		routes = append(routes, caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort})
-		routableIDs = append(routableIDs, dr.ID)
+		candidates = append(candidates, reconcileCandidate{
+			id:        dr.ID,
+			route:     caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort},
+			updatedAt: dr.UpdatedAt,
+		})
 	}
 	// Marking "not yet routable" domains is cheap and idempotent, so it runs
 	// on every pass regardless of the hash skip below -- a newly created
@@ -143,34 +180,110 @@ func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 		certificateDomains = append(certificateDomains, endpoint.Hostname)
 	}
 
-	content := caddyruntime.RenderConfigWithCertificateDomains(routes, certificateDomains)
-	hash := sha256Hex(content)
+	hash := sha256Hex(renderCandidates(candidates, certificateDomains))
 	if hash == r.lastHash {
-		return Result{Applied: true, Routes: len(routes), Skipped: true}, nil
+		return Result{Applied: true, Routes: len(candidates), Skipped: true}, nil
 	}
 
-	syncRes, err := caddyruntime.Sync(ctx, caddyruntime.SyncOptions{
-		CaddyBin:           r.cfg.CaddyBin,
-		GeneratedPath:      r.cfg.CaddyGeneratedPath,
-		RootConfig:         r.cfg.CaddyRootConfig,
-		Routes:             routes,
-		CertificateDomains: certificateDomains,
-	})
-	if err != nil {
-		if markErr := r.store.SetDomainsPublishState(ctx, routableIDs, models.PublishStateUnpublished); markErr != nil {
-			r.log.Warn("failed to mark domains unpublished after sync failure", "count", len(routableIDs), "error", markErr)
+	var quarantinedIDs []string
+	for {
+		routes := routesOf(candidates)
+		syncRes, syncErr := caddyruntime.Sync(ctx, caddyruntime.SyncOptions{
+			CaddyBin:           r.cfg.CaddyBin,
+			GeneratedPath:      r.cfg.CaddyGeneratedPath,
+			RootConfig:         r.cfg.CaddyRootConfig,
+			Routes:             routes,
+			CertificateDomains: certificateDomains,
+		})
+		if syncErr == nil {
+			if !syncRes.Applied {
+				r.log.Warn("caddy reload skipped (admin API unreachable); snippet written and validated -- start caddy, or it will apply on the next successful reconcile")
+			}
+			if err := r.store.SetDomainsPublishState(ctx, idsOf(candidates), models.PublishStatePublished); err != nil {
+				r.log.Warn("failed to mark domains published after sync success", "count", len(candidates), "error", err)
+			}
+			r.lastHash = sha256Hex(renderCandidates(candidates, certificateDomains))
+			r.log.Info("caddy reconcile complete", "routes", len(candidates), "applied", syncRes.Applied, "quarantined", len(quarantinedIDs))
+			return Result{Applied: syncRes.Applied, Routes: len(candidates)}, nil
 		}
-		return Result{Routes: len(routes)}, err
+
+		culprit, ok := worstOffender(candidates)
+		if !errors.Is(syncErr, caddyruntime.ErrValidationFailed) || !ok || len(quarantinedIDs) >= maxQuarantinesPerPass {
+			if len(quarantinedIDs) >= maxQuarantinesPerPass {
+				r.log.Warn("caddy reconcile gave up quarantining; too many domains still fail validation together", "quarantined", len(quarantinedIDs), "remaining", len(candidates), "error", syncErr)
+			}
+			release := idsOf(candidates)
+			if !ok {
+				// Nothing is left in the render and it still fails, so the
+				// fault cannot be any domain's: it is Caddy's own config or
+				// its binary. Release what this pass quarantined. invalid is
+				// sticky -- only an edit to the domain row clears it -- so
+				// leaving it set would sideline healthy domains until an
+				// operator touched every one of them by hand.
+				release = append(release, quarantinedIDs...)
+				r.log.Warn("caddy reconcile failed on an empty render; releasing this pass's quarantines", "released", len(quarantinedIDs), "error", syncErr)
+			}
+			if markErr := r.store.SetDomainsPublishState(ctx, release, models.PublishStateUnpublished); markErr != nil {
+				r.log.Warn("failed to mark domains unpublished after sync failure", "count", len(release), "error", markErr)
+			}
+			return Result{}, syncErr
+		}
+
+		if err := r.store.SetDomainPublishState(ctx, culprit.id, models.PublishStateInvalid, syncErr.Error()); err != nil {
+			r.log.Warn("failed to quarantine invalid domain", "domain", culprit.route.Domain, "error", err)
+		} else {
+			r.log.Warn("quarantined invalid domain; retrying the rest of the fleet", "domain", culprit.route.Domain, "validator_error", syncErr)
+		}
+		candidates = without(candidates, culprit.id)
+		quarantinedIDs = append(quarantinedIDs, culprit.id)
 	}
-	if !syncRes.Applied {
-		r.log.Warn("caddy reload skipped (admin API unreachable); snippet written and validated -- start caddy, or it will apply on the next successful reconcile")
+}
+
+func renderCandidates(candidates []reconcileCandidate, certificateDomains []string) string {
+	return caddyruntime.RenderConfigWithCertificateDomains(routesOf(candidates), certificateDomains)
+}
+
+func routesOf(candidates []reconcileCandidate) []caddyruntime.Route {
+	routes := make([]caddyruntime.Route, len(candidates))
+	for i, c := range candidates {
+		routes[i] = c.route
 	}
-	if err := r.store.SetDomainsPublishState(ctx, routableIDs, models.PublishStatePublished); err != nil {
-		r.log.Warn("failed to mark domains published after sync success", "count", len(routableIDs), "error", err)
+	return routes
+}
+
+func idsOf(candidates []reconcileCandidate) []string {
+	ids := make([]string, len(candidates))
+	for i, c := range candidates {
+		ids[i] = c.id
 	}
-	r.lastHash = hash
-	r.log.Info("caddy reconcile complete", "routes", len(routes), "applied", syncRes.Applied)
-	return Result{Applied: syncRes.Applied, Routes: len(routes)}, nil
+	return ids
+}
+
+// worstOffender returns the candidate with the greatest updatedAt -- the
+// one most likely to be responsible for a fleet-wide validation failure,
+// since a set that validated at the end of the last successful pass only
+// breaks when something in it just changed (ADR-0002 §19.3).
+func worstOffender(candidates []reconcileCandidate) (reconcileCandidate, bool) {
+	if len(candidates) == 0 {
+		return reconcileCandidate{}, false
+	}
+	worst := candidates[0]
+	for _, c := range candidates[1:] {
+		if c.updatedAt.After(worst.updatedAt) {
+			worst = c
+		}
+	}
+	return worst, true
+}
+
+func without(candidates []reconcileCandidate, id string) []reconcileCandidate {
+	out := make([]reconcileCandidate, 0, len(candidates))
+	for _, c := range candidates {
+		if c.id != id {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func sha256Hex(content string) string {
