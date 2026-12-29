@@ -197,6 +197,14 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		return DeployResult{}, err
 	}
 
+	diskStart := time.Now()
+	if err := requireBuildDiskReserve(ctx, dockerClient, cfg, filepath.Dir(job.LogsPath)); err != nil {
+		markFailed(err)
+		_, _ = fmt.Fprintf(combinedOut, "hostforge: disk space check failed: %v\n", err)
+		recordDeployObs(ctx, log, job, "disk_check", "failed", diskStart, time.Since(diskStart).Milliseconds(), FirstPublicCode(err))
+		return DeployResult{}, err
+	}
+
 	t0 := time.Now()
 	log.Info("deploy step", "step", "clone_start", "repo_url", redact.RepoURLForLog(job.RepoURL), "worktree", job.Worktree)
 	_, _ = fmt.Fprintf(combinedOut, "hostforge: cloning url=%s worktree=%s\n", redact.RepoURLForLog(job.RepoURL), job.Worktree)

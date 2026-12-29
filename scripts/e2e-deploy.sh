@@ -100,4 +100,6 @@ export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${RAILPACK_FRONTEND}"
 export HOSTFORGE_BUILDKIT_BIN="${ROOT}/bin/buildctl"
 export HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock
 export HOSTFORGE_RAILPACK_ARTIFACTS_DIR="${ROOT}/data/railpack"
+# Lower than the 10 GiB default, so a small CI runner does not fail the test.
+export HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES=1073741824
 "${GO}" test -tags e2e -count=1 -timeout 18m -v -run 'EndToEnd$' ./internal/services
