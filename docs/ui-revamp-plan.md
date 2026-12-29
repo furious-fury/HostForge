@@ -589,14 +589,17 @@ In step 1, today's screens get the new colours and fonts, but keep their layouts
 This is not part of the revamp. It is written here so that screen 1 stays simple and leaves room for it.
 
 **Wanted**
-- Sign in with an account and a password, in place of the shared access token.
-- A command on the server that sets a new password, for when you are locked out. It needs a login on the server, so it needs no email.
-- Setting a new password signs out every open session.
+- A real sign-in, in place of the shared access token.
+- A command on the server that gets you back in when you are locked out. It needs a login on the server, so it needs no email.
+- Using that command signs out every open session.
 
-**Decide first.** Decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says the opposite: sign in with GitHub, no passwords and no reset. Change D12 before anyone builds this.
-The suggestion is password first, with GitHub sign-in as an optional extra later. On a new server GitHub is not connected yet, and a password still works when GitHub or the domain does not.
+**How to sign in is still open.** There are two choices:
+- **GitHub.** This is what decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says. Everyone who needs HostForge has a GitHub account, and there is no password to keep safe. On a new server GitHub is not connected yet, so the first sign-in needs another way in.
+- **Account and password.** It works before GitHub is connected, and when GitHub is down. HostForge then has to store and protect passwords. This choice changes D12.
 
-**What the UI gets then:** a new screen 1, "Create your account" as the first step of Setup, and a Sign-in page in Settings with the password, open sessions and access tokens for scripts.
+The server command is useful with either one. With GitHub it gives a one-time sign-in link. With a password it sets a new one.
+
+**What the UI gets then:** a new screen 1, and a Sign-in page in Settings with open sessions and access tokens for scripts.
 
 ## Ready checklist
 
