@@ -155,6 +155,10 @@ check() {
   [[ -z "${listeners}" ]] || fail "unexpected public listeners: ${listeners}"
 
   [[ "${1:-}" != --no-deploy ]] || return 0
+  # The deploys below keep their records in a database of their own. A running
+  # HostForge would not find their images in its database, and would delete them
+  # as leftovers. Two HostForges never share a server, so it stops meanwhile.
+  systemctl stop hostforge-server
   # Two real deploys, as the service user, with the configuration and the
   # build tools that the installer set up.
   rm -rf /var/lib/hostforge/e2e
@@ -167,6 +171,7 @@ check() {
   fi
   grep -q '^--- PASS: TestDeployEndToEnd' /root/e2e-deploy.log || fail "the deploy test did not run"
   rm -rf /var/lib/hostforge/e2e
+  systemctl start hostforge-server
 }
 
 # deploy_leftovers starts what a used server has: an application, a database
@@ -245,6 +250,26 @@ check_kept() {
   [[ "${problems}" -eq 0 ]]
 }
 
+# install_crashing installs over kept data with the wrong encryption key, so
+# HostForge exits at every start. The installer must say so and show why. The
+# right key is put back, for the install that follows.
+install_crashing() {
+  local log=/root/e2e-crashing.log
+  cp -p "${ENV_FILE}" /root/e2e-kept-env
+  sed -i "s|^HOSTFORGE_ENV_ENCRYPTION_KEY=.*|HOSTFORGE_ENV_ENCRYPTION_KEY=$(openssl rand -base64 32)|" "${ENV_FILE}"
+  if (install_hostforge source) >"${log}" 2>&1; then
+    problem "the installer reported success although HostForge does not start"
+  fi
+  ! grep -q 'HostForge is available' "${log}" || problem "the installer called a crashing HostForge available"
+  grep -q 'error: HostForge is installed but does not answer' "${log}" || problem "the installer did not say that HostForge does not answer"
+  grep -q 'HOSTFORGE_ENV_ENCRYPTION_KEY does not match' "${log}" || problem "the installer did not show why HostForge does not start"
+  cp -p /root/e2e-kept-env "${ENV_FILE}"
+  if [[ "${problems}" -ne 0 ]]; then
+    tail -n 25 "${log}"
+    return 1
+  fi
+}
+
 case "${1:-}" in
   prepare) prepare ;;
   install) install_hostforge "${2:-}" ;;
@@ -253,5 +278,6 @@ case "${1:-}" in
   uninstall) uninstall "${@:2}" ;;
   check_uninstalled) check_uninstalled ;;
   check_kept) check_kept ;;
+  install_crashing) install_crashing ;;
   *) fail "unknown phase ${1:-}" ;;
 esac

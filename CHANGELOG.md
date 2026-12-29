@@ -71,6 +71,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **The installer no longer reports success when HostForge does not start.**
+  It printed "HostForge is available" as soon as the process was launched,
+  even if it crashed right after. It now opens the address it is about to
+  print. If nothing answers within about a minute, it fails and shows the
+  last log lines.
 - **HostForge can be uninstalled and installed again on the same server.**
   The documented uninstall command failed with "permission denied".
   Uninstalling left Caddy with a configuration it could not start from. A
