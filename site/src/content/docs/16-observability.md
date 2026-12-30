@@ -15,7 +15,7 @@ Charts of CPU, memory, network and disk for the whole server. HostForge saves on
 An empty column means that HostForge did not run at that time.
 
 - **Memory stays close to 100%.** Lower the limit of your apps in **Settings > General**, or move to a larger server.
-- **Disk grows.** Open **Health** to see what uses it. When too little is free, HostForge refuses new deploys, and the running apps keep working.
+- **Disk grows.** Open **Health** to see what uses it, and **Settings > Cleanup** to keep less. When too little is free, HostForge refuses new deploys, and the running apps keep working.
 
 ## Deploys
 

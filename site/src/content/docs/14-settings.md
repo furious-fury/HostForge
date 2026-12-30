@@ -1,19 +1,19 @@
 ---
 title: Settings
-description: Change the limits of your apps, the address of the dashboard, the connection to GitHub, the messages you get, and who signs in.
+description: Change the limits of your apps, the address of the dashboard, the connection to GitHub, the messages you get, what HostForge cleans up, and who signs in.
 slug: settings
 group: The dashboard
 order: 14
 ---
 
-**Settings** has five tabs: General, Address, Git providers, Notifications and Access. A saved change needs no restart.
+**Settings** has six tabs: General, Address, Git providers, Notifications, Cleanup and Access. A saved change needs no restart.
 
 ## General
 
 - **Look.** Light, dark or the same as your computer, and an accent color. Each browser keeps its own choice.
 - **Limits for each app.** The most memory and CPU that one app may use. An app that needs more memory than its limit stops and starts again. A new limit starts at the next deploy of each app.
 - **Deploys.** How many can run at the same time, from 1 to 8. Others wait in line. A small server builds better with one or two.
-- **Version.** Which version runs, and since when.
+- **Version.** Which version runs, and for how long.
 
 Keep a memory limit. Without one, a single app can take all the memory and stop the others.
 
@@ -47,6 +47,19 @@ HostForge gets your code through your own GitHub App. This tab shows which GitHu
 ## Notifications
 
 HostForge can send you a message in Slack, Discord, Telegram or by email when something fails. [Notifications](/docs/notifications) explains the setup and each message.
+
+## Cleanup
+
+HostForge deletes what it made and no longer needs, so the disk does not fill up. It never touches databases, backups or running apps.
+
+- **Last cleanup.** When it was, how much space came free, and when the next one is. **Clean up now** starts one at once.
+- **Clean up.** How often, from every hour to every week. With "Never", only the button cleans up.
+- **App images.** The built versions of each app that stay, for each environment. The one that runs always stays. A rollback builds the version again, so it works without the old image.
+- **Build cache.** It makes the next build faster. The installer limits it to 20 GB, so a higher number changes nothing.
+- **Build logs.** How many days the log of a deploy stays, 90 at first. The deploy stays in the list, also without its log.
+- **App logs.** The most that Docker keeps of the output of one app, 100 MB at first. When it is full, the oldest lines go. A new limit starts at the next deploy of each app.
+
+A cleanup also deletes the code of apps that you deleted, and what a deploy left behind after a crash of the server.
 
 ## Access
 

@@ -11,6 +11,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Automatic cleanup.** Settings has a Cleanup tab. Choose how often HostForge
+  cleans up, and how much it keeps of app images, build cache, build logs and app
+  logs. "Clean up now" starts one at once, and the page shows how much space came
+  free. A cleanup also deletes the code of deleted apps. It never touches
+  databases, backups or running apps.
 - **Messages in Slack, Discord, Telegram or by email.** Settings has a Notifications
   tab. Pick a service, fill in its form and choose the messages: a deploy failed
   or worked, an app stopped working, a database backup failed, and the disk is
@@ -22,6 +27,10 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **Build logs older than 90 days are deleted**, and the log of an app stays below
+  100 MB from its next deploy on. Before, both could grow until the disk was full.
+  Settings > Cleanup changes the limits or turns them off. New databases get the
+  same 100 MB limit for their log.
 - A new logo in the app and on the website: an H made of blocks. The browser tab
   of the dashboard has an icon now.
 - Settings shows the uptime of HostForge as "3 days, 4 hours". Before, it showed the
