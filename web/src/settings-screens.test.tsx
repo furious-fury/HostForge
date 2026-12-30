@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
-import { api, APIError, type DNSCheckDTO, type GitHubInstallationDTO, type HostSampleDTO, type SettingsDTO } from "@/api"
+import { api, APIError, type DNSCheckDTO, type GitHubInstallationDTO, type HostSampleDTO, type OnboardingDTO, type SettingsDTO } from "@/api"
 import { gibibyte } from "@/lib/format"
 import { SettingsScreen } from "@/settings-screens"
 import { ThemeProvider } from "@/theme-provider"
@@ -34,6 +34,7 @@ beforeEach(() => {
   vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: true, sample: { per_core_pct: [1, 2], mem: { total_bytes: 4 * gibibyte } } as HostSampleDTO })
   vi.spyOn(api, "settings").mockResolvedValue(settings)
   vi.spyOn(api, "platformDNS").mockImplementation(async (domain) => ({ domain, ipv4: "203.0.113.9", dashboard: check(domain, "ok"), apps: check(`x.${domain}`, "ok") }))
+  vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { address: "", address_set: false, free_address: "hostforge.203-0-113-9.sslip.io" } as OnboardingDTO })
   vi.spyOn(api, "githubApp").mockResolvedValue({ app: { configured: true, slug: "my-forge", app_id: 1 } })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [acme] })
 })
@@ -49,12 +50,15 @@ it("shows the address and what DNS answers for it", async () => {
   expect(records.getByText("198.51.100.1")).toBeInTheDocument()
 })
 
-it("explains the free addresses when there is no domain", async () => {
+it("offers the free address and your own domain when there is none", async () => {
   vi.mocked(api.settings).mockResolvedValue({ ...settings, platform: { configured: false, domain: "", managed_domain_count: 0 } })
-  show(<SettingsScreen tab="Address" />)
+  vi.spyOn(api, "useFreeAddress").mockResolvedValue({ status: "ok", address: "hostforge.203-0-113-9.sslip.io" })
+  const user = show(<SettingsScreen tab="Address" />)
   expect(await screen.findByText("name.203-0-113-9.sslip.io")).toBeInTheDocument()
-  expect(screen.getByRole("link", { name: "Use your own domain" })).toHaveAttribute("href", "/onboarding")
+  expect(within(screen.getByRole("region", { name: "Use your own domain" })).getByLabelText("New domain")).toBeInTheDocument()
   expect(api.platformDNS).not.toHaveBeenCalled()
+  await user.click(await screen.findByRole("button", { name: "Use this address" }))
+  expect(await screen.findByRole("link", { name: "Open the new address" })).toHaveAttribute("href", "https://hostforge.203-0-113-9.sslip.io/settings/address")
 })
 
 it("changes the domain only after its DNS is right and you confirm", async () => {
@@ -112,7 +116,7 @@ it("disconnects GitHub only after a confirmation", async () => {
   expect(remove).not.toHaveBeenCalled()
   vi.mocked(api.githubApp).mockResolvedValue({ app: { configured: false } })
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disconnect" }))
-  expect(await screen.findByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/onboarding")
+  expect(await screen.findByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/setup")
   expect(remove).toHaveBeenCalledOnce()
 })
 

@@ -16,11 +16,11 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { WebAddress } from "@/components/web-address"
 import { CancelAction, DeploymentStatus, ReleaseAction, RunningDeployment } from "@/deployment-parts"
-import { deploymentFailure, deploymentSteps, deploymentTime, errorExcerpt, failureTitle, isRunning, logLines, shortHash, startedBy } from "@/lib/deployments"
+import { deploymentFailure, deploymentSteps, deploymentTime, errorExcerpt, failureTitle, isRunning, shortHash, startedBy } from "@/lib/deployments"
 import { deploymentPath, serviceTabPath, textLink } from "@/lib/links"
 import { appState, type ServiceDetail } from "@/lib/services"
 import { useRefreshAfterDeploys } from "@/project-queries"
-import { useDeploymentLogStream } from "@/use-deployment-log-stream"
+import { useDeploymentLog } from "@/use-deployment-log"
 
 /** docs/ui-revamp-plan.md, screen 14. */
 export function DeploymentScreen({ deploymentID }: { deploymentID: string }) {
@@ -166,28 +166,6 @@ function likelyFix(deployment: DeploymentDTO) {
     default: return { label: "Open the log", href: "#log" }
   }
 }
-
-/** The live log while the deploy runs, then the saved one. */
-function useDeploymentLog(deployment: DeploymentDTO) {
-  const running = isRunning(deployment)
-  const live = useDeploymentLogStream(deployment.id, running)
-  const saved = useQuery({ queryKey: [...queryKeys.deployment(deployment.id), "logs"], queryFn: ({ signal }) => api.deploymentLogs(deployment.id, signal), enabled: !running, retry: false })
-  // A deploy that never started has no log file. That is not an error.
-  const noFile = saved.error instanceof APIError && saved.error.status === 404
-  const text = saved.data?.text ?? live.text
-  const lines = useMemo(() => logLines(text), [text])
-
-  return {
-    lines,
-    note: running ? live.note : lines.length >= savedLines ? `Last ${savedLines} lines` : undefined,
-    pending: !running && saved.isPending && !text,
-    failed: !running && saved.isError && !noFile && !text,
-    retry: () => void saved.refetch(),
-  }
-}
-
-/** The server sends this many lines of a saved log. */
-const savedLines = 1000
 
 function Details({ deployment, repository = "" }: { deployment: DeploymentDTO; repository?: string }) {
   const exact = (value: string) => new Date(value).toLocaleString()

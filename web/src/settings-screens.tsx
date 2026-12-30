@@ -2,13 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { api, APIError, type GitHubInstallationDTO, type PlatformDNSDTO, queryKeys, type ServerSettingsDTO, type SettingsDTO } from "@/api"
+import { api, type GitHubInstallationDTO, queryKeys, type ServerSettingsDTO, type SettingsDTO } from "@/api"
 import { Alert } from "@/components/alert"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { Facts } from "@/components/facts"
-import { Field } from "@/components/field"
 import { BookOpenIcon, TrashIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
@@ -18,13 +17,12 @@ import { Status } from "@/components/status"
 import { StepSlider } from "@/components/step-slider"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { WebAddress } from "@/components/web-address"
 import { Copyable, dnsAdvice, DNSTable } from "@/dns-records"
 import { appLimitSteps, coresText, type Room, sizeText } from "@/lib/database-size"
-import { dnsName, domainName } from "@/lib/domains"
 import { errorText, formatSize, knownTime } from "@/lib/format"
 import { docsURL, textLink } from "@/lib/links"
+import { DomainForm, recordRows, usePlatformDNS } from "@/platform-domain"
 import { SaveRow } from "@/save-row"
 import { ThemeOptions } from "@/theme-options"
 import { useToast } from "@/toast-provider"
@@ -73,43 +71,45 @@ function Address() {
                   ]} />
                 </Tray>
                 <Records domain={domain} />
-                <ChangeDomain current={domain} onMoved={setMovedTo} />
+                <DomainForm current={domain} title="Change the domain" action="Change domain" onMoved={setMovedTo} />
               </>
             )
-            : <NoDomain ipv4={ipv4} variable={settings.data.dns.server_ipv4_env} />}
+            : (
+              <>
+                <NoDomain ipv4={ipv4} variable={settings.data.dns.server_ipv4_env} onMoved={setMovedTo} />
+                <DomainForm current="sslip.io" title="Use your own domain" action="Use this domain" onMoved={setMovedTo} />
+              </>
+            )}
     </>
   )
 }
 
-function NoDomain({ ipv4, variable }: { ipv4?: string; variable: string }) {
+function NoDomain({ ipv4, variable, onMoved }: { ipv4?: string; variable: string; onMoved: (address: string) => void }) {
+  const queryClient = useQueryClient()
+  const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) }).data?.onboarding
+  const use = useMutation({
+    mutationFn: api.useFreeAddress,
+    onSuccess: ({ address }) => { onMoved(address); void queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }) },
+  })
+  const offered = !setup?.address_set && setup?.free_address
+
   return (
     <Tray title="Dashboard">
       <Facts items={[
-        { label: "This dashboard", value: <WebAddress url={window.location.origin} copy /> },
+        { label: "This dashboard", value: <WebAddress url={setup?.address ? `https://${setup.address}` : window.location.origin} copy className="text-clip whitespace-normal wrap-anywhere" /> },
         { label: "Your apps", value: ipv4 ? `name.${ipv4.replaceAll(".", "-")}.sslip.io` : "No free addresses", mono: true },
         { label: "Server IP address", value: ipv4 ? <Copyable text={ipv4} /> : "Not known", mono: true },
       ]} />
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t p-3.5">
-        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">
-          {ipv4
-            ? "Your apps get a free sslip.io address. With your own domain, this dashboard and your apps get short addresses with HTTPS."
-            : <>HostForge does not know the public address of this server, so apps get no free address. Set <code className="font-mono text-small wrap-anywhere">{variable}</code> on the server, or use your own domain.</>}
-        </p>
-        <Button asChild><Link to="/onboarding">Use your own domain</Link></Button>
-      </div>
+      {offered && (
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t p-3.5">
+          <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">This dashboard can have a free address with HTTPS too: <span className="font-mono text-small text-foreground wrap-anywhere">{offered}</span></p>
+          <Button variant="outline" busy={use.isPending} onClick={() => use.mutate()}>Use this address</Button>
+          {use.error && <p role="alert" className="w-full text-body text-bad">Nothing changed. {errorText(use.error)}</p>}
+        </div>
+      )}
+      {!ipv4 && <p className="border-t p-3.5 text-body text-muted-foreground">HostForge does not know the public address of this server, so apps get no free address. Set <code className="font-mono text-small wrap-anywhere">{variable}</code> on the server.</p>}
     </Tray>
   )
-}
-
-function usePlatformDNS(domain: string, enabled = true) {
-  return useQuery({ queryKey: queryKeys.platformDNS(domain), queryFn: ({ signal }) => api.platformDNS(domain, signal), enabled, retry: false })
-}
-
-function recordRows(domain: string, ipv4: string, dns?: PlatformDNSDTO) {
-  return [
-    { key: "dashboard", purpose: "This dashboard", type: "A", name: dnsName(domain), value: ipv4, check: dns?.dashboard },
-    { key: "apps", purpose: "Your apps", type: "A", name: dnsName(`*.${domain}`), value: ipv4, check: dns?.apps },
-  ]
 }
 
 function Records({ domain }: { domain: string }) {
@@ -123,78 +123,6 @@ function Records({ domain }: { domain: string }) {
           ? <DNSTable purpose="For" rows={recordRows(domain, dns.data.ipv4, dns.data)} busy={dns.isFetching} failed={dns.isError} />
           : <EmptyState>HostForge does not know the public address of this server, so it cannot check them.</EmptyState>}
       {broken && <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">{dnsAdvice}</p>}
-    </Tray>
-  )
-}
-
-const changeErrors: Record<string, string> = {
-  invalid_platform_domain: "Write a name such as forge.example.com.",
-  platform_dns_not_ready: "The DNS records do not point to this server yet. Nothing changed.",
-  expected_public_ipv4_unavailable: "HostForge does not know the public address of this server, so it cannot check the DNS records. Nothing changed.",
-  database_gateway_has_active_connections: "A database has outside access, and its URL uses this domain. Turn outside access off on every database first.",
-  database_gateway_teardown_required: "HostForge still closes the outside access of a database. Try again in a minute.",
-  platform_caddy_update_failed: "Caddy did not accept the new domain. HostForge went back to the old one.",
-  platform_routes_update_failed: "Caddy did not accept the new domain. HostForge went back to the old one.",
-}
-
-function ChangeDomain({ current, onMoved }: { current: string; onMoved: (domain: string) => void }) {
-  const queryClient = useQueryClient()
-  const [text, setText] = useState("")
-  // The name that was checked last. Typing does not ask DNS at every letter.
-  const [checked, setChecked] = useState("")
-  const next = domainName(text)
-  const plausible = /^[^.\s]+(\.[^.\s]+)+$/.test(next) && next !== current
-  const dns = usePlatformDNS(checked, Boolean(checked))
-  const answer = checked === next ? dns.data : undefined
-  const ready = answer?.dashboard.status === "ok" && answer.apps.status === "ok"
-  const checkError = checked === next && dns.error instanceof APIError ? changeErrors[dns.error.code] ?? errorText(dns.error) : undefined
-
-  const change = useMutation({
-    mutationFn: api.updatePlatformDomain,
-    onSuccess: ({ platform_domain }) => {
-      onMoved(platform_domain)
-      // Every address of an app can be different now.
-      void queryClient.invalidateQueries()
-    },
-    onError: (error) => { if (error instanceof APIError && error.code === "platform_dns_not_ready") void dns.refetch() },
-  })
-  const check = (event: FormEvent) => {
-    event.preventDefault()
-    if (!plausible) return
-    if (checked === next) void dns.refetch()
-    else setChecked(next)
-  }
-
-  return (
-    <Tray title="Change the domain">
-      <form onSubmit={check}>
-        <div className="grid items-start gap-x-6 gap-y-4 p-3.5 md:grid-cols-2">
-          <Field label="New domain" hint="A domain that you own." error={checkError}>
-            {(control) => <Input {...control} value={text} onChange={(event) => { setText(event.target.value); change.reset() }} placeholder="forge.example.com" inputMode="url" autoCapitalize="none" autoComplete="off" spellCheck={false} className="font-mono" />}
-          </Field>
-          <p className="max-w-prose text-body text-muted-foreground md:pt-7">After a change, links to your apps under {current} stop working. The apps get new ones. Domains that you added to an app stay the same.</p>
-        </div>
-        {answer?.ipv4 && (
-          <div className="border-t">
-            <DNSTable purpose="For" rows={recordRows(next, answer.ipv4, answer)} busy={dns.isFetching} failed={dns.isError} />
-            {!ready && <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">{dnsAdvice}</p>}
-          </div>
-        )}
-        {answer && !answer.ipv4 && <p className="border-t p-3.5 text-body text-bad">{changeErrors.expected_public_ipv4_unavailable}</p>}
-        <div className="flex flex-wrap items-center gap-2 border-t p-3.5">
-          {ready && (
-            <ConfirmationAction
-              title={`Move HostForge to ${next}?`}
-              description={`This dashboard moves to https://${next}, and you sign in again there. Links to your apps under ${current} stop working.`}
-              confirmLabel="Change domain"
-              onConfirm={() => change.mutate(next)}
-              trigger={<Button type="button" busy={change.isPending}>Change domain</Button>}
-            />
-          )}
-          <Button type="submit" variant={ready ? "quiet" : "outline"} busy={checked === next && dns.isFetching} disabled={!plausible || change.isPending}>{answer ? "Check again" : "Check DNS"}</Button>
-          {change.error && <p role="alert" className="w-full text-body text-bad">{change.error instanceof APIError && changeErrors[change.error.code] || errorText(change.error)}</p>}
-        </div>
-      </form>
     </Tray>
   )
 }
@@ -230,7 +158,7 @@ function GitProviders() {
         ? <Tray title="GitHub">{app.isError ? <LoadError what="your GitHub connection" onRetry={() => void app.refetch()} /> : <LoadingRows label="Loading your GitHub connection" />}</Tray>
         : configured
           ? <Connected app={app.data.app} />
-          : <Tray title="GitHub"><EmptyState action={<Button asChild><Link to="/onboarding">Connect GitHub</Link></Button>}>HostForge gets your code from GitHub, and it is not connected yet.</EmptyState></Tray>}
+          : <Tray title="GitHub"><EmptyState action={<Button asChild><Link to="/setup">Connect GitHub</Link></Button>}>HostForge gets your code from GitHub, and it is not connected yet.</EmptyState></Tray>}
     </>
   )
 }

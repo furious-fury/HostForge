@@ -26,6 +26,12 @@ changes, since the API has not yet reached 1.0 stability.
 - **A Databases page.** It lists every database in every project with its state,
   storage, last backup and outside access, and warns when a database has no
   backup schedule.
+- **A new setup.** Three steps take you from a new server to a live app: address,
+  GitHub, first app. It shows the first deploy live, and after a failure it says
+  why and lets you add variables and try again. It opens where you stopped.
+- **A new sign-in page.** It says if the admin secret is wrong, if there were too
+  many tries, or if the server does not answer. A link to another site can no
+  longer send you there after the sign-in.
 - **Setup without a domain.** The dashboard can have a free sslip.io address with
   HTTPS. An own domain is now optional and no longer needs GitHub first. The
   bare IP address keeps working beside the free one.

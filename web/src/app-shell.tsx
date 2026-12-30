@@ -3,9 +3,10 @@ import { Fragment, type MouseEvent, type ReactNode, useEffect, useRef, useState 
 import { Link, useLocation, useNavigate } from "react-router-dom"
 
 import { api, queryKeys } from "@/api"
+import { BrandMark } from "@/components/brand-mark"
 import { Alert } from "@/components/alert"
 import { BottomBar } from "@/components/bottom-bar"
-import { ActivityIcon, ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
+import { ActivityIcon, ArchiveIcon, CaretRightIcon, ChartBarIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
 import { type MenuGroup, type MenuItem, SideMenu } from "@/components/side-menu"
 import { Status } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -128,7 +129,7 @@ function Brand({ folded = false }: { folded?: boolean }) {
 
   return (
     <Link to="/" aria-label="HostForge, go to Overview" className="focus-ring flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control">
-      <span className="grid size-9 shrink-0 place-items-center rounded-control bg-accent text-accent-foreground"><CubeIcon size={20} aria-hidden="true" /></span>
+      <BrandMark />
       {!folded && (
         <span className="min-w-0">
           <span className="block text-body font-semibold">HostForge</span>

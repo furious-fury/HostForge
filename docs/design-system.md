@@ -247,6 +247,5 @@ These are in `web/`:
 - **A parts page** at `/dev/parts`, in development only, that shows every part in every state.
 - **A lint rule** in `web/eslint.config.js` that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
 - **A test**, `web/src/tokens.test.ts`, that runs the first three accent checks on every accent. It also checks that pills are readable and stand out from a card, a tray and the menu. The fourth check is yours.
-- **One wrapper**, `.hf-old-screens`, that keeps the old 36 px controls on old screens. A route leaves it in `web/src/router.tsx` when its screen is rebuilt.
 
 A screen is ready when the checklist at the end of [ui-revamp-plan.md](ui-revamp-plan.md#ready-checklist) passes.

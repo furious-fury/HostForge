@@ -1,8 +1,8 @@
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 
-import { api, type DeploymentDTO, type HostSampleDTO, queryKeys } from "@/api"
+import { api, type DeploymentDTO, type HostSampleDTO, type OnboardingDTO, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { History, Meter } from "@/components/blocks"
 import { DataTable } from "@/components/data-table"
@@ -15,12 +15,14 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { DeploymentStatus, RunningDeployment } from "@/deployment-parts"
-import { percentText, relativeTime } from "@/lib/format"
+import { errorText, percentText, relativeTime } from "@/lib/format"
 import { deploymentPath, textLink } from "@/lib/links"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
 import { countServices, type ServiceRow } from "@/lib/services"
+import { hasRepositories, setupSteps } from "@/lib/setup"
 import { useRefreshAfterDeploys, useServiceRows, useSystemStatus } from "@/project-queries"
 import { LastDeploy, RestartAction, RowActions, ServiceAddress } from "@/service-parts"
+import { useToast } from "@/toast-provider"
 
 export function OverviewScreen() {
   const { projects, rows, deploymentsQuery, isPending: loading, isError: failed, refetch: retryServices } = useServiceRows()
@@ -30,7 +32,8 @@ export function OverviewScreen() {
   const backupQueries = useQueries({ queries: instanceIDs.map((id) => ({ queryKey: ["database-backups", id], queryFn: ({ signal }: { signal: AbortSignal }) => api.databaseBackups(id, signal), refetchInterval: 60_000 })) })
   const host = useQuery({ queryKey: queryKeys.hostSnapshot, queryFn: ({ signal }) => api.hostSnapshot(signal), refetchInterval: 5_000 })
   const status = useSystemStatus()
-  const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) })
+  const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) }).data?.onboarding
+  const settingUp = Boolean(setup && !setup.finished)
 
   const problems = findProblems({
     rows,
@@ -47,13 +50,15 @@ export function OverviewScreen() {
       {problems.map((problem) => <Alert key={problem.id} tone={problem.tone} title={problem.title} action={<ProblemAction action={problem.action} />}>{problem.detail}</Alert>)}
       {running.map((deployment) => <RunningDeployment key={deployment.id} deployment={deployment} />)}
 
+      {setup && settingUp && <SetupLine setup={setup} />}
+
       <Tray title="Services" aside={!loading && countServices(rows)}>
         {loading && !failed
           ? <LoadingRows label="Loading services" />
           : <>
               {rows.length > 0 && <DataTable label="Services" columns={serviceColumns} rows={rows} rowKey={(row) => row.key} />}
               {failed && <LoadError what={rows.length ? "every service" : "your services"} onRetry={retryServices} />}
-              {!rows.length && !failed && <NoServices projectID={projects[0]?.application.id} />}
+              {!rows.length && !failed && (settingUp ? <EmptyState>Nothing runs here yet. Your first app shows here.</EmptyState> : <NoServices projectID={projects[0]?.application.id} />)}
             </>}
       </Tray>
 
@@ -69,16 +74,31 @@ export function OverviewScreen() {
         </Tray>
         <ServerTray sample={host.data?.sample} pending={host.isPending} failed={host.isError} onRetry={() => void host.refetch()} />
       </div>
-
-      {setup.data && !setup.data.onboarding.bootstrap_complete && (
-        <Tray title="Setup">
-          <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
-            <p>Setup is not finished.</p>
-            <Button asChild variant="outline"><Link to="/onboarding">Continue setup</Link></Button>
-          </div>
-        </Tray>
-      )}
     </Page>
+  )
+}
+
+/** One line until the first app is live, or until you end the setup. */
+function SetupLine({ setup }: { setup: OnboardingDTO }) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const accounts = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal) })
+  const end = useMutation({
+    mutationFn: api.finishSetup,
+    onSuccess: () => { toast("Setup ended. The same choices are in Settings."); return queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }) },
+    onError: (error) => toast(`Could not end the setup. ${errorText(error)}`, { tone: "error" }),
+  })
+  const steps = setupSteps(setup, hasRepositories(accounts.data?.installations))
+  return (
+    <Tray title="Setup" aside={`${steps.filter(({ done }) => done).length} of ${steps.length} done`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
+        <p>Next: {steps.find(({ done }) => !done)?.next}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="quiet" busy={end.isPending} onClick={() => end.mutate()}>End setup</Button>
+          <Button asChild><Link to="/setup">Continue</Link></Button>
+        </div>
+      </div>
+    </Tray>
   )
 }
 

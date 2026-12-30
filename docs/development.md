@@ -47,7 +47,7 @@ The script turns this on with `HOSTFORGE_LOCAL_APP_ADDRESSES=true`. Do not set i
 
 Read [design-system.md](design-system.md) and [ui-revamp-plan.md](ui-revamp-plan.md) before you create or change a screen.
 
-You can connect GitHub at `http://localhost:5173/onboarding`. GitHub cannot reach your computer, so HostForge creates the GitHub App without a webhook: a push does not deploy, and you use the Deploy button.
+You can connect GitHub at `http://localhost:5173/setup`. GitHub cannot reach your computer, so HostForge creates the GitHub App without a webhook: a push does not deploy, and you use the Deploy button.
 
 Open `http://localhost:5173/dev/parts` to see every shared part in every state. The page exists only in development.
 

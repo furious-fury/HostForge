@@ -58,7 +58,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | New address | Screen | Replaces |
 |---|---|---|
 | `/login` | 1 Sign in | same |
-| `/setup` | 2 Setup | `/onboarding` |
+| `/setup` | 2 Setup | `/onboarding`, which still opens it |
 | `/` | 3 Overview | same |
 | `/projects` | 4 Projects | `/applications` |
 | `/projects/new` | 5 New project | `/applications/new` |
@@ -109,7 +109,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** get in.
 
 **Must have**
-- One field for the access token, with show and hide.
+- One field for the admin secret, with show and hide. The installer uses the same name for it.
 - Where to find the token, in one line. Never print the token.
 - A clear message for a wrong token, for too many tries, and for a server that does not answer.
 - A note on the browser warning while HostForge runs on its IP address.
@@ -120,20 +120,19 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Job:** get from a new server to a live app. Show one step at a time.
 
-**This is a new flow, not a new look for the old one.** Show the whole flow to the maintainer before you build it. The list below is the starting point, and the flow can change it.
-
 **Must have**
-- **Step 1, Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, checks them and shows what it found.
-- **Step 2, GitHub:** create the GitHub App, then choose repositories. Say what access it gets. Come back to this step by itself.
-- **Step 3, Repository:** pick a repository, name and branch. Variables are optional. Build settings are folded away.
-- **Step 4, Deploy:** the steps and the log, live. If it fails, the error and the fix show here.
-- **Done:** the live link with Open and Copy, then two optional extras: own domain, database.
-- "Finish later" on every step. Setup opens again where it stopped.
+- **Three steps with a progress row:** Address, GitHub, First app. The server knows which one is next, so the page always opens there.
+- **Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, and checks them again by itself. After the choice, the page waits until the new address answers and then opens it. You sign in once more there. A HostForge on your own computer skips this step.
+- **GitHub:** what happens, what access it gets, one button. The page comes back by itself, and then asks for the repositories.
+- **First app:** repository, branch and project name. Variables and build settings are folded away.
+- **The deploy,** in the same step: the steps and the log, live. If it fails, the reason, the last lines and the button that fixes it.
+- **Done:** the live link with Open and Copy, then two optional extras: database, own domain.
+- "Finish later" on every step. Overview then shows the next step, with "Continue" and "End setup".
 - Server checks show only when one fails, with the fix.
 
 **Must not:** say that a push deploys by itself until GitHub can reach the server (G7).
 
-**Phone:** works. **Server:** needs G1. Without it, step 1 offers only your own domain or "skip for now".
+**Phone:** works. **Server:** ready.
 
 ### 3. Overview
 
@@ -142,10 +141,10 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Must have, in this order**
 1. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
 2. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
-3. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. The title row counts them: running, failed, stopped.
-4. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
-5. **Server.** CPU, memory and disk now. Pick one to see its history.
-6. **Setup.** One line with "Continue setup", until it is done.
+3. **Setup.** One line with the next step, until the first app is live.
+4. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. The title row counts them: running, failed, stopped.
+5. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
+6. **Server.** CPU, memory and disk now. Pick one to see its history.
 
 **Must not:** show totals nobody acts on, such as "12 projects".
 
@@ -570,13 +569,13 @@ A screen never fakes these. Each gap is its own pull request.
 
 | Gap | What is missing | Needed by |
 |---|---|---|
-| **G1** | A free sslip.io address for the dashboard, and finishing setup without your own domain | Setup |
+| **G1 (done)** | A free sslip.io address for the dashboard, and finishing setup without your own domain | Setup |
 | **G2 (done)** | The commit message on a deployment. The server saves the first line, up to 200 characters | Service, Deployments, Deployment |
 | **G3** | One request that returns everything Overview shows | Overview |
 | **G4 (later)** | Visits to your apps. Only requests to HostForge are recorded. See "Later: better analytics per service" | Overview, Observability |
 | **G5** | "Cancelling", and which deploy a waiting one waits for | Deployment |
 | **G6** | The start of a step. Only its end is saved | Deployment |
-| **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
+| **G7 (done)** | Whether GitHub can reach this server | Setup, GitHub settings |
 | **G8** | The request ID in every error answer | All screens |
 | **G9** | One list of events, backups and database work. Done. | Activity |
 | **G10** | Short names for projects and services in addresses | All addresses |
@@ -584,8 +583,6 @@ A screen never fakes these. Each gap is its own pull request.
 | **G12** | Done: one request for every database (`GET /api/databases`) and one for every domain (`GET /api/domains`) | All databases, All domains |
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
 | **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
-
-G1 comes first. It changes what people see on day one.
 
 ## Order of work
 
@@ -595,7 +592,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 2. **Menu, search and Overview (done)** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs (done)** (15 to 19).
-5. **Setup and sign in** (1, 2), with G1 and G7.
+5. ✅ **Setup and sign in** (1, 2), with G1 and G7. It still needs a run on a real server.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
 8. ✅ **Activity, Observability and Health** (21, 22, 28).

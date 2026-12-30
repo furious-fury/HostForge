@@ -661,7 +661,17 @@ export type OnboardingDTO = {
   permanent_ingress_complete: boolean
   bootstrap_complete: boolean
   completed_at: string
+  /** The name of the dashboard. Empty while it has only an IP address, or runs on your computer. */
+  address: string
+  /** False when the setup still asks for an address. */
+  address_set: boolean
+  /** The free name that this server can have, if any. */
+  free_address: string
+  finished: boolean
 }
+
+/** `local` is a HostForge that the internet cannot reach, such as one on your computer. */
+export type GitHubWebhookDTO = { state: "reached" | "failed" | "unknown" | "local"; reason: string; received_at: string }
 
 export type SystemStatusDTO = {
   version: string
@@ -708,7 +718,8 @@ export const api = {
     }),
   logout: () => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "DELETE" }),
   onboarding: (signal?: AbortSignal) => apiRequest<{ onboarding: OnboardingDTO }>("/api/onboarding", { signal }),
-  completeOnboarding: (platformDomain: string) => apiRequest<{ status: "ok"; bootstrap_disabled: boolean; platform_domain: string }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ platform_domain: platformDomain }) }),
+  useFreeAddress: () => apiRequest<{ status: "ok"; address: string }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ free_address: true }) }),
+  finishSetup: () => apiRequest<{ status: "ok" }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ finished: true }) }),
   systemStatus: (signal?: AbortSignal) => apiRequest<SystemStatusDTO>("/api/system/status", { signal }),
   updateServerSettings: (change: Partial<ServerSettingsDTO>) => apiRequest<ServerSettingsDTO>("/api/settings", { method: "PATCH", body: JSON.stringify(change) }),
   settings: (signal?: AbortSignal) => apiRequest<SettingsDTO>("/api/settings", { signal }),
@@ -954,6 +965,7 @@ export const api = {
   deleteGitHubApp: () => apiRequest<{ status: "deleted" }>("/api/github/app", { method: "DELETE" }),
   githubManifest: (input: { name: string; url: string; callback_url: string; webhook_url?: string }) => apiRequest<{ manifest: Record<string, unknown>; post_url: string; callback_url: string; webhook_url: string }>("/api/github/app/manifest", { method: "POST", body: JSON.stringify(input) }),
   githubManifestExchange: (code: string) => apiRequest<{ app: { configured: boolean; app_id: number; slug: string }; install_url: string }>("/api/github/app/manifest/exchange", { method: "POST", body: JSON.stringify({ code }) }),
+  githubWebhook: (signal?: AbortSignal) => apiRequest<GitHubWebhookDTO>("/api/github/webhook", { signal }),
   githubInstallations: (signal?: AbortSignal) => apiRequest<{ installations: GitHubInstallationDTO[] | null }>("/api/github/installations", { signal }).then((payload) => ({ ...payload, installations: payload.installations ?? [] })),
   syncGitHubInstallations: () => apiRequest<{ installations: GitHubInstallationDTO[] | null }>("/api/github/installations/sync", { method: "POST" }).then((payload) => ({ ...payload, installations: payload.installations ?? [] })),
   githubRepositories: (installationID: number, signal?: AbortSignal) => apiRequest<{ repositories: GitHubRepositoryDTO[] | null }>("/api/github/installations/" + installationID + "/repositories", { signal }).then((payload) => ({ ...payload, repositories: payload.repositories ?? [] })),
@@ -1035,6 +1047,7 @@ export const queryKeys = {
   eventList: (filter: EventFilter) => ["events", filter] as const,
   platformDNS: (domain: string) => ["platform-dns", domain] as const,
   githubApp: ["github-app"] as const,
+  githubWebhook: ["github-webhook"] as const,
   githubInstallations: ["github-installations"] as const,
   githubRepositories: (installationID: number) => ["github-repositories", installationID] as const,
   githubRepositoriesRoot: ["github-repositories"] as const,

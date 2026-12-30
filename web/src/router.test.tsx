@@ -18,6 +18,7 @@ describe("old page addresses", () => {
     ["/projects/a1", "/projects/a1"],
     ["/status", "/health"],
     ["/docs", "/settings"],
+    ["/onboarding?code=abc", "/setup?code=abc"],
   ])("%s opens %s", (from, to) => {
     render(<MemoryRouter initialEntries={[from]}><AppRouter /><Address /></MemoryRouter>)
     expect(screen.getByRole("status")).toHaveTextContent(to)
