@@ -28,6 +28,8 @@ changes, since the API has not yet reached 1.0 stability.
   backup schedule.
 - **A Domains page.** It lists every address on the server, with the broken ones
   first and a link to the fix.
+- **Free addresses while you develop.** `scripts/dev-server-wsl.sh` now gives
+  every deployed app an address such as `http://web-shop.localhost`.
 - **A Backups page.** It shows the last backup of every database. It also keeps
   the backups of deleted databases, and makes a new database from one.
 

@@ -17,7 +17,7 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { WebAddress } from "@/components/web-address"
-import { certificate, dnsName, domainName, isReady, routed } from "@/lib/domains"
+import { certificate, dnsName, domainName, isLocalName, isReady, routed } from "@/lib/domains"
 import { errorText } from "@/lib/format"
 import { type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { useRefreshServices } from "@/project-queries"
@@ -48,7 +48,7 @@ export function Domains({ projectID, environmentID, serviceID, apps, empty }: Do
     refetchInterval: ({ state }) => state.data?.domains.every(isReady) ? 30_000 : 5_000,
   })
   const domains = query.data?.domains ?? []
-  const custom = domains.filter(({ kind }) => kind !== "platform")
+  const custom = domains.filter(({ kind, domain_name }) => kind !== "platform" && !isLocalName(domain_name))
   // Asking DNS takes seconds, so the list does not wait for it.
   const dns = useQuery({
     queryKey: [...domainsKey, "dns", custom.map(({ domain_name }) => domain_name).join()],
@@ -103,7 +103,7 @@ export function Domains({ projectID, environmentID, serviceID, apps, empty }: Do
         {domains.length === 0
           ? <EmptyState action={!open && apps.length > 0 && add}>{empty}</EmptyState>
           : <DataTable label="Domains" columns={columns} rows={domains} rowKey={({ id }) => id} />}
-        {domains.some(({ url }) => url.startsWith("http://")) && <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">An address uses HTTP until its certificate is there. HostForge keeps trying.</p>}
+        {domains.some(({ url, domain_name }) => url.startsWith("http://") && !isLocalName(domain_name)) && <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">An address uses HTTP until its certificate is there. HostForge keeps trying.</p>}
       </Tray>
       {custom.length > 0 && <DNSRecords domains={custom} guidance={guidance} checkOf={checkOf} busy={dns.isFetching} failed={dns.isError} onCheck={() => void dns.refetch()} />}
     </>
@@ -163,7 +163,7 @@ function DomainForm({ current, apps, startWith, ipv4, busy, error, onSave, onClo
             </div>
           )}
         </div>
-        {name.includes(".") && ipv4 && (
+        {name.includes(".") && !isLocalName(name) && ipv4 && (
           <div className="border-t">
             <p className="px-3.5 pt-3.5 text-body">Create this DNS record where you manage {name.split(".").slice(-2).join(".")}:</p>
             <Facts items={[

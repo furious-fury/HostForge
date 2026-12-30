@@ -18,6 +18,11 @@ import (
 // of being unreachable (ADR-0002 §22.3).
 func (r *Reconciler) routeFor(ctx context.Context, dr models.DomainRoute) caddyruntime.Route {
 	route := caddyruntime.Route{Domain: dr.DomainName, HostPort: dr.HostPort}
+	if models.IsLocalDomain(dr.DomainName) {
+		// Caddy signs these itself, and browsers warn about that.
+		route.PlainHTTP = !r.httpBlocked
+		return route
+	}
 	if !models.IsSslipDomain(dr.DomainName) {
 		return route
 	}

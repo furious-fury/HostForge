@@ -5,10 +5,14 @@ import (
 	"strings"
 )
 
-// SslipDomain is the parent of generated app addresses while no platform
-// domain is set, such as "198-51-100-7.sslip.io". It is empty when the server
-// has no known public IPv4: no public CA can reach a private address.
-func (c *Config) SslipDomain() string {
+// FreeDomain is the parent of generated app addresses while no platform
+// domain is set, such as "198-51-100-7.sslip.io", or "localhost" on a
+// developer's computer. It is empty when the server has no known public IPv4:
+// no public CA can reach a private address.
+func (c *Config) FreeDomain() string {
+	if c.LocalAppAddresses {
+		return "localhost"
+	}
 	for _, raw := range []string{c.DNSServerIPv4, c.BootstrapPublicIP} {
 		if ip, err := netip.ParseAddr(strings.TrimSpace(raw)); err == nil && ip.Is4() {
 			return SslipDomainFor(raw)
@@ -17,7 +21,7 @@ func (c *Config) SslipDomain() string {
 	return ""
 }
 
-// SslipDomainFor is SslipDomain for one address.
+// SslipDomainFor is the sslip.io domain of one address.
 func SslipDomainFor(raw string) string {
 	ip, err := netip.ParseAddr(strings.TrimSpace(raw))
 	if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() {

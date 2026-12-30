@@ -168,6 +168,13 @@ describe("service", () => {
     expect(within(alert).getByRole("link", { name: button })).toHaveAttribute("href", href)
   })
 
+  it("asks for no HTTPS on an address that only opens on this computer", async () => {
+    mockServer({ state: { public_url: "http://web-shop.localhost" } })
+    open(servicePage)
+    expect(await screen.findByText("web-shop.localhost")).toBeInTheDocument()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+
   it("has one Deploy button before the first deploy, and opens the deploy", async () => {
     const user = userEvent.setup()
     mockServer({ stagingBranch: "develop" })

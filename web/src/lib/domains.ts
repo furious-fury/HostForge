@@ -11,8 +11,13 @@ export function dnsName(domain: string) {
   return domain.split(".").slice(0, -2).join(".") || "@"
 }
 
-export function isReady({ publish_state, ssl_status }: DomainDTO) {
-  return publish_state === "published" && ssl_status === "ACTIVE"
+/** A name that opens only on the computer HostForge runs on. It needs no certificate and no DNS record. */
+export function isLocalName(name: string) {
+  return name.endsWith(".localhost")
+}
+
+export function isReady({ domain_name, publish_state, ssl_status }: DomainDTO) {
+  return publish_state === "published" && (ssl_status === "ACTIVE" || isLocalName(domain_name))
 }
 
 type Fact = { tone: Tone; label: string }
@@ -22,7 +27,8 @@ export function routed({ publish_state }: DomainDTO): Fact {
   return publish_state === "invalid" ? { tone: "bad", label: "Failed" } : { tone: "off", label: "Not yet" }
 }
 
-export function certificate({ ssl_status }: DomainDTO): Fact {
+export function certificate({ domain_name, ssl_status }: DomainDTO): Fact {
+  if (isLocalName(domain_name)) return { tone: "off", label: "Not needed" }
   if (ssl_status === "ACTIVE") return { tone: "good", label: "Active" }
   return ssl_status === "ERROR" ? { tone: "bad", label: "Failed" } : { tone: "off", label: "Waiting" }
 }

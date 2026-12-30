@@ -75,10 +75,12 @@ if [[ -w "$(dirname "${CADDY_ROUTES}")" ]] \
   export HOSTFORGE_CADDY_ROOT_CONFIG="${CADDY_ROOT}"
   export HOSTFORGE_CADDY_GENERATED_PATH="${CADDY_ROUTES}"
   export HOSTFORGE_SYNC_CADDY="true"
-  echo "using Caddy: give an app a domain such as shop.localhost"
+  export HOSTFORGE_LOCAL_APP_ADDRESSES="true"
+  echo "using Caddy: every deployed app gets an address such as http://web-shop.localhost"
 else
   unset HOSTFORGE_CADDY_ROOT_CONFIG HOSTFORGE_CADDY_GENERATED_PATH
   export HOSTFORGE_SYNC_CADDY="false"
+  export HOSTFORGE_LOCAL_APP_ADDRESSES="false"
   echo "Caddy is off: it is not running or not set up (see docs/development.md)"
 fi
 

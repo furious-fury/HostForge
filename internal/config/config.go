@@ -159,6 +159,9 @@ type Config struct {
 	// point at the Caddy-issued SAN/key pair to synchronize into private generations.
 	PostgreSQLGatewayCertificateFile string
 	PostgreSQLGatewayKeyFile         string
+	// LocalAppAddresses gives apps free ".localhost" addresses, which only open
+	// on the computer that HostForge runs on. For development.
+	LocalAppAddresses bool
 	// DNSServerIPv4 is an explicit public IPv4 for DNS A record suggestions (overrides auto-detect).
 	DNSServerIPv4 string
 	// DNSServerIPv6 is an explicit public IPv6 for AAAA suggestions (overrides auto-detect).
@@ -317,6 +320,8 @@ const (
 	// the Caddy-issued TLS material used only for the PostgreSQL gateway.
 	PostgreSQLGatewayCertificateFileEnv = "HOSTFORGE_POSTGRES_GATEWAY_CERT_FILE"
 	PostgreSQLGatewayKeyFileEnv         = "HOSTFORGE_POSTGRES_GATEWAY_KEY_FILE"
+	// LocalAppAddressesEnv gives apps ".localhost" addresses, for development.
+	LocalAppAddressesEnv = "HOSTFORGE_LOCAL_APP_ADDRESSES"
 	// DNSServerIPv4Env sets a fixed IPv4 for DNS guidance (skips auto-detect when set).
 	DNSServerIPv4Env = "HOSTFORGE_DNS_SERVER_IPV4"
 	// DNSServerIPv6Env sets a fixed IPv6 for DNS guidance (optional).
@@ -604,6 +609,10 @@ func Load(dataDirFlag string) (*Config, error) {
 	}
 	postgresqlGatewayCertificateFile := expandUserPath(strings.TrimSpace(os.Getenv(PostgreSQLGatewayCertificateFileEnv)))
 	postgresqlGatewayKeyFile := expandUserPath(strings.TrimSpace(os.Getenv(PostgreSQLGatewayKeyFileEnv)))
+	localAppAddresses, err := envBool(LocalAppAddressesEnv, false)
+	if err != nil {
+		return nil, err
+	}
 	dnsServerIPv4 := strings.TrimSpace(os.Getenv(DNSServerIPv4Env))
 	dnsServerIPv6 := strings.TrimSpace(os.Getenv(DNSServerIPv6Env))
 	dnsDetectURL := strings.TrimSpace(os.Getenv(DNSDetectURLEnv))
@@ -699,6 +708,7 @@ func Load(dataDirFlag string) (*Config, error) {
 		DatabaseGatewayOperationConcurrency: databaseGatewayOperationConcurrency,
 		PostgreSQLGatewayCertificateFile:    postgresqlGatewayCertificateFile,
 		PostgreSQLGatewayKeyFile:            postgresqlGatewayKeyFile,
+		LocalAppAddresses:                   localAppAddresses,
 		DNSServerIPv4:                       dnsServerIPv4,
 		DNSServerIPv6:                       dnsServerIPv6,
 		DNSDetectURL:                        dnsDetectURL,
