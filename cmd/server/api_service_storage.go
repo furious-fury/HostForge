@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/docker"
@@ -13,17 +14,23 @@ import (
 	platformservices "github.com/furious-fury/HostForge/internal/services"
 )
 
-type storageVolume struct {
-	EnvironmentID string `json:"environment_id"`
-	// SizeBytes is left out when Docker did not say it.
-	SizeBytes *int64 `json:"size_bytes,omitempty"`
+// handleStorage lists the folders of every app.
+func (s *server) handleStorage(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
+		return
+	}
+	s.writeStorageFolders(w, r, "")
 }
 
-type storageFolder struct {
-	repository.AppStorage
-	// Volumes are the environments that have files. Others get theirs at their
-	// next deploy.
-	Volumes []storageVolume `json:"volumes"`
+func (s *server) writeStorageFolders(w http.ResponseWriter, r *http.Request, serviceID string) {
+	folders, err := s.storageFolders(r.Context(), serviceID)
+	if err != nil {
+		s.requestLog(r).Error("read app storage failed", "service_id", serviceID, "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "storage_read_failed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"folders": folders})
 }
 
 // handleServiceStorage serves /api/services/:id/storage and /storage/:folder.
@@ -34,13 +41,7 @@ func (s *server) handleServiceStorage(w http.ResponseWriter, r *http.Request, se
 	}
 	switch {
 	case r.Method == http.MethodGet && folderID == "":
-		folders, err := s.storageFolders(r.Context(), service.ID)
-		if err != nil {
-			s.requestLog(r).Error("read app storage failed", "service_id", service.ID, "error", err)
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "storage_read_failed"})
-			return
-		}
-		writeJSON(w, http.StatusOK, map[string]any{"folders": folders})
+		s.writeStorageFolders(w, r, service.ID)
 	case r.Method == http.MethodPost && folderID == "":
 		var in struct {
 			Path string `json:"path"`
@@ -65,7 +66,7 @@ func (s *server) handleServiceStorage(w http.ResponseWriter, r *http.Request, se
 			return
 		}
 		s.recordStorageEvent(r, service, "Storage folder added", folder.Path)
-		writeJSON(w, http.StatusCreated, map[string]any{"folder": storageFolder{AppStorage: folder, Volumes: []storageVolume{}}})
+		writeJSON(w, http.StatusCreated, map[string]any{"folder": folder})
 	case r.Method == http.MethodDelete && folderID != "":
 		s.handleStorageDelete(w, r, service, folderID)
 	default:
@@ -99,41 +100,31 @@ func (s *server) handleStorageDelete(w http.ResponseWriter, r *http.Request, ser
 	writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 }
 
-func (s *server) storageFolders(ctx context.Context, serviceID string) ([]storageFolder, error) {
-	saved, err := s.store.ListAppStorage(ctx, serviceID)
+// storageFolders adds the sizes. An empty serviceID means every app.
+func (s *server) storageFolders(ctx context.Context, serviceID string) ([]repository.StorageFolder, error) {
+	folders, err := s.store.ListStorageFolders(ctx, serviceID)
 	if err != nil {
 		return nil, err
 	}
-	volumes, err := s.store.ListAppVolumes(ctx, serviceID)
+	hasVolume := func(folder repository.StorageFolder) bool { return len(folder.Volumes) > 0 }
+	if s.dockerClient == nil || !slices.ContainsFunc(folders, hasVolume) {
+		return folders, nil
+	}
+	// Docker counts every file, so a large volume can take a while. The page is
+	// still useful without the sizes.
+	usageCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	sizes, err := docker.AppVolumeUsage(usageCtx, s.dockerClient)
 	if err != nil {
-		return nil, err
+		s.log.Warn("read size of app storage failed", "error", err)
+		return folders, nil
 	}
-	sizes := map[string]int64{}
-	if len(volumes) > 0 && s.dockerClient != nil {
-		// Docker counts every file, so a large volume can take a while. The page
-		// is still useful without the sizes.
-		usageCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
-		defer cancel()
-		if usage, err := docker.AppVolumeUsage(usageCtx, s.dockerClient); err == nil {
-			sizes = usage
-		} else {
-			s.log.Warn("read size of app storage failed", "error", err)
-		}
-	}
-	folders := make([]storageFolder, 0, len(saved))
-	for _, folder := range saved {
-		item := storageFolder{AppStorage: folder, Volumes: []storageVolume{}}
-		for _, volume := range volumes {
-			if volume.StorageID != folder.ID {
-				continue
-			}
-			entry := storageVolume{EnvironmentID: volume.EnvironmentID}
+	for _, folder := range folders {
+		for i, volume := range folder.Volumes {
 			if size, known := sizes[volume.Name]; known {
-				entry.SizeBytes = &size
+				folder.Volumes[i].SizeBytes = &size
 			}
-			item.Volumes = append(item.Volumes, entry)
 		}
-		folders = append(folders, item)
 	}
 	return folders, nil
 }

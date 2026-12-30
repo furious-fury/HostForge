@@ -25,6 +25,7 @@ The menu has three groups. Each item opens a page you can work on.
 | **Workspace** | Overview | What is broken? What is running? |
 | | Projects | What is deployed here? |
 | | Databases | Is my data running and backed up? |
+| | Storage | Which files of my apps stay, and how big are they? |
 | | Domains | Which addresses work? |
 | **History** | Deployments | What shipped, and did it work? |
 | | Activity | What else changed, and when? |
@@ -562,6 +563,20 @@ The config file gives a new server its first values. A value that you save on Ge
 Health owns these. Settings only links here.
 
 **Phone:** works. **Server:** ready, but it does not measure app images and builds. The page names the Docker command that does.
+
+### 29. Storage
+
+**Job:** which folders keep the files of my apps, and how big are they?
+
+**Must have**
+- Every storage folder of every app: folder, app, project, and the size in each environment.
+- Add a folder: choose the app, then type the folder. Say that a deploy then makes the app go offline for a moment, and that the files have no backup.
+- Remove a folder. It asks for its name when it has files.
+- Each app links to its settings, which show the same folders for that app (19).
+
+**Must not:** list the volumes of databases, or any other Docker volume.
+
+**Phone:** works. **Server:** ready. `GET /api/storage`.
 
 ### Everywhere: menu, search and theme
 

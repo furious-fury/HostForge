@@ -11,8 +11,9 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
-- **Storage for apps.** Add a folder such as `/data` in the settings of an app, and
-  its files stay after a deploy. Each environment has its own files. A deploy of an
+- **Storage for apps.** Add a folder such as `/data` to an app, and its files stay
+  after a deploy. The new Storage page lists the folders of every app with their
+  size, and the settings of an app show its own. Each environment has its own files. A deploy of an
   app with storage stops the old version before the new one starts, so the app is
   offline for a moment. If the new version fails, the old one starts again. Other
   apps still have no downtime. HostForge does not back up these files yet.

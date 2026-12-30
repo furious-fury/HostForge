@@ -42,9 +42,11 @@ Variables hold what your app reads when it starts, such as passwords and address
 
 Each deploy starts with a clean copy of your code. **Files that the app wrote are gone after a deploy**, unless they are in a storage folder. Use one for uploads or a SQLite file:
 
-1. Open the **Settings** tab of the app and find **Storage**.
-2. Type the folder, such as `/data`, and choose **Add folder**.
+1. Open **Storage** in the menu and choose **Add folder**.
+2. Choose the app and type the folder, such as `/data`.
 3. Deploy the app. From then on, files in that folder stay.
+
+The **Storage** page shows every folder and its size. The **Settings** tab of an app has the folders of that app.
 
 Good to know:
 

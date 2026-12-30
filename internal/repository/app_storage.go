@@ -28,6 +28,74 @@ type AppVolume struct {
 	EnvironmentID string
 }
 
+// StorageFolder is a folder of an app with the facts that a list shows.
+type StorageFolder struct {
+	AppStorage
+	ServiceID       string `json:"service_id"`
+	ServiceName     string `json:"service_name"`
+	ApplicationID   string `json:"application_id"`
+	ApplicationName string `json:"application_name"`
+	// EnvironmentID is where the settings of the app open: an environment
+	// where the app is live, if there is one.
+	EnvironmentID string `json:"environment_id"`
+	// Volumes are the environments that have the folder. Others get it with
+	// their next deploy.
+	Volumes []StorageVolume `json:"volumes"`
+}
+
+type StorageVolume struct {
+	Name            string `json:"-"`
+	EnvironmentID   string `json:"environment_id"`
+	EnvironmentName string `json:"environment_name"`
+	// SizeBytes is left out when Docker did not say it.
+	SizeBytes *int64 `json:"size_bytes,omitempty"`
+}
+
+// ListStorageFolders returns the folders of one app, or of every app when
+// serviceID is empty.
+func (s *Store) ListStorageFolders(ctx context.Context, serviceID string) ([]StorageFolder, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT f.id,f.path,f.created_at,s.id,s.name,a.id,a.name,
+		       COALESCE((
+		           SELECT b.environment_id FROM service_environments b
+		           JOIN environments e ON e.id=b.environment_id
+		           WHERE b.service_id=s.id
+		           ORDER BY b.active_deployment_id<>'' DESC,e.kind<>'production',e.created_at,e.id LIMIT 1
+		       ),''),
+		       COALESCE(v.name,''),COALESCE(e.id,''),COALESCE(e.name,'')
+		FROM service_storage f
+		JOIN services s ON s.id=f.service_id
+		JOIN applications a ON a.id=s.application_id
+		LEFT JOIN app_volumes v ON v.storage_id=f.id
+		LEFT JOIN environments e ON e.id=v.environment_id
+		WHERE ?1='' OR s.id=?1
+		ORDER BY a.name COLLATE NOCASE,a.id,s.name COLLATE NOCASE,s.id,f.path,e.kind<>'production',e.created_at,e.id`, serviceID)
+	if err != nil {
+		return nil, fmt.Errorf("list storage folders: %w", err)
+	}
+	defer rows.Close()
+	folders := []StorageFolder{}
+	for rows.Next() {
+		var folder StorageFolder
+		var volume StorageVolume
+		var created string
+		if err := rows.Scan(&folder.ID, &folder.Path, &created, &folder.ServiceID, &folder.ServiceName, &folder.ApplicationID, &folder.ApplicationName,
+			&folder.EnvironmentID, &volume.Name, &volume.EnvironmentID, &volume.EnvironmentName); err != nil {
+			return nil, fmt.Errorf("scan storage folder: %w", err)
+		}
+		if len(folders) == 0 || folders[len(folders)-1].ID != folder.ID {
+			folder.CreatedAt = parseTime(created)
+			folder.Volumes = []StorageVolume{}
+			folders = append(folders, folder)
+		}
+		if volume.EnvironmentID != "" {
+			last := &folders[len(folders)-1]
+			last.Volumes = append(last.Volumes, volume)
+		}
+	}
+	return folders, rows.Err()
+}
+
 func (s *Store) ListAppStorage(ctx context.Context, serviceID string) ([]AppStorage, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT id,path,created_at FROM service_storage WHERE service_id=? ORDER BY path`, serviceID)
 	if err != nil {
@@ -82,19 +150,13 @@ func (s *Store) SaveAppVolume(ctx context.Context, volume AppVolume) error {
 	return nil
 }
 
-// ListAppVolumes returns the volumes of an app in all environments.
-func (s *Store) ListAppVolumes(ctx context.Context, serviceID string) ([]AppVolume, error) {
-	return s.appVolumes(ctx, `WHERE storage_id IN (SELECT id FROM service_storage WHERE service_id=?)`, serviceID)
-}
-
 // RemovedAppVolumes returns the volumes whose folder, app or project was
 // deleted.
 func (s *Store) RemovedAppVolumes(ctx context.Context) ([]AppVolume, error) {
-	return s.appVolumes(ctx, `WHERE storage_id NOT IN (SELECT id FROM service_storage) OR environment_id NOT IN (SELECT id FROM environments)`)
-}
-
-func (s *Store) appVolumes(ctx context.Context, where string, args ...any) ([]AppVolume, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT name,storage_id,environment_id FROM app_volumes `+where+` ORDER BY name`, args...)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT name,storage_id,environment_id FROM app_volumes
+		WHERE storage_id NOT IN (SELECT id FROM service_storage) OR environment_id NOT IN (SELECT id FROM environments)
+		ORDER BY name`)
 	if err != nil {
 		return nil, fmt.Errorf("list app volumes: %w", err)
 	}
