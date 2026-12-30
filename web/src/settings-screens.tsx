@@ -189,7 +189,8 @@ function Connected({ app }: { app: { slug?: string; app_id?: number; html_url?: 
   const toast = useToast()
   const queryClient = useQueryClient()
   const settings = useSettings()
-  const account = useAccess().data?.account
+  const access = useAccess()
+  const account = access.data?.account
   const accounts = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal) })
   const refreshCode = () => Promise.all([queryKeys.githubApp, queryKeys.githubInstallations, queryKeys.githubRepositoriesRoot, queryKeys.repositoryBranchesRoot].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   const sync = useMutation({
@@ -236,7 +237,7 @@ function Connected({ app }: { app: { slug?: string; app_id?: number; html_url?: 
       </Tray>
       <Tray title="Disconnect GitHub">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-3.5">
-          <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">HostForge forgets its keys for GitHub. Your apps keep running, but a push does not deploy, and private repositories cannot be deployed until you connect again.{account && " You also cannot sign in with GitHub. Use a link from “sudo hostforge login” on the server."}</p>
+          <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">HostForge forgets its keys for GitHub. Your apps keep running, but a push does not deploy, and private repositories cannot be deployed until you connect again.{account && ` You also cannot sign in with GitHub. Use ${access.data?.password_set_at ? "your password" : "a link from “sudo hostforge login” on the server"}.`}</p>
           <ConfirmationAction
             destructive
             title="Disconnect GitHub?"

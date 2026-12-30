@@ -7,8 +7,16 @@ import { Copyable } from "@/dns-records"
 import { errorText } from "@/lib/format"
 import { appSettings, callbackURL, goToGitHub } from "@/lib/github-sign-in"
 import { textLink } from "@/lib/links"
+import { rememberName } from "@/lib/owner-name"
 
-export const useAccess = () => useQuery({ queryKey: queryKeys.access, queryFn: ({ signal }) => api.access(signal) })
+export const useAccess = () => useQuery({
+  queryKey: queryKeys.access,
+  queryFn: async ({ signal }) => {
+    const access = await api.access(signal)
+    rememberName(access.name)
+    return access
+  },
+})
 
 /** False while GitHub would answer a sign-in from this address with an error. */
 export function useGitHubKnowsAddress() {

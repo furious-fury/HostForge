@@ -36,7 +36,7 @@ beforeEach(() => {
   vi.spyOn(api, "platformDNS").mockImplementation(async (domain) => ({ domain, ipv4: "203.0.113.9", dashboard: check(domain, "ok"), apps: check(`x.${domain}`, "ok") }))
   vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { address: "", address_set: false, free_address: "hostforge.203-0-113-9.sslip.io" } as OnboardingDTO })
   vi.spyOn(api, "githubApp").mockResolvedValue({ app: { configured: true, slug: "my-forge", app_id: 1 } })
-  vi.spyOn(api, "access").mockResolvedValue({ account: { login: "octo", linked_at: "" }, sessions: [] })
+  vi.spyOn(api, "access").mockResolvedValue({ name: "Fury", password_set_at: null, account: { login: "octo", name: "", linked_at: "" }, sessions: [] })
   vi.spyOn(api, "createSignInCode").mockResolvedValue({ code: "c0de" })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [acme] })
 })

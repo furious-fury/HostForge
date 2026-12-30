@@ -6,23 +6,25 @@ import { api, APIError, queryKeys } from "@/api"
 import { BrandMark } from "@/components/brand-mark"
 import { Field } from "@/components/field"
 import { GithubLogoIcon } from "@/components/icons"
+import { PasswordInput } from "@/components/password-input"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Copyable } from "@/dns-records"
 import { goToGitHub, pageAfterGitHub, safePath } from "@/lib/github-sign-in"
+import { knownName, welcome } from "@/lib/owner-name"
 import { isIPAddress } from "@/lib/setup"
 import { ThemeSwitcher } from "@/theme-switcher"
 
 const errors: Record<string, string> = {
+  wrong_password: "This password is not right.",
   invalid_api_token: "This is not the admin secret of this server.",
   rate_limited: "Too many tries. Wait a minute, then try again.",
   login_code_invalid: "This link does not work any more. It works once, for 15 minutes.",
   github_sign_in_expired: "This sign-in took too long, or it started in another browser. Try again.",
   github_sign_in_failed: "GitHub did not answer. Try again.",
   github_not_connected: "GitHub is not connected to this server any more.",
-  github_sign_in_required: "This server signs in with GitHub now. Load the page again.",
+  admin_secret_off: "This server has another way to sign in now. Load the page again.",
   unauthorized: "You were signed out before GitHub sent you back. Sign in, then link the account again.",
 }
 
@@ -70,24 +72,29 @@ function SignIn({ returnTo, moved }: { returnTo: string; moved: boolean }) {
   const methods = useMethods()
   const github = useMutation({ mutationFn: () => goToGitHub({ returnTo }) })
   const { protocol, hostname } = window.location
+  const page = returnTo === "/" && methods.data && !methods.data.setup_finished ? "/setup" : returnTo
 
   return (
-    <SignInPage title="Sign in">
+    <SignInPage title={welcome(knownName()) || "Sign in"}>
       {moved && <p className="text-body text-muted-foreground">HostForge has moved here. Sign in once more, because this is a new address.</p>}
       <Tray title={hostname}>
         {!methods.data
           ? methods.isError ? <LoadError what="the sign-in" onRetry={() => void methods.refetch()} /> : <LoadingRows label="Loading the sign-in" rows={1} />
-          : methods.data.github
-            ? (
-              <div className="flex flex-col gap-2 p-3.5">
-                <Button busy={github.isPending || github.isSuccess} onClick={() => github.mutate()}>{!github.isPending && !github.isSuccess && <GithubLogoIcon />}Sign in with GitHub</Button>
-                {github.error && <p role="alert" className="text-body text-bad">{signInError(github.error)}</p>}
-              </div>
-            )
-            : <SecretForm returnTo={returnTo} />}
+          : (
+            <>
+              {methods.data.password && <PasswordForm label="Password" signIn={api.signInWithPassword} page={page} />}
+              {methods.data.secret && <PasswordForm label="Admin secret" signIn={api.login} page={page} />}
+              {methods.data.github && (
+                <div className="flex flex-col gap-2 border-t p-3.5 first:border-t-0">
+                  <Button variant={methods.data.password ? "outline" : "default"} busy={github.isPending || github.isSuccess} onClick={() => github.mutate()}>{!github.isPending && !github.isSuccess && <GithubLogoIcon />}Sign in with GitHub</Button>
+                  {github.error && <p role="alert" className="text-body text-bad">{signInError(github.error)}</p>}
+                </div>
+              )}
+            </>
+          )}
       </Tray>
       {methods.data?.github && !methods.data.github_knows_address && <p className="text-small text-muted-foreground">This is a new address for GitHub. If GitHub shows an error, get in with the command below. Settings then says what to change on GitHub.</p>}
-      <ServerCommand>{methods.data?.github ? "Locked out?" : "No secret?"} Run this on the server. It prints a link that signs you in.</ServerCommand>
+      <ServerCommand>{methods.data?.secret ? "No secret?" : "Locked out?"} Run this on the server. It prints a link that signs you in.</ServerCommand>
       {protocol === "https:" && isIPAddress(hostname) && <p className="text-small text-muted-foreground">Your browser shows a warning here, because an IP address cannot have a public certificate. The connection is still encrypted. A dashboard address without the warning is the first step of the setup.</p>}
     </SignInPage>
   )
@@ -102,27 +109,23 @@ function ServerCommand({ children }: { children: ReactNode }) {
   )
 }
 
-function SecretForm({ returnTo }: { returnTo: string }) {
-  const [secret, setSecret] = useState("")
-  const [shown, setShown] = useState(false)
+type PasswordFormProps = { label: "Password" | "Admin secret"; signIn: (password: string) => Promise<unknown>; page: string }
+
+function PasswordForm({ label, signIn: signInWith, page }: PasswordFormProps) {
+  const [password, setPassword] = useState("")
   const enter = useEnter()
-  const signIn = useMutation({ mutationFn: api.login, onSuccess: () => enter(returnTo) })
+  const signIn = useMutation({ mutationFn: signInWith, onSuccess: () => enter(page) })
   const submit = (event: FormEvent) => {
     event.preventDefault()
-    if (secret.trim() && !signIn.isPending) signIn.mutate(secret)
+    if (password.trim() && !signIn.isPending) signIn.mutate(password)
   }
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-4 p-3.5">
-      <Field label="Admin secret" error={signIn.error ? signInError(signIn.error) : undefined}>
-        {(control) => (
-          <div className="flex gap-2">
-            <Input {...control} autoFocus type={shown ? "text" : "password"} value={secret} onChange={(event) => { setSecret(event.target.value); signIn.reset() }} autoComplete="new-password" autoCapitalize="none" spellCheck={false} className={shown ? "font-mono" : undefined} />
-            <Button type="button" variant="quiet" aria-pressed={shown} aria-label="Show the admin secret" onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</Button>
-          </div>
-        )}
+      <Field label={label} error={signIn.error ? signInError(signIn.error) : undefined}>
+        {(control) => <PasswordInput {...control} what={label === "Password" ? "password" : "admin secret"} autoFocus value={password} onChange={(event) => { setPassword(event.target.value); signIn.reset() }} />}
       </Field>
-      <Button type="submit" busy={signIn.isPending} disabled={!secret.trim()}>Sign in</Button>
+      <Button type="submit" busy={signIn.isPending} disabled={!password.trim()}>Sign in</Button>
     </form>
   )
 }

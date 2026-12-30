@@ -30,15 +30,19 @@ changes, since the API has not yet reached 1.0 stability.
   GitHub, first app. It shows the first deploy live, and after a failure it says
   why and lets you add variables and try again. It opens where you stopped.
 - **Sign in with GitHub.** Link your GitHub account once, and that account signs
-  in from then on. Another account is refused. The admin secret then works only
-  for scripts that call the API. Existing servers keep the secret until you link
-  an account.
-- **Access settings.** Change your GitHub account, see every browser that is
+  in from then on. Another account is refused.
+- **A password that the installer makes for you.** It works beside GitHub, so one
+  of the two is enough, and you can change it in Settings. The installer no longer
+  asks you to make up an admin secret. That secret is now for scripts that call
+  the API. On an existing server it opens the dashboard until you set a password
+  or link an account.
+- **Your name on the dashboard.** The setup asks for it. The sign-in page shows
+  it only in a browser that signed in before.
+- **Access settings.** Change your name, password and GitHub account, see every browser that is
   signed in, and sign out one or all others.
 - **`sudo hostforge login`.** It prints a link that signs you in once, for 15
-  minutes, such as when you cannot reach GitHub. The link signs out every other
-  browser. The installer prints one too, so it no longer asks you to make up an
-  admin secret.
+  minutes, such as when you lost the password. The link signs out every other
+  browser.
 - **Sessions that really end.** Signing out ends the session on the server, not
   only in the browser, and you can end the session of another device. Everyone
   signs in once more after this update.

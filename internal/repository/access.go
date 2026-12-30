@@ -23,7 +23,15 @@ type Session struct {
 type OwnerAccount struct {
 	GitHubUserID int64
 	GitHubLogin  string
+	GitHubName   string
 	LinkedAt     time.Time
+}
+
+// OwnerProfile is the person who owns this server.
+type OwnerProfile struct {
+	Name          string
+	PasswordHash  string
+	PasswordSetAt time.Time
 }
 
 // ErrLoginCodeInvalid says that a sign-in link was used before, is too old, or
@@ -171,8 +179,8 @@ func (s *Store) RedeemLoginCode(ctx context.Context, hash string, session Sessio
 func (s *Store) GetOwnerAccount(ctx context.Context) (OwnerAccount, error) {
 	var owner OwnerAccount
 	var linked string
-	if err := s.db.QueryRowContext(ctx, `SELECT github_user_id,github_login,linked_at FROM owner_account WHERE id=1`).
-		Scan(&owner.GitHubUserID, &owner.GitHubLogin, &linked); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT github_user_id,github_login,github_name,linked_at FROM owner_account WHERE id=1`).
+		Scan(&owner.GitHubUserID, &owner.GitHubLogin, &owner.GitHubName, &linked); err != nil {
 		return OwnerAccount{}, err
 	}
 	owner.LinkedAt = parseTime(linked)
@@ -180,14 +188,52 @@ func (s *Store) GetOwnerAccount(ctx context.Context) (OwnerAccount, error) {
 }
 
 // SetOwnerAccount links the GitHub account that signs in from now on.
-func (s *Store) SetOwnerAccount(ctx context.Context, userID int64, login string) error {
+func (s *Store) SetOwnerAccount(ctx context.Context, userID int64, login, name string) error {
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO owner_account(id,github_user_id,github_login,linked_at) VALUES(1,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET github_user_id=excluded.github_user_id,github_login=excluded.github_login,linked_at=excluded.linked_at`,
-		userID, login, stamp(time.Now())); err != nil {
+		INSERT INTO owner_account(id,github_user_id,github_login,github_name,linked_at) VALUES(1,?,?,?,?)
+		ON CONFLICT(id) DO UPDATE SET github_user_id=excluded.github_user_id,github_login=excluded.github_login,github_name=excluded.github_name,linked_at=excluded.linked_at`,
+		userID, login, name, stamp(time.Now())); err != nil {
 		return fmt.Errorf("link owner account: %w", err)
 	}
 	return nil
+}
+
+// GetOwnerProfile returns the name and the password of the owner. Both can be
+// empty.
+func (s *Store) GetOwnerProfile(ctx context.Context) (OwnerProfile, error) {
+	var profile OwnerProfile
+	var set string
+	if err := s.db.QueryRowContext(ctx, `SELECT name,password_hash,password_set_at FROM owner_profile WHERE id=1`).
+		Scan(&profile.Name, &profile.PasswordHash, &set); err != nil {
+		return OwnerProfile{}, fmt.Errorf("read owner profile: %w", err)
+	}
+	profile.PasswordSetAt = parseTime(set)
+	return profile, nil
+}
+
+// SetOwnerName saves what the dashboard calls the owner. It can be empty.
+func (s *Store) SetOwnerName(ctx context.Context, name string) error {
+	if _, err := s.db.ExecContext(ctx, `UPDATE owner_profile SET name=? WHERE id=1`, name); err != nil {
+		return fmt.Errorf("save owner name: %w", err)
+	}
+	return nil
+}
+
+// SetOwnerPassword saves the hash of a new password, and signs out every
+// browser except the one with session keep.
+func (s *Store) SetOwnerPassword(ctx context.Context, hash, keep string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE owner_profile SET password_hash=?,password_set_at=? WHERE id=1`, hash, stamp(time.Now())); err != nil {
+		return fmt.Errorf("save owner password: %w", err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM sessions WHERE id<>?`, keep); err != nil {
+		return fmt.Errorf("end other sessions: %w", err)
+	}
+	return tx.Commit()
 }
 
 // AddGitHubSignInAddress remembers an address that the GitHub App accepts.

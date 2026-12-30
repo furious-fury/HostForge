@@ -6,11 +6,12 @@ Collection fields are always JSON arrays. Empty applications, services, deployme
 
 ## Authentication and bootstrap
 
-- `GET /auth/methods?address=<origin>` (public: `github` or `secret` signs in, `github_knows_address` when GitHub is known to send people back to this address, and `setup_finished`)
-- `GET|POST|DELETE /auth/session` (`POST` with the `code` of a sign-in link signs in once and ends every other session; a used or old code returns `login_code_invalid`. `POST` with the bearer token signs in while no GitHub account is linked, and returns `github_sign_in_required` after that. `DELETE` ends the session on the server)
+- `GET /auth/methods?address=<origin>` (public: which of `password`, `github` and `secret` sign in, `github_knows_address` when GitHub is known to send people back to this address, and `setup_finished`)
+- `GET|POST|DELETE /auth/session` (`POST` with the `code` of a sign-in link signs in once and ends every other session; a used or old code returns `login_code_invalid`. `POST` with the `password` signs in, or returns `wrong_password`. `POST` with the bearer token signs in while there is no password and no GitHub account, and returns `admin_secret_off` after that. `DELETE` ends the session on the server)
 - `POST /auth/github` (`link: true` links the account and needs a session; `choose_account: true` lets GitHub ask which account. The answer has the `url` on GitHub)
 - `POST /auth/github/callback` (`code` and `state` from the address that GitHub sent the browser back to. Another account returns `github_account_refused` with its name in `message`)
-- `GET /api/access` (the linked GitHub `account` or null, and the `sessions` that still count)
+- `GET /api/access` (the `name` of the owner, the linked GitHub `account` or null, `password_set_at` or null, and the `sessions` that still count)
+- `PUT /api/access/name` (`name`, up to 60 characters, or empty) and `PUT /api/access/password` (`password`, 12 characters or more. It ends every session except this one)
 - `POST /api/access/link` (the `code` of a new sign-in link, for a browser that moves to another address of this server)
 - `DELETE /api/access/sessions` (every session except this one) and `DELETE /api/access/sessions/:sessionID`
 - `GET|PATCH /api/onboarding` (a change has one of `platform_domain`, `free_address: true` for the sslip.io address of the dashboard, or `finished: true` to end the setup. The first live app also ends it)

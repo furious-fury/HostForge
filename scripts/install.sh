@@ -331,7 +331,7 @@ if [[ ! -f "${ENV_FILE}" ]]; then
       exit 1
     fi
     # Nobody has to choose or keep this one. It is for scripts that call the
-    # API; people sign in with the link of `hostforge login`, then with GitHub.
+    # API; people sign in with a password or with GitHub.
     api_token="$(openssl rand -hex 32)"
     session_secret="$(openssl rand -base64 48 | tr -d '\n')"
     webhook_secret="$(openssl rand -hex 32)"
@@ -374,7 +374,8 @@ cat >"${command_tmp}" <<COMMAND
 #!/usr/bin/env bash
 # Created by the HostForge installer.
 set -euo pipefail
-if [[ "\$#" -ne 1 || "\$1" != login ]]; then
+# The installer adds --new-server, which prints the first password.
+if [[ "\$*" != login && "\$*" != "login --new-server" ]]; then
   echo "usage: sudo hostforge login" >&2
   echo "Prints a link that signs you in to HostForge once." >&2
   exit 2
@@ -384,7 +385,7 @@ if [[ "\$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 exec systemd-run --quiet --wait --pipe --collect -p User=hostforge -p Group=hostforge \\
-  -p EnvironmentFile="${ENV_FILE}" "${BIN_DIR}/hostforge-server" login -data-dir "${DATA_DIR}"
+  -p EnvironmentFile="${ENV_FILE}" "${BIN_DIR}/hostforge-server" "\$@" -data-dir "${DATA_DIR}"
 COMMAND
 install -m 0755 "${command_tmp}" "${BIN_DIR}/hostforge"
 rm -f "${command_tmp}"

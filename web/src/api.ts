@@ -709,12 +709,12 @@ export type RequestFilter = {
   limit?: number
 }
 
-export type SessionDTO = { id: string; method: "github" | "link" | "secret"; ip: string; user_agent: string; created_at: string; last_seen_at: string; current: boolean }
+export type SessionDTO = { id: string; method: "github" | "password" | "link" | "secret"; ip: string; user_agent: string; created_at: string; last_seen_at: string; current: boolean }
 
-export type AccessDTO = { account: { login: string; linked_at: string } | null; sessions: SessionDTO[] }
+export type AccessDTO = { name: string; account: { login: string; name: string; linked_at: string } | null; password_set_at: string | null; sessions: SessionDTO[] }
 
 /** What the sign-in page can offer. It is public, so it names nobody. */
-export type SignInMethodsDTO = { github: boolean; secret: boolean; github_knows_address: boolean; setup_finished: boolean }
+export type SignInMethodsDTO = { password: boolean; github: boolean; secret: boolean; github_knows_address: boolean; setup_finished: boolean }
 
 export const api = {
   session: (signal?: AbortSignal) => apiRequest<{ authenticated: boolean }>("/auth/session", { signal }),
@@ -723,12 +723,15 @@ export const api = {
       method: "POST",
       headers: { Authorization: `Bearer ${token.trim()}` },
     }),
+  signInWithPassword: (password: string) => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "POST", body: JSON.stringify({ password }) }),
   logout: () => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "DELETE" }),
   signInMethods: (address: string, signal?: AbortSignal) => apiRequest<SignInMethodsDTO>("/auth/methods?address=" + encodeURIComponent(address), { signal }),
   useSignInLink: (code: string) => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "POST", body: JSON.stringify({ code }) }),
   startGitHubSignIn: (input: { link: boolean; choose_account: boolean }) => apiRequest<{ url: string }>("/auth/github", { method: "POST", body: JSON.stringify(input) }),
   finishGitHubSignIn: (code: string, state: string) => apiRequest<{ status: "ok" }>("/auth/github/callback", { method: "POST", body: JSON.stringify({ code, state }) }),
   access: (signal?: AbortSignal) => apiRequest<AccessDTO>("/api/access", { signal }),
+  setOwnerName: (name: string) => apiRequest<{ status: "ok" }>("/api/access/name", { method: "PUT", body: JSON.stringify({ name }) }),
+  setOwnerPassword: (password: string) => apiRequest<{ status: "ok" }>("/api/access/password", { method: "PUT", body: JSON.stringify({ password }) }),
   createSignInCode: () => apiRequest<{ code: string }>("/api/access/link", { method: "POST" }),
   endSession: (id: string) => apiRequest<{ status: "ok" }>("/api/access/sessions/" + encodeURIComponent(id), { method: "DELETE" }),
   endOtherSessions: () => apiRequest<{ status: "ok" }>("/api/access/sessions", { method: "DELETE" }),

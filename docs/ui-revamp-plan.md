@@ -109,10 +109,11 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** get in.
 
 **Must have**
-- One button: "Sign in with GitHub". Below it, the command for when you are locked out: `sudo hostforge login`.
+- A field for the password, with show and hide and no autofill. Below it "Sign in with GitHub", after an account is linked. Then the command for when you are locked out: `sudo hostforge login`.
 - **The link from the server** opens this page too. It asks for one click, because a preview of the link must not use it up. On a new server the setup opens next.
 - **Another GitHub account:** "No access" with the name of that account, and a way to use another one.
-- **Before a GitHub account is linked:** one field for the admin secret, with show and hide.
+- **"Welcome back" with your name,** only in a browser that was signed in before. The page is public, so a stranger sees "Sign in".
+- **On a server from before the password:** one field for the admin secret.
 - A clear message for a wrong secret, a used link, too many tries, and a server that does not answer.
 - A note on the browser warning while HostForge runs on its IP address.
 
@@ -126,6 +127,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 - **Three steps with a progress row:** Address, GitHub, First app. The server knows which one is next, so the page always opens there.
 - **Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, and checks them again by itself. After the choice, the page waits until the new address answers and then opens it. You stay signed in there. A HostForge on your own computer skips this step.
 - **GitHub:** what happens, what access it gets, one button. The page comes back by itself, and then asks for the repositories. Then GitHub asks once if your account may sign in here. "Not now" skips that.
+- **Your name:** one field, with the name from GitHub in it. "Not now" skips that.
 - **First app:** repository, branch and project name. Variables and build settings are folded away.
 - **The deploy,** in the same step: the steps and the log, live. If it fails, the reason, the last lines and the button that fixes it.
 - **Done:** the live link with Open and Copy, then two optional extras: database, own domain.
@@ -139,6 +141,8 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 ### 3. Overview
 
 **Job:** what is broken, and what is running?
+
+The title says "Welcome back" with your name, or "Overview" without one.
 
 **Must have, in this order**
 1. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
@@ -482,7 +486,7 @@ One page with four tabs. The link to the documentation is at the top.
 | Address | The dashboard address, your domain, DNS records and their check. A change needs a good DNS check first, and warns that old app links stop. After it, the page gives the new webhook URL and callback URL for GitHub. |
 | Git providers | GitHub: connected or not, accounts, sync, disconnect. Other providers can join later. |
 | General | Light, dark, system and accent. Editable: memory and CPU for each app and deploys at the same time. The version. No file paths, ports or other values that you cannot change here. |
-| Access | Your GitHub account, with "Change". The browsers that are signed in, with "Sign out" for each one and for all others. How long you stay signed in. If GitHub does not know this address, what to add there. |
+| Access | Your name, and a new password. Your GitHub account, with "Change". The browsers that are signed in, with "Sign out" for each one and for all others. How long you stay signed in. If GitHub does not know this address, what to add there. |
 
 The config file gives a new server its first values. A value that you save on General wins from then on, without a restart.
 
@@ -632,11 +636,10 @@ These are ideas. Each one becomes a tab of Settings when it works, and none is s
 
 ## The sign-in (decided and built)
 
-- **GitHub is the daily sign-in.** Everyone who needs HostForge has a GitHub account, and there is no password to keep safe. Decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says the same.
-- **A one-time link is the way in without GitHub.** The installer prints the first one. `sudo hostforge login` prints a new one. It works once, for 15 minutes, and signs out every other browser.
-- **One owner.** The account that you link in the setup or in Settings is the only one with access.
-- **The admin secret** opens a browser session only until an account is linked. After that it is for scripts.
-- **No password.** HostForge would have to store and protect it, and the link already covers a day without GitHub.
+- **A password or GitHub.** Either one is enough, so losing one does not lock you out. The installer makes the password and prints it once. HostForge saves only a slow hash of it. Everyone who needs HostForge has a GitHub account, and with that the sign-in is one click. Decision D12 in [the architecture plan](adr-0002-operations-architecture.md) asks for GitHub too.
+- **A one-time link is the way back in.** `sudo hostforge login` prints it. It works once, for 15 minutes, and signs out every other browser.
+- **One owner.** The account that you link in the setup or in Settings is the only GitHub account with access.
+- **The admin secret** opens a browser session only until there is a password or an account. After that it is for scripts.
 
 GitHub sends people back only to addresses that its app knows, and HostForge cannot add one there. A new server gets this right by itself. After a change of address, and on a server from before this sign-in, you add the callback URL on GitHub once. Settings shows it.
 
