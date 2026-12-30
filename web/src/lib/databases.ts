@@ -73,10 +73,6 @@ function sentence(code: string) {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export function databasePill(status: DatabaseInstanceDTO["status"]) {
-  return instancePills[status]
-}
-
 export function backupPill(status: DatabaseBackupDTO["status"]) {
   return backupPills[status]
 }

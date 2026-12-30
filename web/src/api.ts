@@ -749,8 +749,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify(input),
     }),
-  createEnvironment: (applicationID: string, input: { name: string; slug: string; kind: "production" | "staging" }) =>
-    apiRequest<{ environment: EnvironmentDTO }>(`/api/applications/${encodeURIComponent(applicationID)}/environments`, { method: "POST", body: JSON.stringify(input) }),
   updateEnvironment: (applicationID: string, environmentID: string, input: { name: string }) =>
     apiRequest<{ status: "ok"; environment: EnvironmentDTO }>(`/api/applications/${encodeURIComponent(applicationID)}/environments/${encodeURIComponent(environmentID)}`, { method: "PATCH", body: JSON.stringify(input) }),
   updateApplication: (id: string, input: Partial<Pick<ApplicationDTO, "name" | "description" | "archived">>) =>
@@ -797,14 +795,10 @@ export const api = {
     bindings: Array<{ id: string; database_instance_id: string; environment_id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean }>
     operations: DatabaseOperationDTO[]
   }>(`/api/applications/${encodeURIComponent(applicationID)}/database-services`, { method: "POST", body: JSON.stringify(input) }),
-  databaseOperation: (operationID: string, signal?: AbortSignal) =>
-    apiRequest<{ operation: DatabaseOperationDTO }>(`/api/database-operations/${encodeURIComponent(operationID)}`, { signal }),
   databasePrivateURL: (instanceID: string) =>
     apiRequest<{ url: string }>(`/api/database-instances/${encodeURIComponent(instanceID)}/credentials`, { method: "POST", cache: "no-store" }),
   databaseGateway: (engine: string, signal?: AbortSignal) =>
     apiRequest<{ engine: string; adapter_available: boolean; gateway?: DatabaseGatewayEndpointDTO; reserved_hostname?: string; unavailable_reason?: string; expected_ipv4?: string; expected_ipv6?: string }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { signal }),
-  databaseGatewayOperation: (operationID: string, signal?: AbortSignal) =>
-    apiRequest<{ operation: DatabaseGatewayOperationDTO }>(`/api/database-gateway-operations/${encodeURIComponent(operationID)}`, { signal }),
   databaseExternalAccess: (instanceID: string, signal?: AbortSignal) =>
     apiRequest<DatabaseExternalAccessDTO>(`/api/database-instances/${encodeURIComponent(instanceID)}/external-access`, { signal }),
   createDatabaseExternalConnection: (instanceID: string, input: { name: string; profile: DatabaseExternalConnectionDTO["permission_profile"]; cidrs: string[]; port?: number; expires_at?: string; confirm_open_access: boolean }) =>
@@ -905,8 +899,6 @@ export const api = {
   restoreDatabaseBackup: (backupID: string, input: { mode?: "new_service" | "replace_current"; target_instance_id?: string; confirmation?: string; application_id?: string; environment_id?: string; name?: string }) =>
     apiRequest<{ status: "queued"; operation: DatabaseOperationDTO; target_instance?: DatabaseInstanceDTO }>(`/api/database-backups/${encodeURIComponent(backupID)}/restore`, { method: "POST", body: JSON.stringify(input) }),
   deleteDatabaseBackup: (backupID: string) => apiRequest<{ status: "deleted" }>(`/api/database-backups/${encodeURIComponent(backupID)}`, { method: "DELETE" }),
-  createDatabaseBinding: (instanceID: string, input: { consumer_service_id: string; variable_key: string; replace_existing?: boolean }) => apiRequest<{ binding: { id: string } }>(`/api/database-instances/${encodeURIComponent(instanceID)}/bindings`, { method: "POST", body: JSON.stringify(input) }),
-  updateDatabaseBinding: (bindingID: string, input: { consumer_service_id: string; variable_key: string; replace_existing?: boolean }) => apiRequest<{ binding: { id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean } }>(`/api/database-bindings/${encodeURIComponent(bindingID)}`, { method: "PATCH", body: JSON.stringify(input) }),
   deleteDatabaseBinding: (bindingID: string) => apiRequest<{ status: "deleted" }>(`/api/database-bindings/${encodeURIComponent(bindingID)}`, { method: "DELETE" }),
   updateServiceBinding: (
     serviceID: string,
@@ -993,8 +985,6 @@ export const api = {
   },
   upsertEnvironmentVariable: (applicationID: string, environmentID: string, input: { key: string; value: string; service_id?: string }) =>
     apiRequest<{ variable: EnvironmentVariableDTO }>("/api/applications/" + encodeURIComponent(applicationID) + "/environments/" + encodeURIComponent(environmentID) + "/variables", { method: "POST", body: JSON.stringify(input) }),
-  updateEnvironmentVariable: (applicationID: string, environmentID: string, variableID: string, value: string) =>
-    apiRequest<{ variable: EnvironmentVariableDTO }>("/api/applications/" + encodeURIComponent(applicationID) + "/environments/" + encodeURIComponent(environmentID) + "/variables/" + encodeURIComponent(variableID), { method: "PATCH", body: JSON.stringify({ value }) }),
   deleteEnvironmentVariable: (applicationID: string, environmentID: string, variableID: string) =>
     apiRequest<{ status: "deleted" }>("/api/applications/" + encodeURIComponent(applicationID) + "/environments/" + encodeURIComponent(environmentID) + "/variables/" + encodeURIComponent(variableID), { method: "DELETE" }),
   stopService: (serviceID: string, environmentID: string) =>
@@ -1035,9 +1025,7 @@ export const queryKeys = {
   allDomains: ["all-domains"] as const,
   databaseEngines: ["database-engines"] as const,
   backupDestinations: ["backup-destinations"] as const,
-  databaseOperation: (id: string) => ["database-operations", id] as const,
   databaseGateway: (engine: string) => ["database-gateways", engine] as const,
-  databaseGatewayOperation: (id: string) => ["database-gateway-operations", id] as const,
   databaseExternalAccess: (instanceID: string) => ["database-external-access", instanceID] as const,
   application: (id: string) => ["applications", id] as const,
   serviceMetrics: (serviceID: string, environmentID: string, points = 120) => ["service-metrics", serviceID, environmentID, points] as const,
