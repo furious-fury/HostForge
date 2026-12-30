@@ -19,11 +19,14 @@ type LogMessage = {
 }
 
 const maxBufferedCharacters = 1_000_000
+/** A proxy without WebSockets can leave a connection open for minutes, without an answer. */
+const connectTimeout = 5_000
 
 export function useDeploymentLogStream(deploymentID: string, enabled: boolean, source: "build" | "container" = "build") {
   const [text, setText] = useState("")
   const [connection, setConnection] = useState<ConnectionState>("idle")
   const [error, setError] = useState("")
+  const [everConnected, setEverConnected] = useState(false)
   const cursor = useRef(0)
 
   useEffect(() => {
@@ -33,8 +36,10 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
 
     let socket: WebSocket | undefined
     let reconnectTimer: number | undefined
+    let connectTimer: number | undefined
     let stopped = false
     let attempts = 0
+    let opened = false
     // An app log always starts again with its last lines. They replace the old
     // text only when they arrive, so the page does not go empty in between.
     let replaces = false
@@ -45,7 +50,11 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
       const params = new URLSearchParams({ source, format: "json", cursor: String(cursor.current) })
       socket = new WebSocket(`${protocol}//${window.location.host}/api/deployments/${encodeURIComponent(deploymentID)}/logs/live?${params}`)
+      connectTimer = window.setTimeout(() => socket?.close(), connectTimeout)
       socket.onopen = () => {
+        window.clearTimeout(connectTimer)
+        opened = true
+        setEverConnected(true)
         replaces = source === "container"
         attempts = 0
         setError("")
@@ -82,11 +91,12 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
         }
       }
       socket.onclose = () => {
+        window.clearTimeout(connectTimer)
         if (stopped) return
         attempts += 1
         if (attempts >= 6) {
           stopped = true
-          setError("The log stream could not reconnect. Check the server connection and session.")
+          setError(opened ? "The live log stopped. Reload the page to try again." : "The live log cannot connect. A proxy in front of HostForge may block WebSockets.")
           setConnection("error")
           return
         }
@@ -99,14 +109,15 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
     connect()
     return () => {
       stopped = true
-      if (reconnectTimer) window.clearTimeout(reconnectTimer)
+      window.clearTimeout(reconnectTimer)
+      window.clearTimeout(connectTimer)
       socket?.close()
     }
   }, [deploymentID, enabled, source])
 
   const state = enabled ? connection : "idle"
   /** One line that says if new text can come. */
-  const note = { idle: "Waiting", connecting: "Connecting", connected: "Live", reconnecting: "Connection lost. Trying again.", ended: "Finished", error }[state]
+  const note = { idle: "Waiting", connecting: "Connecting", connected: "Live", reconnecting: everConnected ? "Connection lost. Trying again." : "The live log does not connect. Trying again.", ended: "Finished", error }[state]
 
   return { text, connection: state, note, error, clear: () => setText("") }
 }
