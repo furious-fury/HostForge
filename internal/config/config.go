@@ -206,6 +206,9 @@ const (
 // ContainerPortEnv sets the app port inside the container.
 const ContainerPortEnv = "HOSTFORGE_CONTAINER_PORT"
 
+// MaxDeployConcurrency is the most deploys that can run at the same time.
+const MaxDeployConcurrency = 8
+
 const (
 	// CaddyBinEnv overrides the caddy executable path.
 	CaddyBinEnv = "HOSTFORGE_CADDY_BIN"
@@ -541,8 +544,8 @@ func Load(dataDirFlag string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	if deployConcurrency < 1 || deployConcurrency > 8 {
-		return nil, fmt.Errorf("%s must be between 1 and 8", DeployConcurrencyEnv)
+	if deployConcurrency < 1 || deployConcurrency > MaxDeployConcurrency {
+		return nil, fmt.Errorf("%s must be between 1 and %d", DeployConcurrencyEnv, MaxDeployConcurrency)
 	}
 	databaseTransferMaxPerHour, err := envInt(DatabaseTransferMaxPerHourEnv, 60)
 	if err != nil {

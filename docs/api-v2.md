@@ -162,6 +162,7 @@ Persisted HTTP request records include resolved `application_id`, `service_id`, 
 - `POST /api/github/installations/sync`
 - `GET /api/github/installations/:installationID/repositories`
 - `GET /api/settings`
+- `PATCH /api/settings` (changes only the given ones of `app_memory_bytes`, `app_cpu_millis`, `deploy_concurrency` and `session_ttl_minutes`; a limit of `0` is no limit; a value that cannot work returns `invalid_server_settings` with `fields`)
 - `GET /api/settings/platform-dns?domain=` (looks up the DNS records of the platform domain, or of `domain` before a change to it; changes nothing)
 - `PATCH /api/settings/platform-domain`
 - `POST /api/settings/actions/caddy-validate`

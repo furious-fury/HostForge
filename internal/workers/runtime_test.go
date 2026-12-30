@@ -275,3 +275,43 @@ func (stubStore) CompleteOperation(context.Context, repository.CompleteOperation
 func (stubStore) RecoverOperations(context.Context, time.Time) (int64, int64, error) {
 	return 0, 0, nil
 }
+
+// Settings can change the number of deploys that run at the same time without
+// a restart, and a lower number never stops one that already runs.
+func TestSetConcurrencyChangesHowManyOperationsRun(t *testing.T) {
+	t.Parallel()
+	started, finish := make(chan string, 4), make(chan struct{})
+	handler := newRecordingHandler()
+	handler.handle = func(_ context.Context, op Operation) error {
+		started <- op.ID
+		<-finish
+		return nil
+	}
+	h := newTestRuntime(t, handler)
+	h.runtime.cfg.MaxConcurrency = 3
+	h.runtime.SetConcurrency(1)
+	for _, id := range []string{"op-1", "op-2", "op-3"} {
+		h.enqueue(id, id)
+	}
+	h.start()
+	<-started
+	select {
+	case id := <-started:
+		t.Fatalf("%s ran beside the first one with a concurrency of 1", id)
+	case <-time.After(200 * time.Millisecond):
+	}
+
+	h.runtime.SetConcurrency(99)
+	for range 2 {
+		select {
+		case <-started:
+		case <-time.After(5 * time.Second):
+			t.Fatal("a higher concurrency did not start the waiting operations")
+		}
+	}
+	h.runtime.SetConcurrency(1)
+	close(finish)
+	for _, id := range []string{"op-1", "op-2", "op-3"} {
+		h.awaitStatus(id, "success")
+	}
+}

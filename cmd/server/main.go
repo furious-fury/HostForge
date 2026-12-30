@@ -304,11 +304,17 @@ func runServer(log *slog.Logger, args []string) int {
 	// database provisioning, and vice versa. SkipRecovery is set because
 	// recovery is process-wide and operationsRuntime, started above, already
 	// owns it.
+	settings, err := services.ServerSettings(ctx, store, cfg)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return 1
+	}
 	deployRuntime, err := workers.New(workers.Config{
-		Log:          log,
-		Store:        store,
-		Concurrency:  cfg.DeployConcurrency,
-		SkipRecovery: true,
+		Log:            log,
+		Store:          store,
+		Concurrency:    settings.DeployConcurrency,
+		MaxConcurrency: config.MaxDeployConcurrency,
+		SkipRecovery:   true,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: deploy runtime: %v\n", err)
@@ -326,6 +332,8 @@ func runServer(log *slog.Logger, args []string) int {
 		fmt.Fprintf(os.Stderr, "error: start deploy runtime: %v\n", err)
 		return 1
 	}
+
+	handler.deployRuntime = deployRuntime
 
 	caddyReconciler.Start(shutdownCtx)
 	services.StartSupersededContainerLoop(shutdownCtx, log, store, dockerClient, caddyReconciler)
@@ -475,6 +483,8 @@ type server struct {
 	// an operator-triggered settings sync, and the platform-domain-change
 	// rollback path. Both fields point at the same instance.
 	caddyReconciler *reconcilecaddy.Reconciler
+	// deployRuntime takes a new number of simultaneous deploys from Settings.
+	deployRuntime *workers.Runtime
 }
 
 type githubPushPayload struct {
@@ -693,7 +703,12 @@ func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "invalid_api_token"})
 		return
 	}
-	ttl := time.Duration(s.cfg.SessionTTLMinutes) * time.Minute
+	settings, err := services.ServerSettings(r.Context(), s.store, s.cfg)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})
+		return
+	}
+	ttl := time.Duration(settings.SessionTTLMinutes) * time.Minute
 	sessionValue, _, err := auth.NewSignedSession(s.cfg.SessionSecret, ttl)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})

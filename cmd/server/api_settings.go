@@ -17,6 +17,7 @@ import (
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/dnsops"
 	"github.com/furious-fury/HostForge/internal/repository"
+	"github.com/furious-fury/HostForge/internal/services"
 	"github.com/furious-fury/HostForge/internal/sysstatus"
 	"github.com/furious-fury/HostForge/internal/version"
 )
@@ -27,6 +28,10 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 		p = r.URL.Path
 	}
 	if p == "/api/settings" {
+		if r.Method == http.MethodPatch {
+			s.handleServerSettingsUpdate(w, r)
+			return
+		}
 		if r.Method != http.MethodGet {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
 			return
@@ -74,7 +79,14 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
+	settings, err := services.ServerSettings(r.Context(), s.store, s.cfg)
+	if err != nil {
+		s.requestLog(r).Error("read server settings failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "server_settings_read_failed"})
+		return
+	}
 	payload := s.buildSettingsPayload(r)
+	payload["server"] = settings
 	writeJSON(w, http.StatusOK, payload)
 }
 

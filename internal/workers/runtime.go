@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/repository"
@@ -31,6 +32,10 @@ type Config struct {
 	Log         *slog.Logger
 	Store       Store
 	Concurrency int
+
+	// MaxConcurrency is the highest value SetConcurrency can use. It is
+	// Concurrency when it is not set.
+	MaxConcurrency int
 
 	// Lease is how long a claim is held; LeaseRefresh how often it is
 	// renewed.
@@ -67,6 +72,9 @@ type Runtime struct {
 	cfg      Config
 	registry *registry
 	wg       sync.WaitGroup
+
+	// concurrency is how many workers may claim now. The others wait.
+	concurrency atomic.Int32
 
 	// kinds is a snapshot of the registered handler kinds, taken once in
 	// Start after Register can no longer be called. Reading it from run
@@ -108,7 +116,17 @@ func New(cfg Config) (*Runtime, error) {
 	if cfg.PollInterval <= 0 {
 		cfg.PollInterval = defaultPollInterval
 	}
-	return &Runtime{cfg: cfg, registry: newRegistry(), leases: map[string]heldLease{}}, nil
+	cfg.MaxConcurrency = max(cfg.MaxConcurrency, cfg.Concurrency)
+	runtime := &Runtime{cfg: cfg, registry: newRegistry(), leases: map[string]heldLease{}}
+	runtime.SetConcurrency(cfg.Concurrency)
+	return runtime, nil
+}
+
+// SetConcurrency changes how many operations run at the same time, also while
+// the runtime works. Operations that already run are never stopped, so a lower
+// number counts once they end.
+func (r *Runtime) SetConcurrency(count int) {
+	r.concurrency.Store(int32(min(max(count, 1), r.cfg.MaxConcurrency)))
 }
 
 // Register adds handlers. It must be called before Start.
@@ -158,7 +176,7 @@ func (r *Runtime) Start(stopCtx context.Context) error {
 		}
 	}
 
-	for index := 0; index < r.cfg.Concurrency; index++ {
+	for index := 0; index < r.cfg.MaxConcurrency; index++ {
 		owner, err := workerID(index)
 		if err != nil {
 			return fmt.Errorf("generate worker identity: %w", err)
@@ -166,7 +184,7 @@ func (r *Runtime) Start(stopCtx context.Context) error {
 		r.wg.Add(1)
 		go func() {
 			defer r.wg.Done()
-			r.run(stopCtx, owner)
+			r.run(stopCtx, owner, index)
 		}()
 	}
 	return nil

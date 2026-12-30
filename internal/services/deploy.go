@@ -341,32 +341,13 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 
 	tRun := time.Now()
-	environmentNetwork := docker.EnvironmentNetworkName(job.environmentID())
 	if _, err := docker.EnsureEnvironmentNetwork(ctx, dockerClient, job.Target.Application.ID, job.environmentID()); err != nil {
 		e := ErrCode("environment_network_failed", err)
 		markFailed(e)
 		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
 		return DeployResult{}, e
 	}
-	containerID, err := docker.RunContainer(ctx, dockerClient, docker.RunOptions{
-		ImageRef:      job.ImageRef,
-		ContainerName: job.ContainerName,
-		ContainerPort: job.internalPort(cfg),
-		HostPort:      hostPortValue,
-		NetworkName:   environmentNetwork,
-		SharedNetwork: true,
-		Labels: map[string]string{
-			docker.ManagedLabel:       "true",
-			docker.ResourceTypeLabel:  "application-container",
-			docker.ApplicationIDLabel: job.Target.Application.ID,
-			docker.EnvironmentIDLabel: job.environmentID(),
-			docker.ServiceIDLabel:     job.serviceID(),
-		},
-		Env:              extraEnv,
-		MemoryLimitBytes: cfg.AppContainerMemoryLimitBytes,
-		CPULimitMillis:   cfg.AppContainerCPULimitMillis,
-		PidsLimit:        cfg.AppContainerPidsLimit,
-	})
+	containerID, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, hostPortValue, extraEnv)
 	if err != nil {
 		e := ErrCode("run_container_failed", err)
 		markFailed(e)
@@ -487,6 +468,34 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 	log.Info("deploy finished", "deployment_id", result.DeploymentID, "image", result.ImageRef, "docker_container_id", ShortID(result.ContainerID), "url", result.URL, "duration_ms_total", time.Since(deployStart).Milliseconds())
 	return result, nil
+}
+
+// runApplicationContainer starts the new container of an app with the limits
+// that Settings has now.
+func runApplicationContainer(ctx context.Context, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, hostPort int, env []string) (string, error) {
+	settings, err := ServerSettings(ctx, store, cfg)
+	if err != nil {
+		return "", err
+	}
+	return docker.RunContainer(ctx, dockerClient, docker.RunOptions{
+		ImageRef:      job.ImageRef,
+		ContainerName: job.ContainerName,
+		ContainerPort: job.internalPort(cfg),
+		HostPort:      hostPort,
+		NetworkName:   docker.EnvironmentNetworkName(job.environmentID()),
+		SharedNetwork: true,
+		Labels: map[string]string{
+			docker.ManagedLabel:       "true",
+			docker.ResourceTypeLabel:  "application-container",
+			docker.ApplicationIDLabel: job.Target.Application.ID,
+			docker.EnvironmentIDLabel: job.environmentID(),
+			docker.ServiceIDLabel:     job.serviceID(),
+		},
+		Env:              env,
+		MemoryLimitBytes: settings.AppMemoryBytes,
+		CPULimitMillis:   settings.AppCPUMillis,
+		PidsLimit:        cfg.AppContainerPidsLimit,
+	})
 }
 
 func ValidateRuntimeConfig(cfg *config.Config) error {
