@@ -191,6 +191,23 @@ func RemoveManagedDatabaseVolume(ctx context.Context, cli *client.Client, name, 
 	return nil
 }
 
+// RemoveDatabaseContainers stops and removes every container of one database
+// instance. It goes by label, so it also finds a container that a setup left
+// behind before it could save its id. None at all is fine.
+func RemoveDatabaseContainers(ctx context.Context, cli *client.Client, instanceID string, stopSeconds int) error {
+	listed, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: make(client.Filters).
+		Add("label", ManagedLabel+"=true", ResourceTypeLabel+"=database-container", InstanceIDLabel+"="+strings.TrimSpace(instanceID))})
+	if err != nil {
+		return fmt.Errorf("list the containers of the database: %w", err)
+	}
+	for _, item := range listed.Items {
+		if err := StopAndRemoveWithTimeout(ctx, cli, item.ID, stopSeconds); err != nil && !IsNotFound(err) {
+			return err
+		}
+	}
+	return nil
+}
+
 type ManagedContainerOptions struct {
 	ImageRef       string
 	ContainerName  string

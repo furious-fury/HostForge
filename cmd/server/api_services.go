@@ -374,30 +374,7 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "service": item})
 		case http.MethodDelete:
 			if service.ServiceType == "database" {
-				var req struct {
-					Confirmation string `json:"confirmation"`
-				}
-				if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-					writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json_payload"})
-					return
-				}
-				if strings.TrimSpace(req.Confirmation) != service.Name {
-					writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "database_delete_confirmation_mismatch"})
-					return
-				}
-				result, err := platformservices.DeleteDatabaseServiceAndRuntime(r.Context(), s.log, s.cfg, s.store, s.envSealer, s.dockerClient, service.ID, "operator", s.routeNotifier)
-				if err != nil {
-					writeJSON(w, http.StatusBadGateway, map[string]string{"status": "error", "error": publicAPIError(err, "delete_database_service_failed")})
-					return
-				}
-				_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{
-					ApplicationID: service.ApplicationID, ServiceID: service.ID,
-					EventType: "database", Status: "deleted", Actor: "operator",
-					Message: "Database deleted; volumes retained", Detail: result.PurgeAfter.Format(time.RFC3339),
-				})
-				writeJSON(w, http.StatusOK, map[string]any{
-					"status": "deleted", "retained": true, "purge_after": result.PurgeAfter,
-				})
+				s.handleDeleteDatabaseService(w, r, service)
 				return
 			}
 			_, err := platformservices.DeleteServiceAndRuntime(r.Context(), s.log, s.cfg, s.store, s.dockerClient, service.ID, s.routeNotifier)
