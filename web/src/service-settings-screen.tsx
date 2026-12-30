@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { buildErrors, type BuildText, buildValue, newBuild } from "@/lib/build"
 import { errorText } from "@/lib/format"
-import { type ServicePlace, textLink } from "@/lib/links"
+import { databaseTabPath, type ServicePlace, textLink } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
 import { useConnectedDatabases, useRefreshServices } from "@/project-queries"
 import { SaveRow } from "@/save-row"
@@ -136,7 +136,7 @@ function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () =>
 
 function Databases({ project, place, environment }: { project: ServicePageData["project"]; place: ServicePlace; environment: string }) {
   const { connected, isPending, isError, refetch } = useConnectedDatabases(project, place.environmentID, place.serviceID)
-  const settings = (id: string) => `/projects/${place.projectID}/services/${id}/settings`
+  const settings = (id: string) => databaseTabPath({ ...place, serviceID: id }, "settings")
   const others = project.services.filter(({ service_type }) => service_type === "database")
   return (
     <Tray title={`Databases in ${environment}`}>

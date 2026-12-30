@@ -114,7 +114,7 @@ describe("Overview", () => {
     expect(within(alerts[1]).getByRole("button", { name: "Restart" })).toBeInTheDocument()
     expect(within(alerts[2]).getByRole("link", { name: "Check domain" })).toHaveAttribute("href", "/projects/shop/production/web/domains")
     expect(alerts[3]).toHaveTextContent("The last good backup is from 1d ago.")
-    expect(within(alerts[3]).getByRole("link", { name: "See backups" })).toHaveAttribute("href", "/projects/shop/services/db#backups")
+    expect(within(alerts[3]).getByRole("link", { name: "See backups" })).toHaveAttribute("href", "/projects/shop/production/db/backups")
     expect(alerts[4]).toHaveTextContent("6.0 GB of 50 GB is free")
     expect(alerts[5]).toHaveTextContent("Caddy (HTTPS): server check failed")
   })

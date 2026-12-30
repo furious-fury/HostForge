@@ -129,7 +129,7 @@ describe("variables", () => {
     mockServer({ own: [variable("1", "DATABASE_URL", "/app", 9000)] })
     open("variables")
     expect(await screen.findByText("DATABASE_URL is set twice")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Open orders-db" })).toHaveAttribute("href", "/projects/shop/services/db/settings")
+    expect(screen.getByRole("link", { name: "Open orders-db" })).toHaveAttribute("href", "/projects/shop/production/db/settings")
   })
 })
 
@@ -255,7 +255,7 @@ describe("settings", () => {
   it("names the databases and the variable each one fills", async () => {
     open("settings")
     expect(await screen.findByText("DATABASE_URL")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Change" })).toHaveAttribute("href", "/projects/shop/services/db/settings")
+    expect(screen.getByRole("link", { name: "Change" })).toHaveAttribute("href", "/projects/shop/production/db/settings")
   })
 
   it("deletes the app only after you type its name", async () => {

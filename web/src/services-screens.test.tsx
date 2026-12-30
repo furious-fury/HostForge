@@ -1,12 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { APIError, api, type ApplicationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
 import { AddServiceScreen } from "@/add-service-screen"
-import { ServiceOverview } from "@/services-screens"
 import { ToastProvider } from "@/toast-provider"
 
 const application: ApplicationDTO = {
@@ -54,17 +53,6 @@ function renderScreen() {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/projects/app-1/services/new?type=database"]}>
         <ToastProvider><AddServiceScreen projectID={application.id} /></ToastProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
-
-function renderOverview() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <ToastProvider><ServiceOverview applicationID={application.id} service={service.id} /></ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -171,161 +159,5 @@ describe("add a database", () => {
     await user.click(await screen.findByRole("button", { name: /^create database$/i }))
 
     expect(await screen.findByText("A service named “database” already exists in this project. Choose a different service name.")).toBeInTheDocument()
-  })
-})
-
-describe("service overview", () => {
-  it("renders distinct database tab views and loads diagnostics on demand", async () => {
-    const user = userEvent.setup()
-    const databaseService: ServiceDTO = { ...service, service_type: "database", name: "Primary database", repo_url: "", stack_kind: "postgresql", stack_label: "PostgreSQL" }
-    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [databaseService], service_bindings: {} })
-    vi.spyOn(api, "service").mockResolvedValue({
-      service: databaseService,
-      database: { service_id: databaseService.id, engine: "postgresql", default_version: "18" },
-      database_instances: [{
-        id: "db-instance-1", service_id: databaseService.id, environment_id: environment.id,
-        engine_version: "18", docker_container_id: "container-1", network_alias: "primary-production",
-        internal_port: 5432, volume_name: "hostforge-db-primary", resource_preset: "development",
-        cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running",
-        status: "healthy", health_message: "ready", created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      database_bindings: {}, database_credentials: { "db-instance-1": { database_instance_id: "db-instance-1", database_name: "primary_a1b2c3d4", username: "hf_primary_a1b2c3d4", generation: 1, created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z" } }, database_operations: [], bindings: [], environment_states: [],
-    })
-    const logs = vi.spyOn(api, "databaseLogs").mockResolvedValue({ instance_id: "db-instance-1", logs: "database system is ready\ncheckpoint complete\n" })
-    const metrics = vi.spyOn(api, "databaseMetrics").mockResolvedValue({ instance_id: "db-instance-1", metric: { cpu_percent: 2.5, memory_bytes: 128 * 1024 * 1024, network_rx_bytes: 1024, network_tx_bytes: 2048, sampled_at: "2026-07-01T00:00:00Z" } })
-    vi.spyOn(api, "databaseUpgradePreflight").mockResolvedValue({ available: false, ready: false, reason: "catalog_image_current", engine_version: "18", current_image_ref: "postgres@sha256:current", target_image_ref: "postgres@sha256:current", backup_max_age_hours: 24 })
-
-    renderOverview()
-    expect(await screen.findByText("Primary database")).toBeInTheDocument()
-	expect(screen.getByRole("region", { name: "Database instance overview" })).not.toHaveClass("xl:grid-cols-2")
-	expect(screen.getByRole("img", { name: "PostgreSQL database icon" })).toHaveAttribute("src", "/db/postgresql.png")
-	const databaseNavigation = screen.getByRole("navigation", { name: "Database service navigation" })
-	expect(databaseNavigation).toHaveTextContent("Backups")
-	expect(databaseNavigation).toHaveTextContent("Data & connections")
-	expect(databaseNavigation).toHaveTextContent("Metrics")
-	expect(databaseNavigation).toHaveTextContent("Logs")
-	expect(databaseNavigation).toHaveTextContent("Settings")
-    expect(logs).not.toHaveBeenCalled()
-    expect(metrics).not.toHaveBeenCalled()
-
-    await user.click(within(databaseNavigation).getByRole("link", { name: "Data & connections" }))
-    expect(await screen.findByText("primary_a1b2c3d4")).toBeInTheDocument()
-    expect(screen.getByRole("region", { name: "Database data and connections" }).querySelector(".xl\\:grid-cols-2")).toBeNull()
-    expect(screen.getByText("hf_primary_a1b2c3d4")).toBeInTheDocument()
-    expect(screen.queryByRole("log", { name: "Database logs" })).not.toBeInTheDocument()
-
-    await user.click(within(databaseNavigation).getByRole("link", { name: "Logs" }))
-
-    expect(await screen.findByText("database system is ready")).toBeInTheDocument()
-    expect(logs).toHaveBeenCalledWith("db-instance-1", 200, expect.any(AbortSignal))
-	  expect(metrics).not.toHaveBeenCalled()
-
-	  await user.click(within(databaseNavigation).getByRole("link", { name: "Metrics" }))
-	  expect((await screen.findAllByText("128.0 MB")).length).toBeGreaterThan(0)
-    expect(screen.getByRole("img", { name: /CPU usage live trend/i })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: /Memory usage live trend/i })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: /Network ingress live trend/i })).toBeInTheDocument()
-    expect(screen.getByRole("img", { name: /Network egress live trend/i })).toBeInTheDocument()
-    expect(metrics).toHaveBeenCalled()
-  })
-
-  it("shows the running operation, not the newest queued one", async () => {
-    const databaseService: ServiceDTO = { ...service, service_type: "database", name: "Busy database", repo_url: "", stack_kind: "postgresql", stack_label: "PostgreSQL" }
-    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [databaseService], service_bindings: {} })
-    vi.spyOn(api, "service").mockResolvedValue({
-      service: databaseService,
-      database: { service_id: databaseService.id, engine: "postgresql", default_version: "18" },
-      database_instances: [{
-        id: "db-instance-busy", service_id: databaseService.id, environment_id: environment.id,
-        engine_version: "18", docker_container_id: "container-1", network_alias: "busy-production",
-        internal_port: 5432, volume_name: "hostforge-db-busy", resource_preset: "development",
-        cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running",
-        status: "healthy", health_message: "", created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      // Newest first, as the API returns them. Operations sharing a database
-      // queue behind each other rather than being rejected, so a queued
-      // operation can sit in front of the one actually running.
-      database_operations: [{
-        id: "operation-queued", service_id: databaseService.id, database_instance_id: "db-instance-busy",
-        operation_type: "restart", status: "queued", progress_step: "queued", progress_percent: 0,
-        created_at: "2026-07-01T00:10:00Z", updated_at: "2026-07-01T00:10:00Z",
-      }, {
-        id: "operation-running", service_id: databaseService.id, database_instance_id: "db-instance-busy",
-        operation_type: "backup", status: "running", progress_step: "uploading", progress_percent: 65,
-        created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:05:00Z",
-      }],
-      database_bindings: {}, database_credentials: {}, bindings: [], environment_states: [],
-    })
-
-    renderOverview()
-
-    // The running operation's progress, not the queued one's 0%.
-    expect(await screen.findByText("65%")).toBeInTheDocument()
-    expect(screen.queryByText("0%")).not.toBeInTheDocument()
-    // The database keeps working during a backup, and only the backup runs.
-    expect(screen.getByText("Making a backup")).toBeInTheDocument()
-    expect(screen.getAllByText("Healthy")).toHaveLength(2)
-    expect(screen.queryByText("Running")).not.toBeInTheDocument()
-  })
-
-  it("does not call a database running while its image is downloaded", async () => {
-    const databaseService: ServiceDTO = { ...service, service_type: "database", name: "New database", repo_url: "", stack_kind: "postgresql", stack_label: "PostgreSQL" }
-    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [databaseService], service_bindings: {} })
-    vi.spyOn(api, "service").mockResolvedValue({
-      service: databaseService,
-      database: { service_id: databaseService.id, engine: "postgresql", default_version: "18" },
-      database_instances: [{
-        id: "db-instance-new", service_id: databaseService.id, environment_id: environment.id,
-        engine_version: "18", network_alias: "new-production",
-        internal_port: 5432, volume_name: "hostforge-db-new", resource_preset: "development",
-        cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running",
-        status: "provisioning", health_message: "", created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      database_operations: [{
-        id: "operation-new", service_id: databaseService.id, database_instance_id: "db-instance-new",
-        operation_type: "provision", status: "running", progress_step: "image_pull", progress_percent: 40,
-        created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      database_bindings: {}, database_credentials: {}, bindings: [], environment_states: [],
-    })
-
-    renderOverview()
-
-    expect(await screen.findByText("Downloading the database image")).toBeInTheDocument()
-    expect(screen.getAllByText("Setting up")).toHaveLength(2)
-    expect(screen.queryByText(/^(Running|Ready|Healthy)$/)).not.toBeInTheDocument()
-  })
-
-  it("shows the retained operation error when an older failed provision has no container logs", async () => {
-    const user = userEvent.setup()
-    const databaseService: ServiceDTO = { ...service, service_type: "database", name: "Failed database", repo_url: "", stack_kind: "postgresql", stack_label: "PostgreSQL" }
-    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [databaseService], service_bindings: {} })
-    vi.spyOn(api, "service").mockResolvedValue({
-      service: databaseService,
-      database: { service_id: databaseService.id, engine: "postgresql", default_version: "18" },
-      database_instances: [{
-        id: "db-instance-failed", service_id: databaseService.id, environment_id: environment.id,
-        engine_version: "18", docker_container_id: "", network_alias: "failed-production",
-        internal_port: 5432, volume_name: "hostforge-db-failed", resource_preset: "development",
-        cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running",
-        status: "failed", health_message: "database_engine_configuration_failed", created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      database_operations: [{
-        id: "operation-failed", service_id: databaseService.id, database_instance_id: "db-instance-failed",
-        operation_type: "provision", status: "failed", progress_step: "failed", progress_percent: 90,
-        error_code: "database_engine_configuration_failed", error_message: "PostgreSQL application-user setup exited with code 2",
-        created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
-      }],
-      database_bindings: {}, database_credentials: {}, bindings: [], environment_states: [],
-    })
-    const logs = vi.spyOn(api, "databaseLogs")
-
-    renderOverview()
-    const databaseNavigation = await screen.findByRole("navigation", { name: "Database service navigation" })
-    await user.click(within(databaseNavigation).getByRole("link", { name: "Logs" }))
-
-    expect(await screen.findByText("PostgreSQL application-user setup exited with code 2")).toBeInTheDocument()
-    expect(screen.getByText(/failed container was removed by the earlier provisioning workflow/i)).toBeInTheDocument()
-    expect(logs).not.toHaveBeenCalled()
   })
 })

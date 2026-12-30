@@ -135,7 +135,7 @@ export type DatabaseOperationDTO = {
   id: string
   service_id: string
   database_instance_id?: string
-  operation_type: "provision" | "start" | "stop" | "restart" | "backup" | "restore" | "rotate_credentials" | "delete" | "restore_deleted" | "purge"
+  operation_type: "provision" | "start" | "stop" | "restart" | "backup" | "restore" | "rotate_credentials" | "delete" | "restore_deleted" | "purge" | "upgrade"
   status: "queued" | "running" | "success" | "failed" | "cancelled"
   progress_step: string
   progress_percent: number
@@ -720,6 +720,8 @@ export const api = {
   }>(`/api/applications/${encodeURIComponent(applicationID)}/database-services`, { method: "POST", body: JSON.stringify(input) }),
   databaseOperation: (operationID: string, signal?: AbortSignal) =>
     apiRequest<{ operation: DatabaseOperationDTO }>(`/api/database-operations/${encodeURIComponent(operationID)}`, { signal }),
+  databasePrivateURL: (instanceID: string) =>
+    apiRequest<{ url: string }>(`/api/database-instances/${encodeURIComponent(instanceID)}/credentials`, { method: "POST", cache: "no-store" }),
   databaseGateway: (engine: string, signal?: AbortSignal) =>
     apiRequest<{ engine: string; feature_enabled: boolean; adapter_available: boolean; gateway?: DatabaseGatewayEndpointDTO; reserved_hostname?: string; unavailable_reason?: string; expected_ipv4?: string; expected_ipv6?: string }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { signal }),
   provisionDatabaseGateway: (engine: string) =>
@@ -822,7 +824,7 @@ export const api = {
   databaseBackups: (instanceID: string, signal?: AbortSignal) => apiRequest<{ backups: DatabaseBackupDTO[] }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { signal }),
   createDatabaseBackup: (instanceID: string) => apiRequest<{ backup: DatabaseBackupDTO; operation: DatabaseOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { method: "POST" }),
   restoreDatabaseBackup: (backupID: string, input: { mode?: "new_service" | "replace_current"; target_instance_id?: string; confirmation?: string }) =>
-    apiRequest<{ status: "queued"; operation: DatabaseOperationDTO }>(`/api/database-backups/${encodeURIComponent(backupID)}/restore`, { method: "POST", body: JSON.stringify(input) }),
+    apiRequest<{ status: "queued"; operation: DatabaseOperationDTO; target_instance?: DatabaseInstanceDTO }>(`/api/database-backups/${encodeURIComponent(backupID)}/restore`, { method: "POST", body: JSON.stringify(input) }),
   deleteDatabaseBackup: (backupID: string) => apiRequest<{ status: "deleted" }>(`/api/database-backups/${encodeURIComponent(backupID)}`, { method: "DELETE" }),
   createDatabaseBinding: (instanceID: string, input: { consumer_service_id: string; variable_key: string; replace_existing?: boolean }) => apiRequest<{ binding: { id: string } }>(`/api/database-instances/${encodeURIComponent(instanceID)}/bindings`, { method: "POST", body: JSON.stringify(input) }),
   updateDatabaseBinding: (bindingID: string, input: { consumer_service_id: string; variable_key: string; replace_existing?: boolean }) => apiRequest<{ binding: { id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean } }>(`/api/database-bindings/${encodeURIComponent(bindingID)}`, { method: "PATCH", body: JSON.stringify(input) }),

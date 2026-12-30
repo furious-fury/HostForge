@@ -10,7 +10,7 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { isRunning } from "@/lib/deployments"
-import { projectTabPath, type ServicePlace, textLink } from "@/lib/links"
+import { databaseTabPath, projectTabPath, type ServicePlace, textLink } from "@/lib/links"
 import { savedValue } from "@/lib/variables"
 import { type ConnectedDatabase, useConnectedDatabases } from "@/project-queries"
 import { ServicePage, type ServicePageData } from "@/service-page"
@@ -70,13 +70,13 @@ function Variables({ project, place, environment, row, state, latest }: ServiceP
     { label: "Changed", render: (item: VariableRow) => item.saved ? <When at={item.saved.updated_at} /> : "By HostForge", mono: true },
     { label: "Actions", render: ({ from, name, saved: variable }: VariableRow) => variable && from === "app"
       ? <VariableButtons name={name} busy={remove.isPending} warning="HostForge cannot get the value back. The running app keeps it until the next deploy." onReplace={() => setForm({ kind: "replace", name })} onDelete={() => remove.mutate(variable)} />
-      : <Link to={from === "shared" ? projectTabPath(projectID, "Variables", environmentID) : databaseSettings(projectID, (from as ConnectedDatabase).id)} aria-label={`Change ${name}`} className={`${textLink} inline-flex items-center max-md:min-h-11`}>Change</Link> },
+      : <Link to={from === "shared" ? projectTabPath(projectID, "Variables", environmentID) : databaseSettings(place, (from as ConnectedDatabase).id)} aria-label={`Change ${name}`} className={`${textLink} inline-flex items-center max-md:min-h-11`}>Change</Link> },
   ]
 
   return (
     <>
       {clashes.map((item) => (
-        <Alert key={item.id} title={`${item.variable} is set twice`} action={<Button asChild variant="outline"><Link to={databaseSettings(projectID, item.id)}>Open {item.name}</Link></Button>}>
+        <Alert key={item.id} title={`${item.variable} is set twice`} action={<Button asChild variant="outline"><Link to={databaseSettings(place, item.id)}>Open {item.name}</Link></Button>}>
           The database {item.name} sets it, and so does a variable. The next deploy fails. Delete the variable, or let the database replace it.
         </Alert>
       ))}
@@ -101,4 +101,4 @@ function Variables({ project, place, environment, row, state, latest }: ServiceP
   )
 }
 
-const databaseSettings = (projectID: string, databaseID: string) => `/projects/${projectID}/services/${databaseID}/settings`
+const databaseSettings = (place: ServicePlace, databaseID: string) => databaseTabPath({ ...place, serviceID: databaseID }, "settings")

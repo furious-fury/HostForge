@@ -63,12 +63,11 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
       const place = { ...shared, key: `${service.id}/${environment.id}`, environmentID: environment.id, environment: environment.name }
 
       if (service.service_type === "database") {
-        const href = `/projects/${application.id}/services/${service.id}`
         const instance = database_instances?.[service.id]?.find((item) => item.environment_id === environment.id)
         const known = instance && databaseStates[instance.status]
         if (!instance || !known) return []
         const { state, ...status } = known.state === "stopped" && instance.desired_state === "running" ? { state: "down" as const, tone: "bad" as const, label: "Stopped" } : known
-        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message && `Its health check says: ${instance.health_message.replaceAll("_", " ")}.`, canDeploy: false, domains: [], href, internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
+        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message && `Its health check says: ${instance.health_message.replaceAll("_", " ")}.`, canDeploy: false, domains: [], href: servicePath(place), internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: servicePath(place) + "#log" }]
       }
 
       const binding = service_bindings[service.id]?.find((item) => item.environment_id === environment.id)

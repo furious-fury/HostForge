@@ -88,7 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 10, 12 to 19 and 26 are at their new addresses. A database keeps its old address until step 7.
+Screens 4 to 10, 12 to 20 and 26 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -121,6 +121,8 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 ### 2. Setup
 
 **Job:** get from a new server to a live app. Show one step at a time.
+
+**This is a new flow, not a new look for the old one.** Show the whole flow to the maintainer before you build it. The list below is the starting point, and the flow can change it.
 
 **Must have**
 - **Step 1, Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, checks them and shows what it found.
@@ -241,13 +243,14 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 ### 11. Add a database
 
-**Job:** get a private database, connected to an app.
+**Job:** get a private database, with a URL to copy.
 
 **Must have**
 - Engine: PostgreSQL, MySQL, MariaDB, MongoDB, Redis or Valkey. Then the version.
 - Name, and which environments get one.
 - CPU and memory limits, with the server's limit shown.
-- Which services connect to it, and the variable name. Warn when that name is taken.
+- No form to connect an app. The database page has the internal URL to copy.
+- No public address by itself. People turn on outside access later.
 - Daily backups, if backup storage is set up.
 - A review with the total CPU, memory and storage it will use.
 - Progress after creating. It continues if you leave the page.
@@ -410,13 +413,15 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 
 **Job:** see that the data is safe and reachable.
 
-It opens in place of the service page when the service is a database. Tabs: Overview, Backups, Outside access, Settings. Each tab has one job, and settings are short trays with their own Save button. The settings page of today shows everything at once, and that is hard to read.
+It opens in place of the service page when the service is a database. Tabs: Overview, Backups, Settings. Each tab has one job, and settings are short trays with their own Save button. The settings page of today shows everything at once, and that is hard to read.
 
 **Overview**
 - What it does now. Start, stop, restart.
-- Private host, port, database name and user name.
+- One internal URL to show or copy, with the password hidden. Below it, the host, port, database name and user name.
 - CPU, memory, network, storage and the last 200 log lines.
-- Which services use it.
+- Outside access (PostgreSQL only): one URL that you turn on, copy and turn off. Off by default.
+  - The only choice is which addresses can connect. Your own address is filled in.
+  - Open to the whole internet needs a typed confirmation.
 - "Update available", when there is a tested patch version.
 
 **Backups**
@@ -424,15 +429,9 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - Schedule, time zone, where they go and how long they stay.
 - Back up now. Restore as a copy, or replace the current data. Delete a backup.
 
-**Outside access** (PostgreSQL only)
-- Off by default. Say what turning it on means.
-- Named connections: permission, allowed addresses, expiry.
-- Turn off, turn on, change the password with a grace period, remove.
-- Open to the whole internet needs a typed confirmation.
-
 **Settings**
 - Change the password. Say which services must deploy again.
-- Connections to services.
+- Apps that HostForge connected before, with Disconnect. There is no form to connect an app: people copy the internal URL.
 - Delete is alone at the bottom. It keeps the data for seven days. Offer Restore during that time, and "Delete for good".
 
 **Must not:** offer replicas, volumes, networks or start commands. HostForge manages those. To change CPU and memory later, the server needs work first.
@@ -591,13 +590,19 @@ Each step is one pull request or a few small ones. The app works after every ste
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
-6. **Projects.** The list, New project and the project page Done (4 to 10). A database still opens its old form and page until step 7.
-7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
+6. **Projects (done).** The list, New project and the project page (4 to 10).
+7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12. The database page (20) is done. The form (11) comes next, then the lists.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
+
+## Later: more depth in light mode
+
+Light mode looks like a sketch board: white cards on a white page, with thin lines. The old design had a background texture, and that depth is missing now.
+
+Show a few options first, on real pages, then build one. It does not have to be the old texture. The contrast tests in `web/src/tokens.test.ts` must still pass.
 
 ## After the UI: a better sign-in
 

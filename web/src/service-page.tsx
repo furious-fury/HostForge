@@ -63,24 +63,9 @@ export function ServicePage({ place, tab, children, notSetUp }: ServicePageProps
   const queries = [projectQuery, serviceQuery, deploymentsQuery]
   const project = projectQuery.data
   const service = serviceQuery.data?.service
-  if (!project || !service || !deploymentsQuery.data) {
-    const failed = queries.find((query) => query.isError && !query.data)
-    const gone = failed?.error instanceof APIError && failed.error.status === 404
-    return (
-      <Page>
-        <h1 className="text-title font-semibold tracking-tight">{service?.name ?? "Service"}</h1>
-        <Tray title={tab}>
-          {gone
-            ? <EmptyState action={<Button asChild variant="outline"><Link to="/projects">Open projects</Link></Button>}>This service does not exist any more.</EmptyState>
-            : failed
-              ? <LoadError what="this service" onRetry={() => queries.forEach((query) => query.isError && void query.refetch())} />
-              : <LoadingRows label="Loading the service" rows={5} />}
-        </Tray>
-      </Page>
-    )
-  }
-  // A database has one page for all its environments until screen 20 is built.
-  if (service.service_type === "database") return <Navigate replace to={`/projects/${projectID}/services/${serviceID}`} />
+  if (!project || !service || !deploymentsQuery.data) return <ServiceNotLoaded name={service?.name} title={tab} queries={queries} />
+  // applications-app.tsx opens the page of a database for the tabs that both have.
+  if (service.service_type === "database") return <Navigate replace to={tab === "Settings" ? serviceTabPath(place, "settings") : servicePath(place)} />
 
   const environment = project.environments.find(({ id }) => id === environmentID)
   if (!environment) return <Navigate replace to={`/projects/${projectID}/services/${serviceID}`} />
@@ -108,6 +93,26 @@ export function ServicePage({ place, tab, children, notSetUp }: ServicePageProps
             </EmptyState>
           </Tray>
         )}
+    </Page>
+  )
+}
+
+type ServiceNotLoadedProps = { name?: string; title: string; queries: ReadonlyArray<{ isError: boolean; data: unknown; error: Error | null; refetch: () => unknown }> }
+
+/** Says that a service is loading, gone, or not reachable. */
+export function ServiceNotLoaded({ name = "Service", title, queries }: ServiceNotLoadedProps) {
+  const failed = queries.find((query) => query.isError && !query.data)
+  const gone = failed?.error instanceof APIError && failed.error.status === 404
+  return (
+    <Page>
+      <h1 className="text-title font-semibold tracking-tight">{name}</h1>
+      <Tray title={title}>
+        {gone
+          ? <EmptyState action={<Button asChild variant="outline"><Link to="/projects">Open projects</Link></Button>}>This service does not exist any more.</EmptyState>
+          : failed
+            ? <LoadError what="this service" onRetry={() => queries.forEach((query) => query.isError && void query.refetch())} />
+            : <LoadingRows label="Loading the service" rows={5} />}
+      </Tray>
     </Page>
   )
 }

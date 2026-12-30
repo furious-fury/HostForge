@@ -1,4 +1,4 @@
-import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
 
 import { api, queryKeys } from "@/api"
@@ -70,6 +70,18 @@ export function useSystemStatus() {
     queryKey: queryKeys.systemStatus,
     queryFn: ({ signal }) => api.systemStatus(signal),
     refetchInterval: ({ state }) => state.status === "error" ? 5_000 : 30_000,
+  })
+}
+
+/** The backups of one database, newest first. */
+export function backupsQuery(instanceID: string) {
+  return queryOptions({
+    queryKey: ["database-backups", instanceID],
+    queryFn: async ({ signal }) => {
+      const { backups } = await api.databaseBackups(instanceID, signal)
+      return { backups: [...backups].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) }
+    },
+    refetchInterval: ({ state }) => state.data?.backups.some(({ status }) => ["queued", "running", "deleting"].includes(status)) ? 2_000 : 60_000,
   })
 }
 

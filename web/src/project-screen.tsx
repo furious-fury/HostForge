@@ -2,7 +2,7 @@ import { useQueries, useQuery } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
-import { api, type DatabaseBackupDTO, type DatabaseInstanceDTO, type EnvironmentDTO, queryKeys, type ServiceDTO } from "@/api"
+import { api, type DatabaseInstanceDTO, type EnvironmentDTO, queryKeys, type ServiceDTO } from "@/api"
 import { DataTable } from "@/components/data-table"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { PlusIcon } from "@/components/icons"
@@ -11,9 +11,9 @@ import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
-import { When } from "@/components/when"
+import { LastBackup } from "@/database-parts"
 import { isRunning } from "@/lib/deployments"
-import { newServicePath, servicePath, textLink } from "@/lib/links"
+import { databaseTabPath, newServicePath, servicePath, textLink } from "@/lib/links"
 import { newestFirst, type ProjectDetail, type ServiceDetail, type ServiceRow, serviceRows } from "@/lib/services"
 import { ProjectPage } from "@/project-page"
 import { useRefreshAfterDeploys } from "@/project-queries"
@@ -93,7 +93,8 @@ function Services({ project, environment, addService }: { project: ProjectDetail
 /** A service, seen from one environment. Without a row it does not run there. */
 type ServiceHere = { service: ServiceDTO; environmentID: string; environment: string; row?: ServiceRow; detail?: ServiceDetail; instance?: DatabaseInstanceDTO; names: ReadonlyMap<string, string> }
 
-const databaseHref = ({ service }: ServiceHere) => `/projects/${service.application_id}/services/${service.id}`
+const place = ({ service, environmentID }: ServiceHere) => ({ projectID: service.application_id, environmentID, serviceID: service.id })
+const databaseHref = (item: ServiceHere) => servicePath(place(item))
 
 /** The logo of the stack or the engine, then the name. */
 function Name({ service, href }: { service: ServiceDTO; href: string }) {
@@ -118,7 +119,7 @@ const appColumns = [
 const databaseColumns = [
   { label: "Database", render: (item: ServiceHere) => <Name service={item.service} href={databaseHref(item)} /> },
   { label: "Now", render: Now },
-  { label: "Last backup", render: ({ row, service }: ServiceHere) => row?.instanceID ? <LastBackup instanceID={row.instanceID} href={`/projects/${service.application_id}/services/${service.id}#backups`} /> : "None" },
+  { label: "Last backup", render: (item: ServiceHere) => item.row?.instanceID ? <LastBackup instanceID={item.row.instanceID} href={databaseTabPath(place(item), "backups")} /> : "None" },
   { label: "Used by", render: (item: ServiceHere) => usedBy(item) },
   { label: "Actions", render: ({ row }: ServiceHere) => row ? <RowActions row={row} /> : "None" },
 ]
@@ -128,29 +129,6 @@ const deletedColumns = [
   { label: "Now", render: ({ instance }: ServiceHere) => <Status tone="off">{instance?.status === "purging" ? "Deleting its data" : "Deleted"}</Status> },
   { label: "Data is kept until", render: ({ instance }: ServiceHere) => instance?.purge_after ? new Date(instance.purge_after).toLocaleString() : "Not known", mono: true },
 ]
-
-const backupResults: Record<DatabaseBackupDTO["status"], { tone: "good" | "bad" | "running" | "off"; label: string }> = {
-  success: { tone: "good", label: "Saved" },
-  failed: { tone: "bad", label: "Failed" },
-  running: { tone: "running", label: "Running" },
-  queued: { tone: "off", label: "Waiting" },
-  cancelled: { tone: "off", label: "Cancelled" },
-  deleting: { tone: "off", label: "Deleting" },
-}
-
-function LastBackup({ instanceID, href }: { instanceID: string; href: string }) {
-  const { data, isError } = useQuery({ queryKey: ["database-backups", instanceID], queryFn: ({ signal }) => api.databaseBackups(instanceID, signal), refetchInterval: 60_000 })
-  if (!data) return isError ? "Could not load" : "Loading"
-  const last = [...data.backups].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0]
-  if (!last) return <Link to={href} className={textLink}>None yet</Link>
-  const { tone, label } = backupResults[last.status]
-  return (
-    <Link to={href} className={`${textLink} inline-flex items-center gap-2 whitespace-nowrap`}>
-      <Status tone={tone}>{label}</Status>
-      <span className="font-mono text-small font-normal text-muted-foreground"><When at={last.created_at} /></span>
-    </Link>
-  )
-}
 
 function usedBy({ detail, instance, names }: ServiceHere) {
   if (!detail) return "Could not load"

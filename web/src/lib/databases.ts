@@ -1,7 +1,26 @@
-import type { DatabaseBackupDTO, DatabaseInstanceDTO, DatabaseOperationDTO } from "@/api"
+import type { DatabaseBackupDTO, DatabaseEngineDTO, DatabaseInstanceDTO, DatabaseOperationDTO } from "@/api"
 import type { Tone } from "@/components/status"
 
 type Pill = { tone: Tone; label: string }
+
+type Engine = DatabaseEngineDTO["id"]
+
+const engineNames: Record<Engine, string> = { postgresql: "PostgreSQL", mysql: "MySQL", mariadb: "MariaDB", mongodb: "MongoDB", redis: "Redis", valkey: "Valkey" }
+
+export function engineName(engine = "") {
+  return engineNames[engine as Engine] ?? (engine || "Database")
+}
+
+/** Where the browser keeps the public address of a new database until you have seen it. */
+export function initialAccessKey(serviceID: string) {
+  return `hostforge:initial-database-credentials:${serviceID}`
+}
+
+/** The private URL without its password. The server builds the real one. */
+export function hiddenURL(engine: string, user: string, host: string, name = "") {
+  const scheme = { mariadb: "mysql", valkey: "redis" }[engine] ?? engine
+  return `${scheme}://${user}:••••••••@${host}${name && `/${name}`}`
+}
 
 /** The jobs that change whether a database can be used: the pill, and the title of the progress. */
 const changes: Record<string, { pill: string; title: string }> = {
@@ -48,7 +67,7 @@ const instancePills: Record<DatabaseInstanceDTO["status"], Pill> = {
 const backupPills: Record<DatabaseBackupDTO["status"], Pill> = {
   queued: { tone: "running", label: "Waiting" },
   running: { tone: "running", label: "Backing up" },
-  success: { tone: "good", label: "Done" },
+  success: { tone: "good", label: "Saved" },
   failed: { tone: "bad", label: "Failed" },
   cancelled: { tone: "off", label: "Cancelled" },
   deleting: { tone: "running", label: "Deleting" },
@@ -65,6 +84,22 @@ export function databasePill(status: DatabaseInstanceDTO["status"]) {
 
 export function backupPill(status: DatabaseBackupDTO["status"]) {
   return backupPills[status]
+}
+
+export function isWorking({ status }: DatabaseOperationDTO) {
+  return status === "queued" || status === "running"
+}
+
+/** The jobs of one environment, newest first. A job without an instance is for all of them. */
+export function databaseJobs(operations: readonly DatabaseOperationDTO[], instanceID: string) {
+  return operations
+    .filter(({ database_instance_id: id }) => !id || id === instanceID)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+}
+
+/** The job that runs. Without one, the job that has waited longest, because it runs next. */
+export function currentJob(jobs: readonly DatabaseOperationDTO[]) {
+  return jobs.find(({ status }) => status === "running") ?? jobs.filter(({ status }) => status === "queued").at(-1)
 }
 
 export function databaseJobTitle({ operation_type }: DatabaseOperationDTO) {

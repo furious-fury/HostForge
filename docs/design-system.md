@@ -196,7 +196,7 @@ Icons are Iconsax, from the `iconsax-reactjs` package. Import them from `web/src
 - Buttons start with a verb. Menu items are nouns.
 - Relative time in lists ("3m ago"). Exact time on hover and on detail pages.
 - Error text is "what happened, then what to do". Do not show an error code alone.
-- Secrets are never shown again after they are saved. Offer "Replace". The one exception that exists today is the password for outside database access.
+- Secrets are never shown again after they are saved. Offer "Replace". The one exception is the password in a database URL. It is hidden until you choose Show or Copy.
 
 Use these names, and no others:
 
