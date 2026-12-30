@@ -21,7 +21,7 @@ The [environment file](/docs/environment-variables) gives the first value of the
 
 ## Address
 
-This tab shows the address of the dashboard and the names that your apps get. Without your own domain, both use a free `sslip.io` address. [Domains and Caddy](/docs/domains-and-caddy) explains its limits.
+This tab shows the address of the dashboard and the names that your apps get. Without your own domain, both use a free `sslip.io` address. [Domains](/docs/domains-and-caddy) explains its limits.
 
 To use your own domain:
 

@@ -1,27 +1,50 @@
 ---
-title: Deployments and cutover
-description: Service-environment release lifecycle, cancellation, rollback, and failure behavior.
+title: Deployments
+description: The five steps of a deploy, what visitors notice, and how to go back.
 slug: deployments-and-cutover
 group: Concepts
 order: 11
 ---
 
-## Lifecycle
+## What starts a deploy
 
-- `QUEUED`: accepted and cancellable.
-- `BUILDING`: cloning, planning, building, starting, or health-checking; cancellation remains available.
-- `SUCCESS`: healthy and promoted to the service environment's active release.
-- `FAILED`: a material stage failed; the previous active release remains selected.
-- `CANCELLED`: the operator cancelled a queued/building attempt.
+- A push to the branch, when **Automatic deploy** is on.
+- The **Deploy** button, which takes the newest commit of the branch.
+- **Deploy again** or **Roll back** on an earlier deployment.
 
-Every deployment records its service, environment, trigger, actor, exact commit, stages, builder metadata, and optional rollback source.
+Two deploys can run at the same time, and others wait. One app in one environment has only one at a time. You can change the number in [Settings](/docs/settings#general).
 
-## Cutover guarantees
+## The five steps
 
-The previous active container remains running while the candidate builds and passes health checks. HostForge then promotes the candidate and asks Caddy to switch its routes in the background. A Caddy problem does not fail the deployment; HostForge retries the switch.
+1. **Get code.** HostForge gets the exact commit.
+2. **Build.** It builds the image from the code.
+3. **Start.** The new version starts beside the old one, with its variables.
+4. **Health check.** The new version must answer on its health check path.
+5. **Go live.** Caddy sends visitors to the new version.
 
-HostForge removes the previous container only after Caddy has stopped routing to it, plus a few seconds for requests already in progress. Both containers run during that time. If Caddy keeps rejecting the new configuration, the previous container keeps serving visitors.
+The page shows the log while it runs. You can close the page: the deploy goes on. **Cancel deploy** stops it, and the old version keeps running.
 
-Redeploy creates a new deployment for the same exact commit. Rollback accepts a successful historical deployment and creates a new auditable deployment referencing it; history is never rewritten.
+## What visitors notice
 
-Build and runtime logs support authenticated catch-up and live WebSocket streaming. Navigating away does not cancel a deployment.
+Nothing. The old version keeps running until Caddy has switched and open requests had a few seconds to finish. If any step fails, the new version is thrown away and the old one stays.
+
+## States
+
+| State | Meaning |
+|---|---|
+| Waiting | In line behind other deploys |
+| Deploying | One of the five steps runs |
+| Live | Visitors see this version now |
+| Deployed | It worked, and a newer version replaced it |
+| Failed | A step failed. The page says which one and why |
+| Cancelled | You stopped it |
+
+## Go back to an earlier version
+
+Open the deployment that worked and choose **Roll back to this version**. HostForge builds that commit again and puts it live, as a new deployment. It uses the variables that you have now, and it does not change your database.
+
+## When a deploy fails
+
+- **Get code.** Check that HostForge may read the repository in [Settings > Git providers](/docs/settings#git-providers).
+- **Build.** The last lines of the log have the reason. Too little free disk also stops here: the build needs 10 GB free.
+- **Start or Health check.** The app crashed or did not answer. Check that it listens on `PORT`, that its variables are there, and that the health check path answers.

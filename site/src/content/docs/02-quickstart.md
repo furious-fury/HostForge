@@ -1,36 +1,33 @@
 ---
 title: Quickstart
-description: Deploy your first app, or run HostForge on your own computer.
+description: From a new server to your first live app.
 slug: quickstart
 group: Getting Started
 order: 3
 ---
 
-## First deployment
+You need a server with HostForge on it. If you do not have one yet, start with [Installation](/docs/installation).
 
-1. On a server, open the address that the installer printed and sign in with the password below it. While you develop, sign in with `HOSTFORGE_API_TOKEN`.
-2. Follow the setup: choose an address for the dashboard, connect GitHub, and deploy your first app. The steps below do the same by hand.
-3. Create a project. It gets a production and a staging environment.
-4. Add an app: choose its repository and the branch for each environment, and check the build settings.
-5. Deploy it and follow the live log.
-6. Add variables and domains on the page of the app.
+## Your first app
 
-## Local development
+1. Open the address that the installer printed, and sign in with the password below it.
+2. **Address.** Take the free address, or use your own domain. You can change it later.
+3. **GitHub.** HostForge creates a GitHub App for you. Choose which repositories it may read.
+4. **First app.** Pick a repository and a branch, and deploy. The page shows the build while it runs.
 
-1. Copy `scripts/hostforge-server.env.example` to an untracked environment file and set its required values.
-2. Start Docker, BuildKit, and Caddy.
-3. Install and verify the pinned Railpack helper.
-4. Build or start the UI:
+When it is done, the page shows the address of your app.
 
-```bash
-npm --prefix web install
-npm --prefix web run dev
-```
+If the deploy fails, the page says why. You can add variables there and try again.
 
-5. Start the server in another terminal:
+## Then
 
-```bash
-go run ./cmd/server -data-dir ./.hostforge -listen 127.0.0.1:8080
-```
+- **Push to the branch.** HostForge deploys it by itself.
+- **[Add a database](/docs/databases-and-backups)** and copy its internal URL into a variable of your app.
+- **[Add your own domain](/docs/domains-and-caddy)** to the app.
+- **[Link your GitHub account](/docs/settings#access)** to sign in without the password.
 
-Vite proxies `/api`, `/auth`, and `/hooks` to the Go server.
+## Add another app
+
+1. Choose **New project**, or open a project that you have.
+2. Choose **Add a service**, then the app.
+3. Pick the repository and the branch, check the [build settings](/docs/apps-and-variables), and deploy.

@@ -6,29 +6,25 @@ group: Getting Started
 order: 2
 ---
 
+## Before you start
+
+- A server with **Ubuntu 24.04** that has nothing else on it, and root access.
+- Ports 80, 443 and 5432 free. The firewall of your provider must allow 80 and 443.
+- More than 10 GB of free disk. HostForge does not start a deploy with less.
+
 ## Install
 
-On a fresh Ubuntu 24.04 host, as root:
+Run this on the server:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash
 ```
 
-This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest HostForge release: a checksum-verified prebuilt binary and UI. Nothing is compiled on your server, so it needs neither the Go nor the Node toolchain. It asks no questions. At the end it prints the address and a password. Keep the password, because HostForge cannot show it again. If you lose it, see [Locked out](#locked-out).
+It installs Docker, BuildKit, Railpack, Caddy and the newest HostForge, and asks no questions. At the end it prints the address of the dashboard and a password.
 
-Pin a specific release instead of the latest:
+**Keep the password.** HostForge cannot show it again. If you lose it, see [Locked out](#locked-out).
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo HOSTFORGE_VERSION=v0.10.0 bash
-```
-
-## Prerequisites
-
-The bootstrapper installs everything it needs. It expects:
-
-- Ubuntu 24.04
-- Root access
-- Ports 80, 443, and 5432 free
+Next: [Quickstart](/docs/quickstart).
 
 ## Locked out
 
@@ -50,29 +46,29 @@ sudo hostforge update
 
 It installs the newest release and restarts HostForge. Your apps keep running. Reload the dashboard when it is done.
 
-## Installing from source
+To install a certain version, for example to go back, name it:
 
-To run unreleased code — testing a branch, or developing against a real host — install from source instead. This mode clones the repository and builds on the server, so it also installs Go, Node.js, and git:
+```bash
+sudo HOSTFORGE_VERSION=v0.10.0 hostforge update
+```
+
+Going back can also need the copy of the database that HostForge made before the update. The [update runbook](https://github.com/furious-fury/HostForge/blob/main/docs/vps-update.md) explains how.
+
+## Uninstall
+
+```bash
+cd /opt/hostforge
+sudo ./scripts/uninstall.sh --yes
+```
+
+This removes HostForge, its data, and the containers of every app and database. The volumes with the data of your databases stay, and the script prints their names. Add `--keep-data` to install again later and carry on where you stopped.
+
+## Install unreleased code
+
+To try the newest code instead of a release, build it on the server. This also installs Go, Node.js and Git:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash -s -- --from-source
 ```
 
-To install into an existing checkout directly, `scripts/install.sh --with-systemd` builds from that tree, and `--download-release` installs a published build into it instead.
-
-The installer places binaries under `/usr/local/bin` by default. The systemd option creates the `hostforge` user, `/var/lib/hostforge`, `/etc/hostforge/hostforge.env`, and `hostforge-server.service`.
-
-## Required configuration
-
-The one-line installer does all of this for you. For any other way to install, set the management/session/webhook secrets and writable data directory in the environment file. The active builder also requires:
-
-```bash
-HOSTFORGE_RAILPACK_ENABLED=true
-HOSTFORGE_RAILPACK_BIN=/usr/local/bin/railpack
-HOSTFORGE_RAILPACK_VERSION=v0.23.0
-HOSTFORGE_RAILPACK_FRONTEND_IMAGE=ghcr.io/railwayapp/railpack-frontend@sha256:<digest>
-HOSTFORGE_BUILDKIT_BIN=/usr/local/bin/buildctl
-HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock
-```
-
-The frontend image must use an immutable digest. Configure Caddy's root file to import HostForge's generated route fragment, then start `hostforge-server`.
+To work on HostForge on your own computer, see [the development guide](https://github.com/furious-fury/HostForge/blob/main/docs/development.md).
