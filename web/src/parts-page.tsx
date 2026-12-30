@@ -33,7 +33,7 @@ const swatches = ["bg-background", "bg-sidebar", "bg-tray", "bg-card", "bg-muted
 const menu: MenuGroup[] = [
   { label: "Workspace", items: [
     { label: "Overview", href: "#overview", icon: HouseIcon },
-    { label: "Applications", href: "#applications", icon: SquaresFourIcon },
+    { label: "Projects", href: "#projects", icon: SquaresFourIcon },
     { label: "Databases", href: "#databases", icon: DatabaseIcon },
     { label: "Domains", href: "#domains", icon: GlobeIcon },
   ] },

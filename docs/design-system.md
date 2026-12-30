@@ -152,7 +152,7 @@ They are in `web/src/components`.
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |
 | **Load error** | What could not load, a Retry button, and the request ID to copy when there is one. |
 | **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
-| **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every app, service and setting. |
+| **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every project, service and setting. |
 
 Icons come from Phosphor. Do not mix icon sets. Do not use emoji.
 
@@ -173,13 +173,25 @@ Icons come from Phosphor. Do not mix icon sets. Do not use emoji.
 - Error text is "what happened, then what to do". Do not show an error code alone.
 - Secrets are never shown again after they are saved. Offer "Replace". The one exception that exists today is the password for outside database access.
 
+Use these names, and no others:
+
+| Name | Meaning | Example |
+|---|---|---|
+| **Project** | The box that holds everything for one product | Shop |
+| **Environment** | One copy of the project | Production, Staging |
+| **Service** | Anything that runs in a project: an app or a database | web, orders-db |
+| **App** | A service built from a repository | web |
+| **Database** | A service that keeps data | orders-db |
+
+The API and the code call a project an `application`. That word stays out of the screens.
+
 ## 8. Phone
 
 Every screen must work at 390 px with no sideways page scroll. Sideways scroll inside a table, log or tab row is fine.
 
-- **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the applications list.
+- **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the projects list.
 - **Works on the phone:** everything else.
-- The bottom bar has four items: Overview, Apps, Activity and More. More opens the full menu.
+- The bottom bar has four items: Overview, Projects, Activity and More. More opens the full menu.
 
 ## 9. Access
 

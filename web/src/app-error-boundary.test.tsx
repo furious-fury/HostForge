@@ -12,7 +12,7 @@ function RouteContent() {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe("route-aware application error boundary", () => {
+describe("route-aware project error boundary", () => {
   it("recovers when navigation leaves a failed screen", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined)
     const router = createMemoryRouter([{

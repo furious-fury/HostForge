@@ -66,7 +66,7 @@ export function ServiceLogs({ applicationID, service }: { applicationID: string;
     if (!streaming || query || !logViewport.current) return
     logViewport.current.scrollTop = logViewport.current.scrollHeight
   }, [text, streaming, query])
-  const base = "/applications/" + applicationID + "/services/" + service
+  const base = "/projects/" + applicationID + "/services/" + service
   function download() {
     const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
     const anchor = document.createElement("a")
@@ -92,7 +92,7 @@ export function ServiceMetrics({ applicationID, service }: { applicationID: stri
   const environment = environments.find((item) => item.name === environmentName) || environments[0]
   const points = range === "15 minutes" ? 90 : range === "2 hours" ? 720 : 360
   const metricsQuery = useQuery({ queryKey: queryKeys.serviceMetrics(service, environment?.id || "", points), queryFn: ({ signal }) => api.serviceMetrics(service, environment.id, points, signal), enabled: Boolean(environment), refetchInterval: 10000, retry: false })
-  const base = "/applications/" + applicationID + "/services/" + service
+  const base = "/projects/" + applicationID + "/services/" + service
   if (applicationQuery.isPending) return <OperationLoading />
   if (applicationQuery.isError) return <OperationError title="Service metrics could not be loaded" retry={() => applicationQuery.refetch()} />
   if (!environment) return <main className="mx-auto w-full max-w-[1600px] px-4 py-12"><StateCard title="No environments available" description="Create an environment before collecting service metrics." /></main>
@@ -175,7 +175,7 @@ export function EnvironmentScreen({ scope, applicationID, service = "" }: { scop
   if (applicationQuery.isPending) return <OperationLoading />
   if (applicationQuery.isError) return <OperationError title="Environment configuration could not be loaded" retry={() => applicationQuery.refetch()} />
   if (!environment) return <main className="mx-auto w-full max-w-[1600px] px-4 py-12"><StateCard title="No environments available" description="Create an environment before managing variables." /></main>
-  const base = scope === "application" ? "/applications/" + applicationID : "/applications/" + applicationID + "/services/" + service
+  const base = scope === "application" ? "/projects/" + applicationID : "/projects/" + applicationID + "/services/" + service
   const variables = variablesQuery.data?.variables || []
   const replacing = variables.some((item) => item.key === key.trim().toUpperCase())
   function changeEnvironment(next: string) {
@@ -223,7 +223,7 @@ export function EnvironmentScreen({ scope, applicationID, service = "" }: { scop
     {importMessage && <div className={`mb-5 rounded-xl border p-4 text-xs ${importMutation.isError || importMessage.startsWith("Import rejected") ? "border-destructive/30 bg-destructive/5 text-destructive" : "bg-card text-muted-foreground"}`}>{importMutation.isError ? importMutation.error.message : importMessage}{importEntries.length > 0 && <ConfirmationAction title={`Import ${importEntries.length} encrypted variables?`} description="Existing keys will be replaced. Secret values will be encrypted and never returned by the server." confirmLabel="Import variables" onConfirm={() => importMutation.mutateAsync()} trigger={<Button className="ml-4" size="sm" disabled={importMutation.isPending}>{importMutation.isPending ? "Importing..." : "Confirm import"}</Button>} />}</div>}
     {adding && environment && <Panel title="Add or replace variable" subtitle="Values are encrypted and never returned by the API"><form className="grid gap-4 p-5 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (!replacing) upsertMutation.mutate() }}><Field label="Key"><Input value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} placeholder="DATABASE_URL" autoComplete="off" /></Field><Field label="Secret value"><Input type="password" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Enter a new value" autoComplete="new-password" /></Field>{replacing ? <ConfirmationAction title={`Replace ${key}?`} description="The previous secret cannot be recovered. Running containers keep it until the next deployment." confirmLabel="Replace secret" onConfirm={() => upsertMutation.mutateAsync()} trigger={<Button type="button" disabled={!value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Replace variable"}</Button>} /> : <Button type="submit" disabled={!key.trim() || !value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Save variable"}</Button>}</form>{upsertMutation.isError && <p className="border-t px-5 py-3 text-xs text-destructive">{upsertMutation.error.message}</p>}</Panel>}
     <section className={`overflow-hidden rounded-xl border bg-card ${adding ? "mt-5" : ""}`}><header className="flex items-center gap-3 border-b bg-muted/70 px-5 py-4"><BracketsCurlyIcon size={17} /><div><h2 className="text-sm font-semibold">{scope === "application" ? "Shared variables" : "Service overrides"}</h2><p className="mt-0.5 text-xs text-muted-foreground">Only masked secret metadata is visible.</p></div><span className="ml-auto text-xs text-muted-foreground">{variables.length} variables</span></header>
-      {variablesQuery.isPending ? <div className="animate-pulse p-6"><div className="h-32 rounded bg-muted" /></div> : variablesQuery.isError ? <div className="p-8 text-center"><p className="text-sm font-semibold">Variables could not be loaded</p><Button className="mt-4" variant="outline" onClick={() => variablesQuery.refetch()}>Retry</Button></div> : variables.length ? <div className="overflow-x-auto"><Table className="w-full min-w-[720px]"><TableHeader><TableRow><TableHead>Key</TableHead><TableHead>Stored value</TableHead><TableHead>Scope</TableHead><TableHead>Last updated</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{variables.map((variable) => <TableRow key={variable.id}><TableCell className="font-mono text-xs font-semibold">{variable.key}</TableCell><TableCell className="font-mono text-xs text-muted-foreground">******** ({variable.value_last4 || "hidden"})</TableCell><TableCell><Badge variant="secondary">{variable.service_id ? "Service override" : "Application"}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{new Date(variable.updated_at).toLocaleString()}</TableCell><TableCell className="text-right"><ConfirmationAction title={"Delete " + variable.key + "?"} description="Running containers retain the previous value until redeployed." confirmLabel="Delete variable" destructive onConfirm={() => deleteMutation.mutateAsync(variable.id)} trigger={<Button variant="ghost" size="icon" aria-label={"Delete " + variable.key}><TrashIcon /></Button>} /></TableCell></TableRow>)}</TableBody></Table></div> : <div className="px-6 py-14 text-center"><KeyIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">No variables in this scope</p></div>}
+      {variablesQuery.isPending ? <div className="animate-pulse p-6"><div className="h-32 rounded bg-muted" /></div> : variablesQuery.isError ? <div className="p-8 text-center"><p className="text-sm font-semibold">Variables could not be loaded</p><Button className="mt-4" variant="outline" onClick={() => variablesQuery.refetch()}>Retry</Button></div> : variables.length ? <div className="overflow-x-auto"><Table className="w-full min-w-[720px]"><TableHeader><TableRow><TableHead>Key</TableHead><TableHead>Stored value</TableHead><TableHead>Scope</TableHead><TableHead>Last updated</TableHead><TableHead className="text-right">Actions</TableHead></TableRow></TableHeader><TableBody>{variables.map((variable) => <TableRow key={variable.id}><TableCell className="font-mono text-xs font-semibold">{variable.key}</TableCell><TableCell className="font-mono text-xs text-muted-foreground">******** ({variable.value_last4 || "hidden"})</TableCell><TableCell><Badge variant="secondary">{variable.service_id ? "Service override" : "Project"}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{new Date(variable.updated_at).toLocaleString()}</TableCell><TableCell className="text-right"><ConfirmationAction title={"Delete " + variable.key + "?"} description="Running containers retain the previous value until redeployed." confirmLabel="Delete variable" destructive onConfirm={() => deleteMutation.mutateAsync(variable.id)} trigger={<Button variant="ghost" size="icon" aria-label={"Delete " + variable.key}><TrashIcon /></Button>} /></TableCell></TableRow>)}</TableBody></Table></div> : <div className="px-6 py-14 text-center"><KeyIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">No variables in this scope</p></div>}
     </section>
   </main>
 }
@@ -273,7 +273,7 @@ export function DomainsScreen({ scope, applicationID, service = "" }: { scope: "
   if (applicationQuery.isPending) return <OperationLoading />
   if (applicationQuery.isError) return <OperationError title="Domains could not be loaded" retry={() => applicationQuery.refetch()} />
   if (!environment) return <main className="mx-auto w-full max-w-[1600px] px-4 py-12"><StateCard title="No environments available" description="Create an environment before configuring domains." /></main>
-  const base = scope === "application" ? "/applications/" + applicationID : "/applications/" + applicationID + "/services/" + service
+  const base = scope === "application" ? "/projects/" + applicationID : "/projects/" + applicationID + "/services/" + service
   const domains = domainsQuery.data?.domains || []
   const customDomains = domains.filter((domain) => domain.kind !== "platform")
   const guidance = domainsQuery.data?.dns_guidance
@@ -349,7 +349,7 @@ function OperationLoading() {
 }
 
 function OperationError({ title, retry }: { title: string; retry: () => unknown }) {
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8"><StateCard title={title} description="The server did not return the required application or service data." retry={retry} /></main>
+  return <main className="mx-auto w-full max-w-[1600px] px-4 py-12 sm:px-6 lg:px-8"><StateCard title={title} description="The server did not return the required project or service data." retry={retry} /></main>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <label className="block"><span className="mb-2 block text-xs font-semibold">{label}</span>{children}</label> }

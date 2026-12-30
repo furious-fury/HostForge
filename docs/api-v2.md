@@ -14,6 +14,8 @@ Collection fields are always JSON arrays. Empty applications, services, deployme
 
 ## Applications, environments, and services
 
+The dashboard calls an application a **project**, and a service of type `application` an **app**. The API keeps the older names.
+
 - `GET|POST /api/applications`
 - `GET|PATCH|DELETE /api/applications/:applicationID`
 - `GET|POST /api/applications/:applicationID/environments`

@@ -83,7 +83,7 @@ function renderApp(path: string) {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe("application shell with a newly created empty application", () => {
+describe("project shell with a newly created empty project", () => {
   it("renders the overview", async () => {
     const user = userEvent.setup()
     mockShellAPI()
@@ -112,7 +112,7 @@ describe("application shell with a newly created empty application", () => {
     expect(api.hostHistory).toHaveBeenCalledWith(60, expect.any(AbortSignal))
   })
 
-  it("uses database engine icons in the application overview service list", async () => {
+  it("uses database engine icons in the project overview service list", async () => {
     mockShellAPI()
     const databaseService: ServiceDTO = {
       ...service,
@@ -126,7 +126,7 @@ describe("application shell with a newly created empty application", () => {
     }
     vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [databaseService], service_bindings: {} })
 
-    renderApp(`/applications/${application.id}`)
+    renderApp(`/projects/${application.id}`)
 
     expect(await screen.findByRole("img", { name: "PostgreSQL database icon" })).toHaveAttribute("src", "/db/postgresql.png")
     expect(screen.getByText("HostForge managed database")).toBeInTheDocument()
@@ -135,22 +135,22 @@ describe("application shell with a newly created empty application", () => {
   it("renders the add-service GitHub prerequisite state", async () => {
 	const user = userEvent.setup()
     mockShellAPI()
-    renderApp(`/applications/${application.id}/services/new`)
-	await user.click(await screen.findByRole("button", { name: /application service/i }))
+    renderApp(`/projects/${application.id}/services/new`)
+	await user.click(await screen.findByRole("button", { name: /configure app/i }))
     expect(await screen.findByText("No active GitHub installation")).toBeInTheDocument()
     const breadcrumbs = screen.getByRole("navigation", { name: "Breadcrumb" })
-    expect(breadcrumbs).toHaveTextContent("Applications")
+    expect(breadcrumbs).toHaveTextContent("Projects")
     expect(breadcrumbs).toHaveTextContent("Services")
     expect(breadcrumbs).toHaveTextContent("New service")
     expect(breadcrumbs.closest("header")).toBeNull()
   })
 
-  it("offers operational application filters instead of raw deployment states", async () => {
+  it("offers operational project filters instead of raw deployment states", async () => {
     const user = userEvent.setup()
     mockShellAPI()
-    renderApp("/applications")
+    renderApp("/projects")
 
-    expect(await screen.findByRole("heading", { name: "Applications" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument()
     for (const label of ["Production live", "Staging only", "Needs attention", "Setup needed", "Archived"]) {
       expect(screen.getByRole("button", { name: label })).toBeInTheDocument()
     }
@@ -161,23 +161,23 @@ describe("application shell with a newly created empty application", () => {
     expect(screen.getByRole("link", { name: /test/i })).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Production live" }))
-    expect(screen.getByText("No applications match this view")).toBeInTheDocument()
-    expect(screen.getByText("You do not currently have any applications in the production live category.")).toBeInTheDocument()
-    expect(screen.queryByText("Create your first application")).not.toBeInTheDocument()
+    expect(screen.getByText("No projects match this view")).toBeInTheDocument()
+    expect(screen.getByText("You do not currently have any projects in the production live category.")).toBeInTheDocument()
+    expect(screen.queryByText("Create your first project")).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: "View all applications" }))
+    await user.click(screen.getByRole("button", { name: "View all projects" }))
     expect(screen.getByRole("link", { name: /test/i })).toBeInTheDocument()
   })
 
   it.each([
-    ["Deployments", `/applications/${application.id}/deployments`],
-    ["Settings", `/applications/${application.id}/settings`],
-  ])("keeps application navigation visible on %s", async (activeTab, path) => {
+    ["Deployments", `/projects/${application.id}/deployments`],
+    ["Settings", `/projects/${application.id}/settings`],
+  ])("keeps project navigation visible on %s", async (activeTab, path) => {
     mockShellAPI()
     renderApp(path)
 
-    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Application settings" : "Deployments" })).toBeInTheDocument()
-    const tabs = screen.getByRole("navigation", { name: "Application navigation" })
+    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Project settings" : "Deployments" })).toBeInTheDocument()
+    const tabs = screen.getByRole("navigation", { name: "Project navigation" })
     for (const label of ["Overview", "Services", "Deployments", "Domains", "Environment", "Activity", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
@@ -185,8 +185,8 @@ describe("application shell with a newly created empty application", () => {
   })
 
   it.each([
-    ["Deployments", `/applications/${application.id}/services/${service.id}/deployments`],
-    ["Settings", `/applications/${application.id}/services/${service.id}/settings`],
+    ["Deployments", `/projects/${application.id}/services/${service.id}/deployments`],
+    ["Settings", `/projects/${application.id}/services/${service.id}/settings`],
   ])("keeps service navigation visible on %s", async (activeTab, path) => {
     mockShellAPI()
     renderApp(path)
