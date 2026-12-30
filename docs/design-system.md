@@ -36,7 +36,7 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 | `muted-foreground` | Soft text | `#64625d` | `#aba8a1` |
 | `border` | Lines | `#e2e0da` | `#363533` |
 | `button` | Fill of a second-choice button | `#ffffff` | `#2f2f2d` |
-| `button-border` | Its line. In dark mode it is lighter than `border`, so the button shows on a card | `#e2e0da` | `#55534f` |
+| `button-border` | Its line. In light mode it has a contrast of 3 to 1 with the page, because the button is white on white. In dark mode it is lighter than `border`, so the button shows on a card | `#8a877f` | `#55534f` |
 | `primary` | Strong neutral fill, such as a slider | `#222325` | `#f0eeea` |
 | `primary-foreground` | Text on it | `#ffffff` | `#17181a` |
 | `overlay` | Shade behind a dialog | `foreground` at 45% | black at 60% |
