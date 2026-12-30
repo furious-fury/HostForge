@@ -115,6 +115,28 @@ describe("project shell with a newly created empty project", () => {
     expect(await screen.findByText("Server healthy")).toBeInTheDocument()
   })
 
+  it("says nothing about updates when this is the newest release", async () => {
+    mockShellAPI()
+    renderApp("/projects")
+    await screen.findByText("Server healthy")
+    expect(screen.queryByRole("button", { name: /Update available/ })).not.toBeInTheDocument()
+  })
+
+  it("shows how to update when a newer release exists, also in the folded menu", async () => {
+    const user = userEvent.setup()
+    mockShellAPI()
+    vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v0.9.8", checks: [], update: { version: "v0.9.9", url: "https://example.com/notes" } })
+    renderApp("/projects")
+    await screen.findByRole("button", { name: "Update available, v0.9.9" })
+    await user.click(screen.getByRole("button", { name: "Fold the menu" }))
+    await user.click(screen.getByRole("button", { name: "Update available, v0.9.9" }))
+
+    const dialog = screen.getByRole("dialog", { name: "Update to v0.9.9" })
+    expect(within(dialog).getByText("sudo hostforge update")).toBeInTheDocument()
+    expect(within(dialog).getByText(/This server has v0.9.8/)).toBeInTheDocument()
+    expect(within(dialog).getByRole("link", { name: "What is new" })).toHaveAttribute("href", "https://example.com/notes")
+  })
+
   it("opens the full menu from More on a phone and closes it after a choice", async () => {
     const user = userEvent.setup()
     mockShellAPI()

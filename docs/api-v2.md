@@ -16,7 +16,7 @@ Collection fields are always JSON arrays. Empty applications, services, deployme
 - `DELETE /api/access/sessions` (every session except this one) and `DELETE /api/access/sessions/:sessionID`
 - `GET|PATCH /api/onboarding` (a change has one of `platform_domain`, `free_address: true` for the sslip.io address of the dashboard, or `finished: true` to end the setup. The first live app also ends it)
 - `GET /api/github/webhook` (`state` is `reached`, `failed` with the reason of GitHub, `unknown`, or `local` for a computer that GitHub cannot reach)
-- `GET /api/system/status`
+- `GET /api/system/status`. `update` is `null`, or the newest release (`version`, `url`) when it is newer than this server.
 - `GET /api/system/host/snapshot`
 - `GET /api/system/host/history?points=120`
 

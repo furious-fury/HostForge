@@ -40,6 +40,7 @@ import (
 	"github.com/furious-fury/HostForge/internal/repository"
 	"github.com/furious-fury/HostForge/internal/reqctx"
 	"github.com/furious-fury/HostForge/internal/services"
+	"github.com/furious-fury/HostForge/internal/updates"
 	"github.com/furious-fury/HostForge/internal/version"
 	"github.com/furious-fury/HostForge/internal/workers"
 	"github.com/moby/moby/client"
@@ -230,6 +231,8 @@ func runServer(log *slog.Logger, args []string) int {
 	hostSampler := hostmetrics.NewSampler(hostmetrics.IntervalFromEnv(5000), hostmetrics.CapacityFromEnv(360), hostReader)
 	hostSampler.Start(shutdownCtx)
 	startMinuteHistory(shutdownCtx, log, store, hostSampler)
+	updateChecker := updates.New(log, version.String())
+	updateChecker.Start(shutdownCtx)
 
 	// HOSTFORGE_ENV_ENCRYPTION_KEY presence was already checked above; construct
 	// the sealer and confirm it's the same key that sealed this database's
@@ -264,6 +267,7 @@ func runServer(log *slog.Logger, args []string) int {
 		dockerClient:    dockerClient,
 		routeNotifier:   caddyReconciler,
 		caddyReconciler: caddyReconciler,
+		updates:         updateChecker,
 	}
 
 	// Database operations run on the generic operations queue. The runtime
@@ -498,6 +502,8 @@ type server struct {
 	deployRuntime *workers.Runtime
 	// githubSignIn holds other addresses for GitHub in tests. Empty means GitHub.
 	githubSignIn githubapp.SignIn
+	// updates knows if a newer release exists. A nil one knows of none.
+	updates *updates.Checker
 }
 
 type githubPushPayload struct {
