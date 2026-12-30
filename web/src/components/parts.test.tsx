@@ -67,6 +67,17 @@ it("searches a log and says when nothing matches", async () => {
   expect(log).toHaveTextContent('No line contains "error 42".')
 })
 
+it("wraps long log lines until you turn that off", async () => {
+  const user = userEvent.setup()
+  render(<LogView label="build log" fileName="build.log" empty="No output yet." lines={[{ id: 1, text: "a long line" }]} />)
+  const wrap = screen.getByRole("button", { name: "Wrap" })
+
+  expect(wrap).toHaveAttribute("aria-pressed", "true")
+  expect(screen.getByText("a long line")).toHaveClass("whitespace-pre-wrap")
+  await user.click(wrap)
+  expect(screen.getByText("a long line")).toHaveClass("whitespace-pre")
+})
+
 function renderDelete() {
   const onConfirm = vi.fn()
   render(<ConfirmationAction destructive trigger={<button>Open</button>} title="Delete orders?" description="The data is lost." confirmLabel="Delete" confirmationText="orders" onConfirm={onConfirm} />)
