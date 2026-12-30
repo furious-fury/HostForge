@@ -709,6 +709,13 @@ export type RequestFilter = {
   limit?: number
 }
 
+export type SessionDTO = { id: string; method: "github" | "link" | "secret"; ip: string; user_agent: string; created_at: string; last_seen_at: string; current: boolean }
+
+export type AccessDTO = { account: { login: string; linked_at: string } | null; sessions: SessionDTO[] }
+
+/** What the sign-in page can offer. It is public, so it names nobody. */
+export type SignInMethodsDTO = { github: boolean; secret: boolean; github_knows_address: boolean; setup_finished: boolean }
+
 export const api = {
   session: (signal?: AbortSignal) => apiRequest<{ authenticated: boolean }>("/auth/session", { signal }),
   login: (token: string) =>
@@ -717,6 +724,14 @@ export const api = {
       headers: { Authorization: `Bearer ${token.trim()}` },
     }),
   logout: () => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "DELETE" }),
+  signInMethods: (address: string, signal?: AbortSignal) => apiRequest<SignInMethodsDTO>("/auth/methods?address=" + encodeURIComponent(address), { signal }),
+  useSignInLink: (code: string) => apiRequest<{ authenticated: boolean }>("/auth/session", { method: "POST", body: JSON.stringify({ code }) }),
+  startGitHubSignIn: (input: { link: boolean; choose_account: boolean }) => apiRequest<{ url: string }>("/auth/github", { method: "POST", body: JSON.stringify(input) }),
+  finishGitHubSignIn: (code: string, state: string) => apiRequest<{ status: "ok" }>("/auth/github/callback", { method: "POST", body: JSON.stringify({ code, state }) }),
+  access: (signal?: AbortSignal) => apiRequest<AccessDTO>("/api/access", { signal }),
+  createSignInCode: () => apiRequest<{ code: string }>("/api/access/link", { method: "POST" }),
+  endSession: (id: string) => apiRequest<{ status: "ok" }>("/api/access/sessions/" + encodeURIComponent(id), { method: "DELETE" }),
+  endOtherSessions: () => apiRequest<{ status: "ok" }>("/api/access/sessions", { method: "DELETE" }),
   onboarding: (signal?: AbortSignal) => apiRequest<{ onboarding: OnboardingDTO }>("/api/onboarding", { signal }),
   useFreeAddress: () => apiRequest<{ status: "ok"; address: string }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ free_address: true }) }),
   finishSetup: () => apiRequest<{ status: "ok" }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ finished: true }) }),
@@ -1017,6 +1032,8 @@ export const api = {
 
 export const queryKeys = {
   session: ["session"] as const,
+  signInMethods: ["sign-in-methods"] as const,
+  access: ["access"] as const,
   onboarding: ["onboarding"] as const,
   systemStatus: ["system-status"] as const,
   settings: ["settings"] as const,

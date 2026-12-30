@@ -101,6 +101,7 @@ function screenAt(path: string) {
   if (path === "/settings") return <SettingsScreen tab="General" />
   if (path === "/settings/address") return <SettingsScreen tab="Address" />
   if (path === "/settings/git") return <SettingsScreen tab="Git providers" />
+  if (path === "/settings/access") return <SettingsScreen tab="Access" />
   if (path === "/health") return <HealthScreen />
   if (path === "/domains") return <DomainsScreen />
   if (path === "/backups") return <BackupsScreen />

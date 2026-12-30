@@ -76,7 +76,7 @@ function finishedWork({ message }: PlatformEventDTO) {
 export function activityKind(event: PlatformEventDTO): ActivityKind {
   const type = event.event_type
   if (type === "domain") return "domains"
-  if (type === "configuration" || type === "integration") return "settings"
+  if (type === "configuration" || type === "integration" || type === "access") return "settings"
   if (/^database_(backup|restore)/.test(type) || ["backup", "restore"].includes(finishedWork(event)?.name ?? "")) return "backups"
   return type.startsWith("database") ? "databases" : "projects"
 }
@@ -96,7 +96,7 @@ export function activitySubject(event: PlatformEventDTO) {
   const { event_type: type, message, detail = "", application_name, service_name } = event
   if (message === "Platform domain changed") return detail.replace(" -> ", " → ")
   // The rest of these details is an ID, a date or the name of a branch.
-  const named = ["application", "service", "domain", "configuration", "database_backup_storage"].includes(type) || message === "Database deleted"
+  const named = ["application", "service", "domain", "configuration", "access", "database_backup_storage"].includes(type) || message === "Database deleted"
   if (!named || message === "Service environment updated" || /^[0-9a-f]{32}$/.test(detail)) return ""
   const name = type === "database_backup_storage" ? detail.replace(/:[^:]*$/, "") : detail.split(";")[0]
   return name === application_name || name === service_name ? "" : name
@@ -116,6 +116,7 @@ export function activityHref(event: PlatformEventDTO) {
   const { event_type: type, message, application_id: projectID, environment_id: environmentID, service_id: serviceID } = event
   if (type === "database_backup_storage") return "/backups"
   if (type === "integration") return "/settings/git"
+  if (type === "access") return "/settings/access"
   if (message === "Platform domain changed" || message === "Onboarding completed") return "/settings/address"
   if (message === "Server settings updated") return "/settings"
   if (message === "Caddy routes synchronized") return "/health"

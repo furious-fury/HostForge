@@ -17,6 +17,7 @@ import { When } from "@/components/when"
 import { DeploymentStatus, RunningDeployment } from "@/deployment-parts"
 import { errorText, percentText, relativeTime } from "@/lib/format"
 import { deploymentPath, textLink } from "@/lib/links"
+import { useAccess } from "@/github-account"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
 import { countServices, type ServiceRow } from "@/lib/services"
 import { hasRepositories, setupSteps } from "@/lib/setup"
@@ -51,6 +52,7 @@ export function OverviewScreen() {
       {running.map((deployment) => <RunningDeployment key={deployment.id} deployment={deployment} />)}
 
       {setup && settingUp && <SetupLine setup={setup} />}
+      {setup?.finished && <OwnerLine />}
 
       <Tray title="Services" aside={!loading && countServices(rows)}>
         {loading && !failed
@@ -96,6 +98,27 @@ function SetupLine({ setup }: { setup: OnboardingDTO }) {
         <div className="flex flex-wrap gap-2">
           <Button variant="quiet" busy={end.isPending} onClick={() => end.mutate()}>End setup</Button>
           <Button asChild><Link to="/setup">Continue</Link></Button>
+        </div>
+      </div>
+    </Tray>
+  )
+}
+
+const laterKey = "hostforge-sign-in-later"
+
+/** For a server from before the sign-in with GitHub. */
+function OwnerLine() {
+  const access = useAccess()
+  const app = useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
+  const [later, setLater] = useState(() => window.localStorage.getItem(laterKey) === "1")
+  if (later || !access.data || access.data.account || !app.data?.app.configured) return null
+  return (
+    <Tray title="New: sign in with GitHub">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
+        <p>Use your GitHub account instead of the admin secret.</p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="quiet" onClick={() => { window.localStorage.setItem(laterKey, "1"); setLater(true) }}>Not now</Button>
+          <Button asChild variant="outline"><Link to="/settings/access">Set it up</Link></Button>
         </div>
       </div>
     </Tray>

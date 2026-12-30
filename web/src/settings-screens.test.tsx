@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, within } from "@testing-library/react"
+import { cleanup, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
@@ -36,6 +36,8 @@ beforeEach(() => {
   vi.spyOn(api, "platformDNS").mockImplementation(async (domain) => ({ domain, ipv4: "203.0.113.9", dashboard: check(domain, "ok"), apps: check(`x.${domain}`, "ok") }))
   vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { address: "", address_set: false, free_address: "hostforge.203-0-113-9.sslip.io" } as OnboardingDTO })
   vi.spyOn(api, "githubApp").mockResolvedValue({ app: { configured: true, slug: "my-forge", app_id: 1 } })
+  vi.spyOn(api, "access").mockResolvedValue({ account: { login: "octo", linked_at: "" }, sessions: [] })
+  vi.spyOn(api, "createSignInCode").mockResolvedValue({ code: "c0de" })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [acme] })
 })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -58,7 +60,7 @@ it("offers the free address and your own domain when there is none", async () =>
   expect(within(screen.getByRole("region", { name: "Use your own domain" })).getByLabelText("New domain")).toBeInTheDocument()
   expect(api.platformDNS).not.toHaveBeenCalled()
   await user.click(await screen.findByRole("button", { name: "Use this address" }))
-  expect(await screen.findByRole("link", { name: "Open the new address" })).toHaveAttribute("href", "https://hostforge.203-0-113-9.sslip.io/settings/address")
+  expect(await screen.findByRole("link", { name: "Open the new address" })).toHaveAttribute("href", "https://hostforge.203-0-113-9.sslip.io/login?returnTo=%2Fsettings%2Faddress&moved=1#c0de")
 })
 
 it("changes the domain only after its DNS is right and you confirm", async () => {
@@ -80,9 +82,10 @@ it("changes the domain only after its DNS is right and you confirm", async () =>
   expect(update).not.toHaveBeenCalled()
   await user.click(dialog.getByRole("button", { name: "Change domain" }))
 
-  expect(await screen.findByRole("link", { name: "Open the new address" })).toHaveAttribute("href", "https://new.example.com/settings/address")
+  expect(await screen.findByRole("link", { name: "Open the new address" })).toHaveAttribute("href", "https://new.example.com/login?returnTo=%2Fsettings%2Faddress&moved=1#c0de")
   expect(update.mock.calls[0][0]).toBe("new.example.com")
-  // GitHub keeps the old webhook URL, so the page must say it.
+  // GitHub keeps the old addresses, so the page must say them.
+  expect(await screen.findByText("https://new.example.com/login")).toBeInTheDocument()
   expect(await screen.findByText("https://new.example.com/hooks/github")).toBeInTheDocument()
 })
 
@@ -114,6 +117,7 @@ it("disconnects GitHub only after a confirmation", async () => {
   const user = show(<SettingsScreen tab="Git providers" />)
   await user.click(await screen.findByRole("button", { name: "Disconnect" }))
   expect(remove).not.toHaveBeenCalled()
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("Signing in with GitHub stops too.")
   vi.mocked(api.githubApp).mockResolvedValue({ app: { configured: false } })
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Disconnect" }))
   expect(await screen.findByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/setup")
@@ -149,11 +153,13 @@ it("ends the sliders at what the server has, then no limit, with a warning", asy
   expect(screen.getByText(/one app can take all the memory/)).toBeInTheDocument()
 })
 
-it("keeps an odd value from the config file as a choice", async () => {
+it("keeps odd values from the config file as a choice", async () => {
   vi.mocked(api.settings).mockResolvedValue({ ...settings, server: { ...settings.server, app_memory_bytes: 700 * 1024 ** 2, session_ttl_minutes: 90 } })
   show(<SettingsScreen tab="General" />)
   expect(await slider("Memory")).toHaveAttribute("aria-valuetext", "700 MB")
-  expect(screen.getByRole("combobox", { name: "Stay signed in for" })).toHaveTextContent("90 minutes")
+  cleanup()
+  show(<SettingsScreen tab="Access" />)
+  expect(await screen.findByRole("combobox", { name: "Stay signed in for" })).toHaveTextContent("90 minutes")
 })
 
 it("keeps your change when the server refuses it", async () => {
@@ -178,6 +184,6 @@ it("shows no paths or ports", async () => {
 it("has a tab for each part", async () => {
   show(<SettingsScreen tab="Address" />)
   const tabs = within(screen.getByRole("navigation", { name: "Settings navigation" })).getAllByRole("link")
-  expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([["General", "/settings"], ["Address", "/settings/address"], ["Git providers", "/settings/git"]])
+  expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([["General", "/settings"], ["Address", "/settings/address"], ["Git providers", "/settings/git"], ["Access", "/settings/access"]])
   expect(tabs[1]).toHaveAttribute("aria-current", "page")
 })

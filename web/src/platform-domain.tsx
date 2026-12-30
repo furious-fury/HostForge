@@ -48,7 +48,8 @@ type DomainFormProps = {
   current?: string
   title: string
   action: string
-  onMoved: (domain: string) => void
+  /** The code signs this browser in at the new address, once. */
+  onMoved: (domain: string, code: string) => void
 }
 
 /** Your own domain for the dashboard and the apps: its two DNS records, then the move. */
@@ -65,9 +66,13 @@ export function DomainForm({ current, title, action, onMoved }: DomainFormProps)
   const checkError = checked === next && dns.error instanceof APIError ? changeErrors[dns.error.code] ?? errorText(dns.error) : undefined
 
   const change = useMutation({
-    mutationFn: api.updatePlatformDomain,
-    onSuccess: ({ platform_domain }) => {
-      onMoved(platform_domain)
+    // The old address can stop with the change, so the code comes first.
+    mutationFn: async (domain: string) => {
+      const { code } = await api.createSignInCode()
+      return { ...await api.updatePlatformDomain(domain), code }
+    },
+    onSuccess: ({ platform_domain, code }) => {
+      onMoved(platform_domain, code)
       // Every address of an app can be different now.
       void queryClient.invalidateQueries()
     },
@@ -105,7 +110,7 @@ export function DomainForm({ current, title, action, onMoved }: DomainFormProps)
           {ready && current && (
             <ConfirmationAction
               title={`Move HostForge to ${next}?`}
-              description={`This dashboard moves to https://${next}, and you sign in again there. Links to your apps under ${current} stop working.`}
+              description={`This dashboard moves to https://${next}. Links to your apps under ${current} stop working.`}
               confirmLabel={action}
               onConfirm={() => change.mutate(next)}
               trigger={<Button type="button" busy={change.isPending}>{action}</Button>}

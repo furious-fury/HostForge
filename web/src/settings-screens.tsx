@@ -4,6 +4,7 @@ import { Link } from "react-router-dom"
 
 import { api, type GitHubInstallationDTO, queryKeys, type ServerSettingsDTO, type SettingsDTO } from "@/api"
 import { Alert } from "@/components/alert"
+import { Access } from "@/access-settings"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
@@ -19,8 +20,10 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { WebAddress } from "@/components/web-address"
 import { Copyable, dnsAdvice, DNSTable } from "@/dns-records"
+import { useAccess } from "@/github-account"
 import { appLimitSteps, coresText, type Room, sizeText } from "@/lib/database-size"
 import { errorText, formatSize, knownTime } from "@/lib/format"
+import { appSettings, callbackURL, movedURL } from "@/lib/github-sign-in"
 import { docsURL, textLink } from "@/lib/links"
 import { DomainForm, recordRows, usePlatformDNS } from "@/platform-domain"
 import { SaveRow } from "@/save-row"
@@ -32,10 +35,10 @@ import { useToast } from "@/toast-provider"
 const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.settings(signal) })
 const useGitHubApp = () => useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
 
-const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git" }
+const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git", Access: "/settings/access" }
 
 export function SettingsScreen({ tab }: { tab: keyof typeof pages }) {
-  const Part = { General, Address, "Git providers": GitProviders }[tab]
+  const Part = { General, Address, "Git providers": GitProviders, Access: AccessTab }[tab]
 
   return (
     <Page>
@@ -46,17 +49,33 @@ export function SettingsScreen({ tab }: { tab: keyof typeof pages }) {
   )
 }
 
+function AccessTab() {
+  const app = useGitHubApp()
+  const settings = useSettings()
+  return (
+    <>
+      {app.isError ? <Tray title="Your GitHub account"><LoadError what="your GitHub connection" onRetry={() => void app.refetch()} /></Tray> : <Access app={app.data?.app} />}
+      {settings.data
+        ? <SignIn saved={settings.data.server} />
+        : <Tray title="Stay signed in">{settings.isError ? <LoadError what="the settings" onRetry={() => void settings.refetch()} /> : <LoadingRows label="Loading the settings" rows={2} />}</Tray>}
+    </>
+  )
+}
+
+type NewAddress = { domain: string; code: string }
+
 function Address() {
   const settings = useSettings()
   // After a change the page can still be at the old address, which stops working.
-  const [movedTo, setMovedTo] = useState<string>()
+  const [movedTo, setMovedTo] = useState<NewAddress>()
+  const moved = (domain: string, code: string) => setMovedTo({ domain, code })
   const domain = settings.data?.platform.configured ? settings.data.platform.domain : undefined
   const ipv4 = settings.data?.dns.server_ipv4 || settings.data?.dns.detected_ipv4
 
   return (
     <>
       {movedTo
-        ? <Moved domain={movedTo} webhookPath={settings.data?.webhooks.base_path} />
+        ? <Moved {...movedTo} webhookPath={settings.data?.webhooks.base_path} />
         : !settings.data
           ? <Tray title="Dashboard">{settings.isError ? <LoadError what="the address" onRetry={() => void settings.refetch()} /> : <LoadingRows label="Loading the address" />}</Tray>
           : domain
@@ -71,25 +90,28 @@ function Address() {
                   ]} />
                 </Tray>
                 <Records domain={domain} />
-                <DomainForm current={domain} title="Change the domain" action="Change domain" onMoved={setMovedTo} />
+                <DomainForm current={domain} title="Change the domain" action="Change domain" onMoved={moved} />
               </>
             )
             : (
               <>
-                <NoDomain ipv4={ipv4} variable={settings.data.dns.server_ipv4_env} onMoved={setMovedTo} />
-                <DomainForm current="sslip.io" title="Use your own domain" action="Use this domain" onMoved={setMovedTo} />
+                <NoDomain ipv4={ipv4} variable={settings.data.dns.server_ipv4_env} onMoved={moved} />
+                <DomainForm current="sslip.io" title="Use your own domain" action="Use this domain" onMoved={moved} />
               </>
             )}
     </>
   )
 }
 
-function NoDomain({ ipv4, variable, onMoved }: { ipv4?: string; variable: string; onMoved: (address: string) => void }) {
+function NoDomain({ ipv4, variable, onMoved }: { ipv4?: string; variable: string; onMoved: (address: string, code: string) => void }) {
   const queryClient = useQueryClient()
   const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) }).data?.onboarding
   const use = useMutation({
-    mutationFn: api.useFreeAddress,
-    onSuccess: ({ address }) => { onMoved(address); void queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }) },
+    mutationFn: async () => {
+      const { code } = await api.createSignInCode()
+      return { ...await api.useFreeAddress(), code }
+    },
+    onSuccess: ({ address, code }) => { onMoved(address, code); void queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }) },
   })
   const offered = !setup?.address_set && setup?.free_address
 
@@ -127,26 +149,26 @@ function Records({ domain }: { domain: string }) {
   )
 }
 
-function Moved({ domain, webhookPath }: { domain: string; webhookPath?: string }) {
+function Moved({ domain, code, webhookPath }: NewAddress & { webhookPath?: string }) {
   const app = useGitHubApp().data?.app
   return (
     <Tray title={`HostForge moved to ${domain}`}>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-3.5">
-        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body">Sign in again at the new address. Its certificate can take a minute.</p>
-        <Button asChild><a href={`https://${domain}/settings/address`}>Open the new address</a></Button>
+        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body">The new address signs you in by itself. Its certificate can take a minute.</p>
+        <Button asChild><a href={movedURL(domain, code, "/settings/address")}>Open the new address</a></Button>
       </div>
       {app?.configured && webhookPath && (
         <div className="border-t p-3.5 text-body">
-          <p className="max-w-prose">GitHub still sends your pushes to the old address, so a push does not deploy. <a href={appSettings(app.slug)} target="_blank" rel="noreferrer" className={textLink}>Open the app on GitHub</a> and change its webhook URL to:</p>
-          <p className="mt-1 font-mono text-small"><Copyable text={`https://${domain}${webhookPath}`} /></p>
+          <p className="max-w-prose">GitHub still knows only the old address, so a push does not deploy, and you cannot sign in with GitHub. <a href={appSettings(app.slug)} target="_blank" rel="noreferrer" className={textLink}>Open the app on GitHub</a> and change two addresses:</p>
+          <dl className="mt-3 grid gap-x-6 gap-y-3 md:grid-cols-2">
+            <div className="min-w-0"><dt className="text-small text-muted-foreground">Webhook URL</dt><dd className="font-mono text-small"><Copyable text={`https://${domain}${webhookPath}`} /></dd></div>
+            <div className="min-w-0"><dt className="text-small text-muted-foreground">Callback URL</dt><dd className="font-mono text-small"><Copyable text={callbackURL(`https://${domain}`)} /></dd></div>
+          </dl>
         </div>
       )}
     </Tray>
   )
 }
-
-/** HostForge makes the app in a personal account, so its settings are here. */
-const appSettings = (slug = "") => `https://github.com/settings/apps/${slug}`
 
 function GitProviders() {
   const app = useGitHubApp()
@@ -167,6 +189,7 @@ function Connected({ app }: { app: { slug?: string; app_id?: number; html_url?: 
   const toast = useToast()
   const queryClient = useQueryClient()
   const settings = useSettings()
+  const account = useAccess().data?.account
   const accounts = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal) })
   const refreshCode = () => Promise.all([queryKeys.githubApp, queryKeys.githubInstallations, queryKeys.githubRepositoriesRoot, queryKeys.repositoryBranchesRoot].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   const sync = useMutation({
@@ -180,7 +203,7 @@ function Connected({ app }: { app: { slug?: string; app_id?: number; html_url?: 
       toast("GitHub is disconnected.")
       queryClient.removeQueries({ queryKey: queryKeys.githubRepositoriesRoot })
       queryClient.removeQueries({ queryKey: queryKeys.repositoryBranchesRoot })
-      await Promise.all([refreshCode(), queryClient.invalidateQueries({ queryKey: queryKeys.onboarding }), queryClient.invalidateQueries({ queryKey: queryKeys.systemStatus })])
+      await Promise.all([refreshCode(), ...[queryKeys.onboarding, queryKeys.systemStatus, queryKeys.access, queryKeys.signInMethods].map((queryKey) => queryClient.invalidateQueries({ queryKey }))])
     },
     onError: (error) => toast(`Still connected. ${errorText(error)}`, { tone: "error", duration: 8000 }),
   })
@@ -213,11 +236,11 @@ function Connected({ app }: { app: { slug?: string; app_id?: number; html_url?: 
       </Tray>
       <Tray title="Disconnect GitHub">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-3.5">
-          <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">HostForge forgets its keys for GitHub. Your apps keep running, but a push does not deploy, and private repositories cannot be deployed until you connect again.</p>
+          <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">HostForge forgets its keys for GitHub. Your apps keep running, but a push does not deploy, and private repositories cannot be deployed until you connect again.{account && " You also cannot sign in with GitHub. Use a link from “sudo hostforge login” on the server."}</p>
           <ConfirmationAction
             destructive
             title="Disconnect GitHub?"
-            description="Your apps keep running. A push does not deploy any more, and private repositories cannot be deployed. The app stays on GitHub until you delete it there."
+            description={`Your apps keep running. A push does not deploy any more, and private repositories cannot be deployed.${account ? " Signing in with GitHub stops too." : ""} The app stays on GitHub until you delete it there.`}
             confirmLabel="Disconnect"
             onConfirm={() => disconnect.mutate()}
             trigger={<Button variant="destructive" busy={disconnect.isPending}>{!disconnect.isPending && <TrashIcon />}Disconnect</Button>}
@@ -256,7 +279,6 @@ function General() {
           <>
             <AppLimits saved={settings.data.server} server={server} />
             <Deploys saved={settings.data.server} />
-            <SignIn saved={settings.data.server} />
             <Version build={settings.data.build} />
           </>
         )}
@@ -327,7 +349,7 @@ function Deploys({ saved }: { saved: ServerSettingsDTO }) {
 function SignIn({ saved }: { saved: ServerSettingsDTO }) {
   const { values, change, submit, row } = useServerSettings(saved, "Saved. It counts from your next sign-in.")
   return (
-    <Tray title="Sign-in">
+    <Tray title="Stay signed in">
       <form onSubmit={submit}>
         <div className="grid items-start gap-x-6 gap-y-4 p-3.5 md:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-1.5">

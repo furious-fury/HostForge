@@ -109,9 +109,11 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** get in.
 
 **Must have**
-- One field for the admin secret, with show and hide. The installer uses the same name for it.
-- Where to find the token, in one line. Never print the token.
-- A clear message for a wrong token, for too many tries, and for a server that does not answer.
+- One button: "Sign in with GitHub". Below it, the command for when you are locked out: `sudo hostforge login`.
+- **The link from the server** opens this page too. It asks for one click, because a preview of the link must not use it up. On a new server the setup opens next.
+- **Another GitHub account:** "No access" with the name of that account, and a way to use another one.
+- **Before a GitHub account is linked:** one field for the admin secret, with show and hide.
+- A clear message for a wrong secret, a used link, too many tries, and a server that does not answer.
 - A note on the browser warning while HostForge runs on its IP address.
 
 **Phone:** works. **Server:** ready.
@@ -122,8 +124,8 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Must have**
 - **Three steps with a progress row:** Address, GitHub, First app. The server knows which one is next, so the page always opens there.
-- **Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, and checks them again by itself. After the choice, the page waits until the new address answers and then opens it. You sign in once more there. A HostForge on your own computer skips this step.
-- **GitHub:** what happens, what access it gets, one button. The page comes back by itself, and then asks for the repositories.
+- **Address:** the free sslip.io address, or your own domain. The domain path lists the two DNS records, and checks them again by itself. After the choice, the page waits until the new address answers and then opens it. You stay signed in there. A HostForge on your own computer skips this step.
+- **GitHub:** what happens, what access it gets, one button. The page comes back by itself, and then asks for the repositories. Then GitHub asks once if your account may sign in here. "Not now" skips that.
 - **First app:** repository, branch and project name. Variables and build settings are folded away.
 - **The deploy,** in the same step: the steps and the log, live. If it fails, the reason, the last lines and the button that fixes it.
 - **Done:** the live link with Open and Copy, then two optional extras: database, own domain.
@@ -473,13 +475,14 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Job:** see and change how HostForge is set up.
 
-One page with three tabs. The link to the documentation is at the top.
+One page with four tabs. The link to the documentation is at the top.
 
 | Tab | Must have |
 |---|---|
-| Address | The dashboard address, your domain, DNS records and their check. A change needs a good DNS check first, and warns that old app links stop. After it, the page gives the new webhook URL for GitHub. |
+| Address | The dashboard address, your domain, DNS records and their check. A change needs a good DNS check first, and warns that old app links stop. After it, the page gives the new webhook URL and callback URL for GitHub. |
 | Git providers | GitHub: connected or not, accounts, sync, disconnect. Other providers can join later. |
-| General | Light, dark, system and accent. Editable: memory and CPU for each app, deploys at the same time, and how long you stay signed in. The version. No file paths, ports or other values that you cannot change here. |
+| General | Light, dark, system and accent. Editable: memory and CPU for each app and deploys at the same time. The version. No file paths, ports or other values that you cannot change here. |
+| Access | Your GitHub account, with "Change". The browsers that are signed in, with "Sign out" for each one and for all others. How long you stay signed in. If GitHub does not know this address, what to add there. |
 
 The config file gives a new server its first values. A value that you save on General wins from then on, without a restart.
 
@@ -599,7 +602,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 9. ✅ **Settings** (23). G13 is still open and gets its own change.
 10. ✅ **Clean up.** The old screens, old styles and the lint exception list are gone. One thing waits for the release with the new names: change "application" to "project" on the website and in the README.
 
-**Next, in this order:** the new sign-in, then more depth in light mode. Still open: a run on a real server, and the "Update available" notice (G13).
+**Next, in this order:** more depth in light mode. Still open: a run on a real server, with a real sign-in through GitHub, and the "Update available" notice (G13).
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
 
@@ -624,24 +627,18 @@ These are ideas. Each one becomes a tab of Settings when it works, and none is s
 - **Notifications.** Connect Slack, GitHub or another service, and get a message when a deploy fails or works, and when something else needs you.
 - **Certificates.** Caddy gets and renews certificates by itself, and Domains shows their state. This tab is useful when you can add your own certificate.
 - **More Git providers**, such as GitLab, beside GitHub in the same tab.
-- **Sessions and Users**, after the new sign-in is decided.
+- **More users and roles**, in the Access tab. Today a server has one owner.
+- **Access tokens for scripts**, also in the Access tab. Today scripts use the admin secret.
 
-## After the UI: a better sign-in
+## The sign-in (decided and built)
 
-This is not part of the revamp. It is written here so that screen 1 stays simple and leaves room for it.
+- **GitHub is the daily sign-in.** Everyone who needs HostForge has a GitHub account, and there is no password to keep safe. Decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says the same.
+- **A one-time link is the way in without GitHub.** The installer prints the first one. `sudo hostforge login` prints a new one. It works once, for 15 minutes, and signs out every other browser.
+- **One owner.** The account that you link in the setup or in Settings is the only one with access.
+- **The admin secret** opens a browser session only until an account is linked. After that it is for scripts.
+- **No password.** HostForge would have to store and protect it, and the link already covers a day without GitHub.
 
-**Wanted**
-- A real sign-in, in place of the shared access token.
-- A command on the server that gets you back in when you are locked out. It needs a login on the server, so it needs no email.
-- Using that command signs out every open session.
-
-**How to sign in is still open.** There are two choices:
-- **GitHub.** This is what decision D12 in [the architecture plan](adr-0002-operations-architecture.md) says. Everyone who needs HostForge has a GitHub account, and there is no password to keep safe. On a new server GitHub is not connected yet, so the first sign-in needs another way in.
-- **Account and password.** It works before GitHub is connected, and when GitHub is down. HostForge then has to store and protect passwords. This choice changes D12.
-
-The server command is useful with either one. With GitHub it gives a one-time sign-in link. With a password it sets a new one.
-
-**What the UI gets then:** a new screen 1, and a Sign-in tab in Settings with open sessions and access tokens for scripts.
+GitHub sends people back only to addresses that its app knows, and HostForge cannot add one there. A new server gets this right by itself. After a change of address, and on a server from before this sign-in, you add the callback URL on GitHub once. Settings shows it.
 
 ## Ready checklist
 

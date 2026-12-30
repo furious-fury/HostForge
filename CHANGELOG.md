@@ -33,6 +33,8 @@ changes, since the API has not yet reached 1.0 stability.
   in from then on. Another account is refused. The admin secret then works only
   for scripts that call the API. Existing servers keep the secret until you link
   an account.
+- **Access settings.** Change your GitHub account, see every browser that is
+  signed in, and sign out one or all others.
 - **`sudo hostforge login`.** It prints a link that signs you in once, for 15
   minutes, such as when you cannot reach GitHub. The link signs out every other
   browser. The installer prints one too, so it no longer asks you to make up an
