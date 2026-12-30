@@ -129,6 +129,9 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **"Sync routes" repairs a changed route file.** It did nothing when no route
+  had changed in HostForge, even if somebody had edited or deleted the Caddy
+  file. It now always writes the file and reloads Caddy.
 - **A server that is down can be updated or rolled back.** The update helper
   asked the running HostForge for its version first, and quit without a
   message when nothing answered.
