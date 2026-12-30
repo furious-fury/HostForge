@@ -17,19 +17,17 @@ function RouteLoading() {
 export default function AppRouter() {
   const { pathname, search, hash } = useLocation()
 
-  // Projects were called applications before. Old bookmarks still work.
+  // Old bookmarks still work. The new addresses are in docs/ui-revamp-plan.md.
+  if (pathname === "/status") return <Navigate replace to={{ pathname: "/health", search, hash }} />
+  if (pathname === "/docs") return <Navigate replace to="/settings" />
   const oldPath = pathname.match(/^\/applications(\/.*)?$/)
   if (oldPath) return <Navigate replace to={{ pathname: "/projects" + (oldPath[1] || ""), search, hash }} />
 
   if (PartsPage && pathname === "/dev/parts") return <Suspense fallback={<RouteLoading />}><PartsPage /></Suspense>
 
-  return <div className="hf-old-screens"><OldScreens pathname={pathname} /></div>
-}
-
-/** Screens from before docs/design-system.md. Take a route out when its screen is rebuilt. */
-function OldScreens({ pathname }: { pathname: string }) {
-  if (pathname === "/login") return <Suspense fallback={<RouteLoading />}><LoginScreen /></Suspense>
-  if (pathname === "/onboarding") return <ProtectedRoute><Suspense fallback={<RouteLoading />}><OnboardingScreen /></Suspense></ProtectedRoute>
+  // Screens from before docs/design-system.md. The rest are in applications-app.tsx.
+  if (pathname === "/login") return <div className="hf-old-screens"><Suspense fallback={<RouteLoading />}><LoginScreen /></Suspense></div>
+  if (pathname === "/onboarding") return <div className="hf-old-screens"><ProtectedRoute><Suspense fallback={<RouteLoading />}><OnboardingScreen /></Suspense></ProtectedRoute></div>
 
   return <ProtectedRoute><Suspense fallback={<RouteLoading />}><ApplicationsApp /></Suspense></ProtectedRoute>
 }

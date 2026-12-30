@@ -1,39 +1,29 @@
 import { lazy, Suspense, useEffect, useState } from "react"
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, queryKeys } from "@/api"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { ApplicationTabs } from "@/components/application-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { StackIdentity } from "@/components/stack-identity"
 import {
-  BookOpenIcon,
-  CaretDownIcon,
   CaretRightIcon,
-  ChartBarIcon,
   CubeIcon,
-  DeployIcon,
-  FolderIcon,
-  GearSixIcon,
   GlobeIcon,
-  HeartbeatIcon,
-  ListIcon,
+  GearSixIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  SignOutIcon,
-  SquaresFourIcon,
-  XIcon,
 } from "@/components/icons"
-import type { Icon } from "@/components/icons"
-
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
-import { CommandSearch } from "@/command-search"
-import { ThemeSwitcher } from "@/theme-switcher"
+import { AppShell } from "@/app-shell"
+import { Page } from "@/components/page"
+import { EmptyState } from "@/components/states"
+import { Tray } from "@/components/tray"
 import "@/applications.css"
 
-const loadDashboard = () => import("@/dashboard-screen")
+const loadOverview = () => import("@/overview-screen")
 const loadApplicationActivity = () => import("@/application-activity")
 const loadCreateApplication = () => import("@/create-application")
 const loadDeployments = () => import("@/deployment-screens")
@@ -42,9 +32,9 @@ const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadServices = () => import("@/services-router")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadDashboard, loadApplicationActivity, loadCreateApplication, loadDeployments, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadCreateApplication, loadDeployments, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
 
-const DashboardScreen = lazy(() => loadDashboard().then((module) => ({ default: module.DashboardScreen })))
+const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const ApplicationActivity = lazy(() => loadApplicationActivity().then((module) => ({ default: module.ApplicationActivity })))
 const CreateApplication = lazy(() => loadCreateApplication().then((module) => ({ default: module.CreateApplication })))
 const DeploymentsList = lazy(() => loadDeployments().then((module) => ({ default: module.DeploymentsList })))
@@ -52,125 +42,10 @@ const DeploymentDetail = lazy(() => loadDeployments().then((module) => ({ defaul
 const DomainsScreen = lazy(() => loadOperations().then((module) => ({ default: module.DomainsScreen })))
 const EnvironmentScreen = lazy(() => loadOperations().then((module) => ({ default: module.EnvironmentScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
-const DocumentationScreen = lazy(() => loadPlatform().then((module) => ({ default: module.DocumentationScreen })))
 const SystemStatusScreen = lazy(() => loadPlatform().then((module) => ({ default: module.SystemStatusScreen })))
 const ServicesRouter = lazy(() => loadServices().then((module) => ({ default: module.ServicesRouter })))
 const ApplicationSettings = lazy(() => loadSettings().then((module) => ({ default: module.ApplicationSettings })))
 const GlobalSettings = lazy(() => loadSettings().then((module) => ({ default: module.GlobalSettings })))
-
-const navItems: Array<{ label: string; icon: Icon; href: string }> = [
-  { label: "Overview", icon: SquaresFourIcon, href: "/" },
-  { label: "Projects", icon: FolderIcon, href: "/projects" },
-  { label: "Deployments", icon: DeployIcon, href: "/deployments" },
-  { label: "Observability", icon: ChartBarIcon, href: "/observability" },
-]
-
-function Brand() {
-  return (
-    <Link to="/" className="flex h-16 items-center gap-3 border-b px-4">
-      <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground"><CubeIcon size={18} /></span>
-      <span className="min-w-0">
-        <span className="block truncate text-sm font-semibold tracking-tight">HostForge</span>
-        <span className="block truncate text-[11px] text-muted-foreground">Control plane</span>
-      </span>
-      <CaretDownIcon className="ml-auto text-muted-foreground" size={14} />
-    </Link>
-  )
-}
-
-function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const navigate = useNavigate()
-  const { pathname } = useLocation()
-  const queryClient = useQueryClient()
-  const statusQuery = useQuery({ queryKey: queryKeys.systemStatus, queryFn: ({ signal }) => api.systemStatus(signal), refetchInterval: 30_000 })
-  const logout = useMutation({ mutationFn: api.logout, onSuccess: async () => { queryClient.clear(); navigate("/login", { replace: true }) } })
-  const connected = statusQuery.isSuccess
-  const healthy = statusQuery.data?.checks.every((check) => ["RUNNING", "READY"].includes(check.status)) ?? false
-  return (
-    <>
-      {open && <button className="fixed inset-0 z-40 bg-black/30 lg:hidden" aria-label="Close navigation" onClick={onClose} />}
-      <aside className={`hf-sidebar ${open ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
-        <div className="flex items-center lg:hidden">
-          <div className="flex-1"><Brand /></div>
-          <button className="mr-3 rounded-md p-2 text-muted-foreground hover:bg-muted" onClick={onClose} aria-label="Close navigation"><XIcon size={18} /></button>
-        </div>
-        <div className="hidden lg:block"><Brand /></div>
-        <nav className="flex-1 overflow-y-auto px-3 py-5" aria-label="Primary navigation">
-          <p className="mb-2 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Workspace</p>
-          <div className="space-y-1">
-            {navItems.map((item) => {
-              const ItemIcon = item.icon
-              const active = pathname === "/" ? item.label === "Overview" : pathname === "/observability" ? item.label === "Observability" : pathname.startsWith("/deployments") ? item.label === "Deployments" : pathname.startsWith("/projects") ? item.label === "Projects" : false
-              return <Link key={item.label} to={item.href} onClick={onClose} className={`hf-nav-item ${active ? "hf-nav-item-active" : ""}`}><ItemIcon size={18} menu={active ? "open" : "closed"} />{item.label}</Link>
-            })}
-          </div>
-          <p className="mb-2 mt-7 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Platform</p>
-          <div className="space-y-1">
-            <Link to="/settings" className={pathname === "/settings" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><GearSixIcon size={18} menu={pathname === "/settings" ? "open" : "closed"} />Settings</Link>
-            <Link to="/docs" className={pathname === "/docs" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><BookOpenIcon size={18} menu={pathname === "/docs" ? "open" : "closed"} />Documentation</Link>
-            <Link to="/status" className={pathname === "/status" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><HeartbeatIcon size={18} menu={pathname === "/status" ? "open" : "closed"} />System status<span className={"ml-auto size-1.5 rounded-full " + (healthy ? "bg-emerald-500" : "bg-amber-500")} /></Link>
-          </div>
-        </nav>
-        <div className="border-t p-3">
-          <div className="mb-2 flex items-center gap-2 rounded-md px-2 py-2 text-xs text-muted-foreground"><span className={"size-2 rounded-full " + (connected ? "bg-emerald-500" : "bg-red-500")} />{connected ? "Server connected" : statusQuery.isPending ? "Connecting..." : "Server unavailable"}<span className="ml-auto font-mono text-[10px]">{statusQuery.data?.version || ""}</span></div>
-          <button disabled={logout.isPending} onClick={() => logout.mutate()} className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-muted disabled:opacity-60">
-            <span className="grid size-8 place-items-center rounded-full bg-foreground text-xs font-semibold text-background">HF</span>
-            <span className="min-w-0 flex-1"><span className="block text-xs font-medium">HostForge Admin</span><span className="block text-[11px] text-muted-foreground">{logout.isPending ? "Signing out..." : "Secure control session"}</span></span>
-            <SignOutIcon size={16} className="text-muted-foreground" />
-          </button>
-        </div>
-      </aside>
-    </>
-  )
-}
-
-function Breadcrumbs({ applicationID, section }: { applicationID?: string; section?: string }) {
-  const { pathname } = useLocation()
-  const applicationQuery = useQuery({
-    queryKey: queryKeys.application(applicationID || ""),
-    queryFn: ({ signal }) => api.application(applicationID!, signal),
-    enabled: Boolean(applicationID),
-  })
-  const serviceID = pathname.match(/^\/projects\/[^/]+\/services\/([^/]+)/)?.[1]
-  const serviceQuery = useQuery({
-    queryKey: queryKeys.service(serviceID || ""),
-    queryFn: ({ signal }) => api.service(serviceID!, signal),
-    enabled: Boolean(serviceID && serviceID !== "new"),
-  })
-  const applicationName = applicationQuery.data?.application.name || (applicationQuery.isPending ? "Loading project..." : "Project")
-  const applicationBase = applicationID ? "/projects/" + applicationID : ""
-  const serviceBase = serviceID && serviceID !== "new" ? applicationBase + "/services/" + serviceID : ""
-  const serviceSection = serviceID === "new" ? "New service" : pathname === serviceBase ? "" : serviceBase ? pathname.slice(serviceBase.length + 1).split("/")[0] : ""
-  const applicationSection = applicationID && !pathname.startsWith(applicationBase + "/services") && pathname !== applicationBase && pathname !== applicationBase + "/" ? pathname.slice(applicationBase.length + 1).split("/")[0] : ""
-  const globalDeploymentID = pathname.match(/^\/deployments\/([^/]+)\/?$/)?.[1]
-  return <nav aria-label="Breadcrumb" className="border-b bg-background/80 px-4 sm:px-6 lg:px-8">
-    <div className="flex h-11 min-w-0 items-center gap-2 overflow-x-auto whitespace-nowrap text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {globalDeploymentID ? <><Link to="/deployments" className="text-muted-foreground hover:text-foreground">Deployments</Link><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><span className="font-mono font-medium">{globalDeploymentID}</span></> : section ? <span className="font-medium">{section}</span> : <>
-        <Link to="/projects" className={applicationID ? "text-muted-foreground hover:text-foreground" : "font-medium"}>Projects</Link>
-        {applicationID && <><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><Link to={applicationBase} className={pathname === applicationBase ? "font-medium" : "text-muted-foreground hover:text-foreground"}>{applicationName}</Link></>}
-        {applicationSection && <><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><span className="font-medium capitalize">{applicationSection}</span></>}
-        {pathname.startsWith(applicationBase + "/services") && <><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><Link to={applicationBase + "/services"} className={serviceID ? "text-muted-foreground hover:text-foreground" : "font-medium"}>Services</Link></>}
-        {serviceID && serviceID !== "new" && <><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><Link to={serviceBase} className={serviceSection ? "text-muted-foreground hover:text-foreground" : "font-medium"}>{serviceQuery.data?.service.name || "Service"}</Link></>}
-        {(serviceSection || serviceID === "new") && <><CaretRightIcon size={11} className="shrink-0 text-muted-foreground" /><span className="font-medium capitalize">{serviceSection || "New service"}</span></>}
-      </>}
-    </div>
-  </nav>
-}
-
-function Topbar({ onOpenNavigation }: { onOpenNavigation: () => void }) {
-  return (
-    <header className="hf-topbar sticky top-0 z-30 flex h-16 items-center border-b px-4 backdrop-blur-md sm:px-6 lg:px-8">
-      <button className="mr-3 rounded-md p-2 hover:bg-muted lg:hidden" onClick={onOpenNavigation} aria-label="Open navigation"><ListIcon size={20} /></button>
-      <div className="absolute left-1/2 top-1/2 hidden w-[clamp(20rem,38vw,36rem)] -translate-x-1/2 -translate-y-1/2 lg:block">
-        <CommandSearch />
-      </div>
-      <div className="ml-auto flex items-center gap-2">
-        <ThemeSwitcher />
-        <Button asChild size="sm" className="hidden sm:inline-flex"><Link to="/projects/new"><PlusIcon /> Create</Link></Button>
-      </div>
-    </header>
-  )
-}
 
 function PageHeader({ eyebrow, title, description, children }: { eyebrow?: React.ReactNode; title: string; description: string; children?: React.ReactNode }) {
   return (
@@ -191,7 +66,14 @@ function ScreenLoading() {
 }
 
 function NotFoundScreen() {
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><h1 className="text-lg font-semibold">Page not found</h1><p className="mt-2 text-xs text-muted-foreground">The requested HostForge screen does not exist.</p><Button asChild className="mt-5"><Link to="/">Return to overview</Link></Button></section></main>
+  return (
+    <Page>
+      <h1 className="text-title font-semibold tracking-tight">Page not found</h1>
+      <Tray title="Nothing at this address">
+        <EmptyState action={<Button asChild><Link to="/">Go to Overview</Link></Button>}>The page moved, or the address has a mistake.</EmptyState>
+      </Tray>
+    </Page>
+  )
 }
 
 function ApplicationsList() {
@@ -282,7 +164,6 @@ function ApplicationOverview({ applicationID }: { applicationID: string }) {
 }
 
 export default function ApplicationsApp() {
-  const [navigationOpen, setNavigationOpen] = useState(false)
   const { pathname: path } = useLocation()
   useEffect(() => {
     if (import.meta.env.MODE === "test") return
@@ -294,15 +175,13 @@ export default function ApplicationsApp() {
     const id = globalThis.setTimeout(warmRoutes, 250)
     return () => globalThis.clearTimeout(id)
   }, [])
-  const dashboard = path === "/"
   const applicationsList = path === "/projects" || path === "/projects/"
   const creatingApplication = path === "/projects/new"
   const globalDeployments = path === "/deployments"
   const deploymentDetailMatch = path.match(/^\/deployments\/([^/]+)\/?$/)
   const observability = path === "/observability"
   const globalSettings = path === "/settings"
-  const documentation = path === "/docs"
-  const systemStatus = path === "/status"
+  const systemStatus = path === "/health"
   const applicationMatch = path.match(/^\/projects\/([^/]+)/)
   const applicationID = applicationMatch?.[1]
   const applicationBase = applicationID ? "/projects/" + applicationID : ""
@@ -313,6 +192,29 @@ export default function ApplicationsApp() {
   const applicationDomains = path === applicationBase + "/domains"
   const serviceArea = Boolean(applicationBase) && path.startsWith(applicationBase + "/services")
   const applicationOverview = /^\/projects\/[^/]+\/?$/.test(path) && path !== "/projects/new"
-  const section = dashboard ? "Overview" : globalSettings ? "Settings" : documentation ? "Documentation" : systemStatus ? "System status" : observability ? "Observability" : globalDeployments ? "Deployments" : undefined
-  return <div className="min-h-svh bg-background text-foreground"><Sidebar open={navigationOpen} onClose={() => setNavigationOpen(false)} /><div className="lg:pl-60"><Topbar onOpenNavigation={() => setNavigationOpen(true)} /><Breadcrumbs applicationID={applicationID} section={section} /><Suspense fallback={<ScreenLoading />}>{dashboard ? <DashboardScreen /> : documentation ? <DocumentationScreen /> : systemStatus ? <SystemStatusScreen /> : globalSettings ? <GlobalSettings /> : applicationSettings ? <ApplicationSettings applicationID={applicationID!} /> : observability ? <ObservabilityScreen /> : deploymentDetailMatch ? <DeploymentDetail deploymentID={deploymentDetailMatch[1]} /> : globalDeployments ? <DeploymentsList /> : applicationDeployments ? <DeploymentsList scope="application" applicationID={applicationID!} /> : applicationActivity ? <ApplicationActivity applicationID={applicationID!} /> : applicationEnvironment ? <EnvironmentScreen scope="application" applicationID={applicationID!} /> : applicationDomains ? <DomainsScreen scope="application" applicationID={applicationID!} /> : serviceArea ? <ServicesRouter path={path} /> : creatingApplication ? <CreateApplication /> : applicationOverview && applicationID ? <ApplicationOverview applicationID={applicationID} /> : applicationsList ? <ApplicationsList /> : <NotFoundScreen />}</Suspense></div></div>
+
+  // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
+  const oldScreen = systemStatus ? <SystemStatusScreen />
+    : globalSettings ? <GlobalSettings />
+    : applicationSettings ? <ApplicationSettings applicationID={applicationID!} />
+    : observability ? <ObservabilityScreen />
+    : deploymentDetailMatch ? <DeploymentDetail deploymentID={deploymentDetailMatch[1]} />
+    : globalDeployments ? <DeploymentsList />
+    : applicationDeployments ? <DeploymentsList scope="application" applicationID={applicationID!} />
+    : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
+    : applicationEnvironment ? <EnvironmentScreen scope="application" applicationID={applicationID!} />
+    : applicationDomains ? <DomainsScreen scope="application" applicationID={applicationID!} />
+    : serviceArea ? <ServicesRouter path={path} />
+    : creatingApplication ? <CreateApplication />
+    : applicationOverview && applicationID ? <ApplicationOverview applicationID={applicationID} />
+    : applicationsList ? <ApplicationsList />
+    : undefined
+
+  return (
+    <AppShell>
+      <Suspense fallback={<ScreenLoading />}>
+        {path === "/" ? <OverviewScreen /> : oldScreen ? <div className="hf-old-screens">{oldScreen}</div> : <NotFoundScreen />}
+      </Suspense>
+    </AppShell>
+  )
 }
