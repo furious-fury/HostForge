@@ -11,6 +11,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **A command before each deploy.** The settings of an app have a field for a
+  command that runs once in the new version before it goes live, such as
+  `npx prisma migrate deploy`. It has the variables, databases and storage of the
+  app, and its output is in the deploy log. If it fails, or takes more than 10
+  minutes, the deploy stops and the old version stays. A rollback does not run it.
 - **Docker Compose.** Choose it when you add an app, and HostForge reads the
   `docker-compose.yml` in your repository, or the file that you name, and shows
   what will run before anything starts. You choose which part gets the address. The other parts open no port. The page of the app shows each part

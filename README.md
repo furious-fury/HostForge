@@ -16,8 +16,9 @@ HostForge turns one Linux server into a place for your apps and databases. Conne
 
 1. You push to GitHub.
 2. HostForge builds an image with [BuildKit](https://github.com/moby/buildkit). The build type of the app decides how.
-3. Docker runs the new version, and HostForge checks its health.
-4. [Caddy](https://caddyserver.com) sends visitors to the new version, and the old one stops.
+3. If the app has a command to run before each deploy, such as a database migration, it runs now. If it fails, the old version stays.
+4. Docker runs the new version, and HostForge checks its health.
+5. [Caddy](https://caddyserver.com) sends visitors to the new version, and the old one stops.
 
 | Build type | What it does |
 | --- | --- |
