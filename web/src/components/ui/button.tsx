@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import * as React from "react"
 import { Slot } from "@radix-ui/react-slot"
-import { SpinnerGapIcon } from "@phosphor-icons/react"
+import { SpinnerIcon } from "@/components/icons"
 import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ function Button({ className, variant, size, asChild = false, busy = false, disab
 
   return (
     <button className={classes} disabled={disabled || busy} aria-busy={busy || undefined} {...props}>
-      {busy && <SpinnerGapIcon className="animate-spin motion-reduce:animate-none" />}
+      {busy && <SpinnerIcon className="animate-spin motion-reduce:animate-none" />}
       {children}
     </button>
   )

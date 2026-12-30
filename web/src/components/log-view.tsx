@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react"
-import { ArrowDownIcon, CopyIcon, DownloadSimpleIcon, TextAlignLeftIcon } from "@phosphor-icons/react"
+import { ArrowDownIcon, CopyIcon, DownloadSimpleIcon, TextAlignLeftIcon } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"

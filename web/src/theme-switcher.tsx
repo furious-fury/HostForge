@@ -1,4 +1,4 @@
-import { CheckIcon, DesktopIcon, MoonIcon, PaletteIcon, SunIcon } from "@phosphor-icons/react"
+import { CheckIcon, DesktopIcon, MoonIcon, PaletteIcon, SunIcon } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -42,7 +42,7 @@ export function ThemeSwitcher() {
             {accents.map(({ id, label }) => (
               <button key={id} type="button" aria-pressed={accent === id} onClick={() => setAccent(id)} className={option}>
                 <span data-accent={id} className="grid size-5 place-items-center rounded-md bg-accent text-accent-foreground">
-                  {accent === id && <CheckIcon size={12} weight="bold" />}
+                  {accent === id && <CheckIcon size={12} />}
                 </span>
                 {label}
               </button>

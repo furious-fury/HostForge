@@ -19,7 +19,7 @@ import {
   TrashIcon,
   UploadSimpleIcon,
   WifiHighIcon,
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
 import { ApplicationTabs } from "@/components/application-tabs"
