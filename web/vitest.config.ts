@@ -7,5 +7,7 @@ export default defineConfig({
     environment: "jsdom",
     setupFiles: ["./src/test/setup.ts"],
     restoreMocks: true,
+    // tokens.test.ts reads the real colours. All other styles stay empty.
+    css: { include: [/index\.css\?raw/] },
   },
 })

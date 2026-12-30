@@ -25,6 +25,6 @@ export function DatabaseIdentity({ engine, label, className, iconClassName, imag
     <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-card", iconClassName)} title={`${name} database`}>
       {iconPath ? <img src={iconPath} alt={`${name} database icon`} className={cn("size-6 object-contain", imageClassName)} /> : <DatabaseIcon className="size-5 text-muted-foreground" weight="bold" aria-hidden="true" />}
     </span>
-    {showLabel && <span className="truncate text-xs font-medium">{name}</span>}
+    {showLabel && <span className="truncate text-small font-medium">{name}</span>}
   </span>
 }

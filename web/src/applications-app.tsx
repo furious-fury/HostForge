@@ -223,7 +223,7 @@ function ApplicationsList() {
       <section className="overflow-hidden rounded-xl border bg-card">
         <header className="flex flex-col gap-3 border-b bg-muted/70 p-4 sm:flex-row sm:items-center">
           <div className="flex flex-wrap gap-1 rounded-lg border bg-card p-1">
-            {["All", "Production live", "Staging only", "Needs attention", "Setup needed", "Archived"].map((item) => <button key={item} onClick={() => setFilter(item)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${filter === item ? "bg-accent text-accent-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item}</button>)}
+            {["All", "Production live", "Staging only", "Needs attention", "Setup needed", "Archived"].map((item) => <button key={item} onClick={() => setFilter(item)} className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${filter === item ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`}>{item}</button>)}
           </div>
           <label className="relative sm:ml-auto sm:w-72"><MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="h-9 w-full rounded-md border bg-card pl-9 pr-3 text-xs outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/20" placeholder="Search applications" /></label>
         </header>
@@ -234,7 +234,7 @@ function ApplicationsList() {
             <TableBody className="divide-y">
               {visibleApplications.map((application) => (
                 <TableRow key={application.id} className="group hover:bg-muted/35">
-                  <TableCell className="px-5 py-4"><Link to={`/applications/${application.id}`} onPointerEnter={() => queryClient.prefetchQuery({ queryKey: queryKeys.application(application.id), queryFn: ({ signal }) => api.application(application.id, signal) })} onFocus={() => queryClient.prefetchQuery({ queryKey: queryKeys.application(application.id), queryFn: ({ signal }) => api.application(application.id, signal) })} className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-accent text-[11px] font-bold text-accent-foreground">{application.initials}</span><span><span className="block text-xs font-semibold group-hover:underline">{application.name}</span><span className="mt-1 block max-w-72 truncate text-[11px] text-muted-foreground">{application.description}</span></span></Link></TableCell>
+                  <TableCell className="px-5 py-4"><Link to={`/applications/${application.id}`} onPointerEnter={() => queryClient.prefetchQuery({ queryKey: queryKeys.application(application.id), queryFn: ({ signal }) => api.application(application.id, signal) })} onFocus={() => queryClient.prefetchQuery({ queryKey: queryKeys.application(application.id), queryFn: ({ signal }) => api.application(application.id, signal) })} className="flex items-center gap-3"><span className="grid size-9 place-items-center rounded-lg bg-primary text-[11px] font-bold text-primary-foreground">{application.initials}</span><span><span className="block text-xs font-semibold group-hover:underline">{application.name}</span><span className="mt-1 block max-w-72 truncate text-[11px] text-muted-foreground">{application.description}</span></span></Link></TableCell>
                   <TableCell className="px-4 py-4"><p className="text-xs font-medium tabular-nums">{application.services}</p><p className="mt-1 text-[11px] text-muted-foreground">{application.services ? `${application.healthy} healthy` : "None added"}</p></TableCell>
                   <TableCell className="px-4 py-4"><StatusPill status={application.status} /></TableCell>
                   <TableCell className="px-4 py-4 text-xs text-muted-foreground">{application.deployment}</TableCell>
@@ -269,7 +269,7 @@ function ApplicationOverview({ applicationID }: { applicationID: string }) {
         <Button onClick={() => navigate(base + "/services/new")}><PlusIcon /> Add service</Button>
       </PageHeader>
       <div className="mb-5 flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center">
-        <span className="grid size-11 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-foreground">{initials}</span>
+        <span className="grid size-11 place-items-center rounded-xl bg-primary text-sm font-bold text-primary-foreground">{initials}</span>
         <div><p className="text-xs font-medium">{services.length} {services.length === 1 ? "service" : "services"}</p><p className="mt-1 text-xs text-muted-foreground">{environments.map((environment) => environment.name).join(" · ")}</p></div>
         <div className="sm:ml-auto sm:text-right"><p className="text-xs font-medium">Last updated</p><p className="mt-1 text-xs text-muted-foreground">{new Date(application.updated_at).toLocaleString()}</p></div>
       </div>

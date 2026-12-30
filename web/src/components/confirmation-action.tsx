@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react"
+import { type MouseEvent, type ReactElement, useState } from "react"
 
 import {
   AlertDialog,
@@ -11,8 +11,9 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { cn } from "@/lib/utils"
+import { buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { cn } from "@/lib/utils"
 
 type ConfirmationActionProps = {
   trigger: ReactElement
@@ -21,13 +22,57 @@ type ConfirmationActionProps = {
   confirmLabel: string
   destructive?: boolean
   onConfirm?: () => void
+  /** Asks for this text to be typed. On a phone it asks for a second tap instead. */
   confirmationText?: string
 }
 
 export function ConfirmationAction({ trigger, title, description, confirmLabel, destructive = false, onConfirm, confirmationText }: ConfirmationActionProps) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState("")
-  const changeOpen = (next: boolean) => { setOpen(next); if (!next) setTyped("") }
-  const confirmed = !confirmationText || typed === confirmationText
-  return <AlertDialog open={open} onOpenChange={changeOpen}><AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger><AlertDialogContent className="border-border bg-card"><AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle><AlertDialogDescription className="leading-6">{description}</AlertDialogDescription></AlertDialogHeader>{confirmationText && <label className="block text-xs font-medium">Type <span className="font-mono">{confirmationText}</span> to confirm<Input className="mt-2 font-mono" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" /></label>}<AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction disabled={!confirmed} onClick={onConfirm} className={cn(destructive && "bg-destructive text-destructive-foreground hover:bg-destructive/90")}>{confirmLabel}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+  const [onPhone, setOnPhone] = useState(false)
+  const [tapped, setTapped] = useState(false)
+
+  const changeOpen = (next: boolean) => {
+    setOpen(next)
+    setTyped("")
+    setTapped(false)
+    if (next) setOnPhone(window.matchMedia("(max-width: 767px)").matches)
+  }
+
+  const asksToType = Boolean(confirmationText) && !onPhone
+  const asksTwice = Boolean(confirmationText) && onPhone
+
+  const confirm = (event: MouseEvent) => {
+    if (asksTwice && !tapped) {
+      event.preventDefault()
+      setTapped(true)
+      return
+    }
+    onConfirm?.()
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={changeOpen}>
+      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription>{description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        {asksToType && (
+          <label className="block text-body font-medium">
+            Type <span className="font-mono">{confirmationText}</span> to confirm
+            <Input className="mt-2 font-mono" value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" />
+          </label>
+        )}
+        {asksTwice && <p role="status" className="text-body font-medium text-bad">{tapped && `Tap again to confirm for ${confirmationText}.`}</p>}
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={asksToType && typed !== confirmationText} onClick={confirm} className={cn(destructive && buttonVariants({ variant: "destructive" }))}>
+            {tapped ? "Yes, I am sure" : confirmLabel}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
 }

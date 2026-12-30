@@ -86,7 +86,7 @@ export function InitialDatabaseCredentials({
           const operation = operations[index]
           return <div key={entry.connectionId} className="rounded-lg border p-3">
             <div className="flex items-center justify-between gap-3 text-xs"><span className="font-semibold">{entry.environmentName}</span><span className="text-muted-foreground">{operation?.progress_percent || 0}%</span></div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${Math.max(3, operation?.progress_percent || 0)}%` }} /></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><span className="block h-full rounded-full bg-accent-mark transition-all" style={{ width: `${Math.max(3, operation?.progress_percent || 0)}%` }} /></div>
             <p className="mt-2 text-[10px] capitalize text-muted-foreground">{(operation?.progress_step || "waiting for database").replaceAll("_", " ")}</p>
           </div>
         })}

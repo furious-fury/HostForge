@@ -5,7 +5,9 @@ If a screen needs something that is not here, add it here first, then use it.
 
 The screens themselves are listed in [ui-revamp-plan.md](ui-revamp-plan.md).
 
-Status: the look is agreed. The code does not use it yet. Step 1 of the revamp plan adds it to `web/`.
+Status: the tokens, themes and shared parts are in `web/`. Old screens use the new colours and fonts, but keep their old layouts until they are rebuilt.
+
+To see every part, run the UI and open `/dev/parts`.
 
 ## 1. The look in five rules
 
@@ -35,6 +37,7 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 | `border` | Lines | `#e2e0da` | `#363533` |
 | `primary` | Main button | `#222325` | `#f0eeea` |
 | `primary-foreground` | Text on the main button | `#ffffff` | `#17181a` |
+| `overlay` | Shade behind a dialog | `foreground` at 45% | black at 60% |
 
 ### Status tokens
 
@@ -127,27 +130,27 @@ Use sentence case everywhere. No text in capitals.
 ## 5. Parts
 
 Build screens from these parts. If a part does not fit, change the part, not the screen.
-"New" means it does not exist in `web/src/components` yet.
+They are in `web/src/components`.
 
 | Part | Rules |
 |---|---|
-| **Page header** (new) | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
-| **Menu** (new) | Groups with a 13 px label, then items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
-| **Tray** (new) | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
-| **Running tray** (new) | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
+| **Page header** | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
+| **Menu** | Groups with a 13 px label, then items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
+| **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
+| **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
 | **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
 | **Status** | White pill with icon and word. One pill shows one fact. |
-| **Alert** (new) | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
+| **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. |
-| **Steps** (new) | A row of blocks for each step, with its name and time below. |
-| **Blocks** (new) | Meter or history chart. One series only. Highlight at most one point. Always print the number too. |
-| **Log** (new) | Mono 13 px, search, wrap, copy, download, jump to newest. Error lines use `bad`. |
+| **Steps** | A row of blocks for each step, with its name and time below. |
+| **Blocks** | Meter or history chart. One series only. Highlight at most one point. Always print the number too. |
+| **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
-| **Environment switch** (new) | Production and Staging side by side. The choice is part of the page address. |
+| **Environment switch** | Production and Staging side by side. The choice is part of the page address. |
 | **Tabs** | One row at most on a page. |
-| **Empty state** (new) | One sentence on what goes here, and the button that adds the first one. |
-| **Loading** (new) | Grey shapes in the final layout, so nothing jumps. |
-| **Load error** (new) | What could not load, a Retry button, and the request ID to copy when there is one. |
+| **Empty state** | One sentence on what goes here, and the button that adds the first one. |
+| **Loading** | Grey shapes in the final layout, so nothing jumps. |
+| **Load error** | What could not load, a Retry button, and the request ID to copy when there is one. |
 | **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
 | **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every app, service and setting. |
 
@@ -196,11 +199,12 @@ Every screen must work at 390 px with no sideways page scroll. Sideways scroll i
 
 ## 11. How the rules are kept
 
-Step 1 of the revamp plan adds these to `web/`:
+These are in `web/`:
 
 - **One file for all tokens:** `web/src/index.css`.
 - **A parts page** at `/dev/parts`, in development only, that shows every part in every state.
-- **A lint rule** that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
-- **A test** that runs the four accent checks on every accent.
+- **A lint rule** in `web/eslint.config.js` that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
+- **A test**, `web/src/tokens.test.ts`, that runs the first three accent checks on every accent. The fourth check is yours.
+- **One wrapper**, `.hf-old-screens`, that keeps the old 36 px controls on old screens. A route leaves it in `web/src/router.tsx` when its screen is rebuilt.
 
 A screen is ready when the checklist at the end of [ui-revamp-plan.md](ui-revamp-plan.md#ready-checklist) passes.

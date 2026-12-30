@@ -1,8 +1,9 @@
 import { CheckIcon, DesktopIcon, MoonIcon, PaletteIcon, SunIcon } from "@phosphor-icons/react"
 
+import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { type Accent, type ThemeMode, useTheme } from "@/theme-context"
-import "@/theme-switcher.css"
+import { cn } from "@/lib/utils"
+import { accents, type ThemeMode, useTheme } from "@/theme-context"
 
 const modes: Array<{ id: ThemeMode; label: string; icon: typeof SunIcon }> = [
   { id: "light", label: "Light", icon: SunIcon },
@@ -10,19 +11,46 @@ const modes: Array<{ id: ThemeMode; label: string; icon: typeof SunIcon }> = [
   { id: "system", label: "System", icon: DesktopIcon },
 ]
 
-const accents: Array<{ id: Accent; label: string; color: string }> = [
-  { id: "neutral", label: "Graphite", color: "#454541" },
-  { id: "ocean", label: "Ocean", color: "#547fc2" },
-  { id: "indigo", label: "Indigo", color: "#6869c9" },
-  { id: "cyan", label: "Cyan", color: "#318c9b" },
-  { id: "forest", label: "Forest", color: "#4b8a6d" },
-  { id: "amber", label: "Amber", color: "#c65318" },
-  { id: "rose", label: "Rose", color: "#bd6b7c" },
-  { id: "violet", label: "Violet", color: "#8b64bf" },
-]
+const option = "focus-ring flex min-h-11 items-center gap-2 rounded-control border px-3 text-body font-medium text-muted-foreground hover:text-foreground aria-pressed:border-foreground aria-pressed:bg-card aria-pressed:text-foreground"
 
 export function ThemeSwitcher() {
   const { accent, mode, setAccent, setMode } = useTheme()
 
-  return <Popover><PopoverTrigger asChild><button aria-label="Choose theme and accent color" className="hf-theme-trigger"><PaletteIcon size={17} /><span className="hf-theme-trigger-dot" /></button></PopoverTrigger><PopoverContent align="end" sideOffset={8} className="hf-theme-popover p-0"><header><p>Appearance</p><span>Saved on this device</span></header><div className="hf-theme-section"><p className="hf-theme-label">Theme</p><div className="hf-theme-modes">{modes.map((item) => { const ModeIcon = item.icon; return <button className={mode === item.id ? "hf-theme-mode-active" : ""} key={item.id} onClick={() => setMode(item.id)}><ModeIcon size={16} />{item.label}</button> })}</div></div><div className="hf-theme-section"><p className="hf-theme-label">Accent color</p><div className="hf-accent-options">{accents.map((item) => <button key={item.id} onClick={() => setAccent(item.id)}><span className="hf-accent-swatch" style={{ backgroundColor: item.color }}>{accent === item.id && <CheckIcon size={11} weight="bold" />}</span><span>{item.label}</span></button>)}</div></div><footer>Primary actions, charts, and active navigation use this accent.</footer></PopoverContent></Popover>
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline" size="icon" aria-label="Choose theme and accent color" className="relative">
+          <PaletteIcon />
+          <span className="absolute right-1 bottom-1 size-2 rounded-full border border-card bg-accent" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} className="w-[min(20rem,calc(100vw-2rem))] space-y-4 p-4">
+        <div role="group" aria-label="Theme" className="space-y-2">
+          <p className="text-small text-muted-foreground">Theme</p>
+          <div className="grid grid-cols-3 gap-2">
+            {modes.map(({ id, label, icon: ModeIcon }) => (
+              <button key={id} type="button" aria-pressed={mode === id} onClick={() => setMode(id)} className={cn(option, "justify-center gap-1.5 px-1")}>
+                <ModeIcon size={16} />
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div role="group" aria-label="Accent" className="space-y-2">
+          <p className="text-small text-muted-foreground">Accent</p>
+          <div className="grid grid-cols-2 gap-2">
+            {accents.map(({ id, label }) => (
+              <button key={id} type="button" aria-pressed={accent === id} onClick={() => setAccent(id)} className={option}>
+                <span data-accent={id} className="grid size-5 place-items-center rounded-md bg-accent text-accent-foreground">
+                  {accent === id && <CheckIcon size={12} weight="bold" />}
+                </span>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <p className="text-small text-muted-foreground">Saved in this browser.</p>
+      </PopoverContent>
+    </Popover>
+  )
 }

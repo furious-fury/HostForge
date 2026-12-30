@@ -34,7 +34,7 @@ export function AppSelect({ options, value, defaultValue, onValueChange, placeho
   if (searchable) {
     return <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={ariaLabel} disabled={disabled} className={cn("h-9 min-w-0 justify-between border-border bg-card px-3 text-xs font-normal shadow-[0_2px_8px_rgb(31_35_30_/_0.045)] focus:ring-3 focus:ring-ring/20", className)}>
+        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={ariaLabel} disabled={disabled} className={cn("min-w-0 justify-between px-3 font-normal shadow-none", className)}>
           <span className={cn("truncate", !selected && "text-muted-foreground")}>{selected?.label || placeholder || "Select an option"}</span>
           <CaretDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>
@@ -44,7 +44,7 @@ export function AppSelect({ options, value, defaultValue, onValueChange, placeho
           <CommandInput placeholder={searchPlaceholder} />
           <CommandList className="max-h-72">
             <CommandEmpty>{emptyMessage}</CommandEmpty>
-            {normalized.map((option) => <CommandItem key={option.value} value={`${option.label} ${option.value}`} disabled={option.disabled} onSelect={() => { onValueChange?.(option.value); setOpen(false) }} className="text-xs">
+            {normalized.map((option) => <CommandItem key={option.value} value={`${option.label} ${option.value}`} disabled={option.disabled} onSelect={() => { onValueChange?.(option.value); setOpen(false) }}>
               <CheckIcon className={cn("size-4", selectedValue === option.value ? "opacity-100" : "opacity-0")} />
               <span className="truncate">{option.label}</span>
             </CommandItem>)}
@@ -56,11 +56,11 @@ export function AppSelect({ options, value, defaultValue, onValueChange, placeho
 
   return (
     <Select value={value} defaultValue={value === undefined ? initialValue : undefined} onValueChange={onValueChange} disabled={disabled}>
-      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("h-9 min-w-0 border-border bg-card px-3 text-xs shadow-[0_2px_8px_rgb(31_35_30_/_0.045)] focus:ring-3 focus:ring-ring/20", className)}>
+      <SelectTrigger id={id} aria-label={ariaLabel} className={cn("min-w-0", className)}>
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
-      <SelectContent position="popper" className="border-border bg-card text-foreground shadow-[0_16px_40px_rgb(20_22_19_/_0.14)]">
-        {normalized.map((option) => <SelectItem key={option.value} value={option.value} disabled={option.disabled} className="text-xs focus:bg-muted focus:text-foreground">{option.label}</SelectItem>)}
+      <SelectContent position="popper">
+        {normalized.map((option) => <SelectItem key={option.value} value={option.value} disabled={option.disabled}>{option.label}</SelectItem>)}
       </SelectContent>
     </Select>
   )

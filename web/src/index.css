@@ -1,74 +1,126 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "@fontsource-variable/manrope";
+@import "@fontsource-variable/geist";
+@import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Every colour, text size, corner and shadow in the UI is defined in this file.
+ * The rules for using them are in docs/design-system.md.
+ */
 :root {
-  --background: oklch(0.995 0.001 90);
-  --foreground: oklch(0.19 0.006 70);
-  --card: oklch(1 0 0);
-  --card-foreground: var(--foreground);
-  --muted: oklch(0.95 0.004 80);
-  --muted-foreground: oklch(0.52 0.008 70);
-  --border: oklch(0.89 0.005 80);
-  --body-pattern: oklch(0.35 0.008 75 / 14%);
-  --ring: var(--accent);
-  --primary: var(--accent);
-  --primary-foreground: var(--accent-foreground);
-  --secondary: var(--muted);
-  --secondary-foreground: var(--foreground);
-  --popover: var(--card);
-  --popover-foreground: var(--foreground);
-  --input: var(--border);
-  --destructive: oklch(0.55 0.2 28);
-  --destructive-foreground: oklch(0.99 0 0);
+  --background: #ffffff;
+  --sidebar: #f5f4f1;
+  --tray: #f1f0ec;
+  --card: #ffffff;
+  --muted: #e6e4df;
+  --foreground: #17181a;
+  --muted-foreground: #64625d;
+  --border: #e2e0da;
+  --primary: #222325;
+  --primary-foreground: #ffffff;
+  --overlay: rgb(23 24 26 / 0.45);
 
-  /* One token controls primary actions, charts, and active UI states. */
-  --accent: oklch(0.19 0.006 70);
-  --accent-foreground: oklch(0.99 0 0);
+  --good: #12734a;
+  --warning: #8a5a00;
+  --bad: #b3261e;
 
-  --radius: 0.625rem;
+  --raised: 0 1px 2px rgb(23 24 26 / 0.06), 0 6px 14px -10px rgb(23 24 26 / 0.18);
+
+  /* New screens use 44 px controls. .hf-old-screens keeps the old height. */
+  --control: 2.75rem;
 }
 
 .dark {
-  --background: oklch(0.17 0.006 70);
-  --foreground: oklch(0.96 0.004 80);
-  --card: oklch(0.21 0.006 70);
-  --card-foreground: var(--foreground);
-  --muted: oklch(0.26 0.006 70);
-  --muted-foreground: oklch(0.7 0.008 75);
-  --border: oklch(1 0 0 / 12%);
-  --body-pattern: oklch(1 0 0 / 8%);
-  --ring: var(--accent);
-  --accent: oklch(0.93 0.006 80);
-  --accent-foreground: oklch(0.18 0.006 70);
+  --background: #131313;
+  --sidebar: #0e0e0e;
+  --tray: #1c1c1b;
+  --card: #262625;
+  --muted: #3a3937;
+  --foreground: #f3f2ef;
+  --muted-foreground: #aba8a1;
+  --border: #363533;
+  --primary: #f0eeea;
+  --primary-foreground: #17181a;
+  --overlay: rgb(0 0 0 / 0.6);
+
+  --good: #56d398;
+  --warning: #f0b54a;
+  --bad: #ff8f85;
+
+  --raised: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -8px rgb(0 0 0 / 0.7);
 }
 
+/*
+ * Accents. The attribute is on <html> for the page, and on each swatch in the
+ * theme switcher, so a swatch shows its own accent. tokens.test.ts checks
+ * the contrast of every pair here.
+ */
+[data-accent="lime"] { --accent: #cdf24a; --accent-foreground: #171c05; --accent-mark: #6d8c00; }
+[data-accent="sky"] { --accent: #4cc7f7; --accent-foreground: #04161f; --accent-mark: #0a7db0; }
+[data-accent="cobalt"] { --accent: #2b5ce6; --accent-foreground: #ffffff; --accent-mark: #2b5ce6; }
+[data-accent="violet"] { --accent: #7443e8; --accent-foreground: #ffffff; --accent-mark: #7443e8; }
+[data-accent="pink"] { --accent: #f884dd; --accent-foreground: #280622; --accent-mark: #bf2fa3; }
+[data-accent="graphite"] { --accent: #222325; --accent-foreground: #ffffff; --accent-mark: #73757a; }
+
+.dark[data-accent="lime"], .dark [data-accent="lime"] { --accent: #cdf24a; --accent-foreground: #171c05; --accent-mark: #cdf24a; }
+.dark[data-accent="sky"], .dark [data-accent="sky"] { --accent: #4cc7f7; --accent-foreground: #04161f; --accent-mark: #4cc7f7; }
+.dark[data-accent="cobalt"], .dark [data-accent="cobalt"] { --accent: #2f62ec; --accent-foreground: #ffffff; --accent-mark: #86adff; }
+.dark[data-accent="violet"], .dark [data-accent="violet"] { --accent: #7b4cf0; --accent-foreground: #ffffff; --accent-mark: #b79dff; }
+.dark[data-accent="pink"], .dark [data-accent="pink"] { --accent: #f884dd; --accent-foreground: #280622; --accent-mark: #f884dd; }
+.dark[data-accent="graphite"], .dark [data-accent="graphite"] { --accent: #f0eeea; --accent-foreground: #17181a; --accent-mark: #a3a5aa; }
+
 @theme inline {
+  --font-sans: "Geist Variable", system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, Consolas, monospace;
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-tray: var(--tray);
   --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
   --color-muted: var(--muted);
+  --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
-  --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-input: var(--input);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-overlay: var(--overlay);
+  --color-good: var(--good);
+  --color-warning: var(--warning);
+  --color-bad: var(--bad);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-accent-mark: var(--accent-mark);
+
+  /* Names the old screens still use. Remove them with the last old screen. */
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
+  --color-input: var(--border);
+  --color-ring: var(--foreground);
+  --color-destructive: var(--bad);
+  --color-destructive-foreground: var(--card);
+
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.45;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.5;
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.4;
+  --text-number: 1.25rem;
+  --text-number--line-height: 1.3;
+  --text-title: 1.75rem;
+  --text-title--line-height: 1.2;
+
+  --radius-block: 1px;
+  --radius-control: 10px;
+  --radius-card: 12px;
+  --radius-tray: 16px;
+
+  --shadow-raised: var(--raised);
 }
 
 @layer base {
@@ -76,15 +128,9 @@
     @apply border-border;
   }
 
-  body,
-  .min-h-svh.bg-background {
-    @apply min-w-80 bg-background text-foreground antialiased;
+  body {
+    @apply min-w-80 bg-background font-sans text-foreground antialiased;
     margin: 0;
-    font-family: "Manrope Variable", sans-serif;
-    background-image: radial-gradient(circle, var(--body-pattern) 0.9px, transparent 1px);
-    background-position: 0 0;
-    background-size: 20px 20px;
-    background-attachment: fixed;
   }
 
   button,
@@ -94,6 +140,23 @@
 }
 
 @layer components {
-  .hf-surface, section.rounded-xl.border.bg-card, nav.rounded-xl.border.bg-card, div.rounded-xl.border.bg-card { box-shadow: 0 5px 18px rgb(31 35 30 / 0.045), 0 1px 3px rgb(31 35 30 / 0.035); }
-  .dark .hf-surface, .dark section.rounded-xl.border.bg-card, .dark nav.rounded-xl.border.bg-card, .dark div.rounded-xl.border.bg-card { box-shadow: 0 7px 22px rgb(0 0 0 / 0.16); }
+  .hf-old-screens {
+    --control: 2.25rem;
+    display: contents;
+  }
+}
+
+/* The one focus style: a 2 px ring with a 2 px gap. */
+@utility focus-ring {
+  outline: none;
+
+  &:focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+  }
+}
+
+/* A column of blocks in the text colour, 11 px each. Used by History. */
+@utility blocks-column {
+  background-image: repeating-linear-gradient(to top, currentColor 0 9px, transparent 9px 11px);
 }
