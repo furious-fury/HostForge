@@ -137,7 +137,7 @@ function DeploymentHistory({ place }: { place?: ServicePlace }) {
         </div>
         {(after || next) && (
           <div className="flex justify-end gap-2 border-t p-2">
-            {after && <Button variant="ghost" onClick={() => goTo()}>Newest</Button>}
+            {after && <Button variant="quiet" onClick={() => goTo()}>Newest</Button>}
             <Button variant="outline" disabled={!next || query.isPlaceholderData} onClick={() => goTo(next)}>Older</Button>
           </div>
         )}
@@ -170,7 +170,7 @@ function Filters({ params, change, all }: { params: URLSearchParams; change: (ch
         {all && select("Project", "project", named("Every project", projects.data?.applications), { service: "", environment: "" })}
         {select("Result", "result", resultOptions)}
         {select("Started by", "by", starterOptions)}
-        {all && <Button variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)} className="md:w-auto!"><FunnelSimpleIcon />{usedMore ? `More filters (${usedMore})` : "More filters"}</Button>}
+        {all && <Button variant="quiet" aria-expanded={open} onClick={() => setOpen(!open)} className="md:w-auto!"><FunnelSimpleIcon />{usedMore ? `More filters (${usedMore})` : "More filters"}</Button>}
       </div>
       {all && open && (
         <div className="grid grid-cols-2 gap-3 px-1.5 pt-3.5 pb-1.5 lg:grid-cols-5">

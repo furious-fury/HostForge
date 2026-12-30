@@ -20,6 +20,12 @@ function linear(hex: string) {
     .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
 }
 
+function mix(top: string, bottom: string, share: number) {
+  const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16))
+  const below = channels(bottom)
+  return "#" + channels(top).map((value, index) => Math.round(value * share + below[index] * (1 - share)).toString(16).padStart(2, "0")).join("")
+}
+
 function contrast(first: string, second: string) {
   const [dark, light] = [first, second]
     .map((hex) => {
@@ -57,6 +63,8 @@ describe.each(modes)("$mode colours", ({ base, accentSelector }) => {
     const accent = tokensOf(accentSelector(id))
 
     expect(contrast(accent["accent-foreground"], accent.accent)).toBeGreaterThanOrEqual(4.5)
+    // The main button with the mouse over it: the accent at 90%.
+    for (const surface of ["background", "card"]) expect(contrast(accent["accent-foreground"], mix(accent.accent, base[surface], 0.9)), `hover on ${surface}`).toBeGreaterThanOrEqual(4.5)
     expect(contrast(accent["accent-mark"], base.card)).toBeGreaterThanOrEqual(3)
     for (const status of ["good", "warning", "bad"]) {
       expect(distance(accent["accent-mark"], base[status]), status).toBeGreaterThanOrEqual(12)
@@ -76,6 +84,9 @@ describe.each(modes)("$mode colours", ({ base, accentSelector }) => {
       for (const surface of ["card", "tray", "sidebar"]) expect(distance(base[`${status}-soft`], base[surface]), `${status} pill on ${surface}`).toBeGreaterThanOrEqual(7)
     }
     expect(contrast(base["primary-foreground"], base.primary)).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(base.foreground, base.button)).toBeGreaterThanOrEqual(4.5)
+    // A second-choice button shows its edge on a card.
+    expect(contrast(base["button-border"], base.card)).toBeGreaterThanOrEqual(1.3)
   })
 })
 

@@ -593,7 +593,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 
-In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step: they use the accent for main buttons, and the new system does not.
+In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
 
 ## After the UI: a better sign-in
 

@@ -94,7 +94,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </button>
           <div className="flex justify-end gap-2">
             <ThemeSwitcher />
-            <Button asChild className="max-md:hidden"><Link to="/projects/new"><PlusIcon />New project</Link></Button>
+            <Button asChild variant="outline" className="max-md:hidden"><Link to="/projects/new"><PlusIcon />New project</Link></Button>
           </div>
         </header>
         <Breadcrumbs />

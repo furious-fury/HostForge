@@ -118,5 +118,5 @@ export function InitialDatabaseCredentials({
 }
 
 function CredentialRow({ label, value, onCopy }: { label: string; value: string; onCopy: () => void }) {
-  return <div className="overflow-hidden rounded-lg border"><div className="flex items-center justify-between border-b bg-muted/35 px-3 py-2"><span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</span><Button size="sm" variant="ghost" onClick={onCopy}><ClipboardIcon size={13} /> Copy</Button></div><p className="break-all px-3 py-3 font-mono text-[11px]">{value}</p></div>
+  return <div className="overflow-hidden rounded-lg border"><div className="flex items-center justify-between border-b bg-muted/35 px-3 py-2"><span className="text-[10px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">{label}</span><Button size="sm" variant="quiet" onClick={onCopy}><ClipboardIcon size={13} /> Copy</Button></div><p className="break-all px-3 py-3 font-mono text-[11px]">{value}</p></div>
 }

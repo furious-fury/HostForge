@@ -59,10 +59,10 @@ export function LogView({ label, lines, fileName, empty, actions }: LogViewProps
       <div className="flex flex-wrap items-center gap-2 border-b p-2">
         <Input type="search" aria-label={`Search ${label}`} placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 basis-40" />
         {actions}
-        <Button variant="ghost" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className="px-3 aria-pressed:bg-tray"><TextAlignLeftIcon />Wrap</Button>
+        <Button variant="quiet" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className="px-3 aria-pressed:border-foreground"><TextAlignLeftIcon />Wrap</Button>
         {/* Browsers allow copying only over HTTPS or on localhost. */}
-        {window.isSecureContext && <Button variant="ghost" onClick={copy} className="px-3"><CopyIcon /><span aria-live="polite">{copied ? "Copied" : "Copy"}</span></Button>}
-        <Button variant="ghost" onClick={download} className="px-3"><DownloadSimpleIcon />Download</Button>
+        {window.isSecureContext && <Button variant="quiet" onClick={copy} className="px-3"><CopyIcon /><span aria-live="polite">{copied ? "Copied" : "Copy"}</span></Button>}
+        <Button variant="quiet" onClick={download} className="px-3"><DownloadSimpleIcon />Download</Button>
       </div>
       <div className="relative">
         <div ref={scroller} role="log" aria-label={label} tabIndex={0} onScroll={followIfAtEnd} className="focus-ring max-h-[min(36rem,70svh)] min-h-28 overflow-auto p-3.5 font-mono text-small text-muted-foreground -outline-offset-2!">

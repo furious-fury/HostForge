@@ -165,7 +165,7 @@ function DomainForm({ current, ipv4, busy, error, onSave, onClose }: { current?:
         )}
         <div className="flex flex-wrap gap-2 border-t p-3.5">
           <Button type="submit" busy={busy} disabled={!name || name === current}>{current ? "Save domain" : "Add domain"}</Button>
-          <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+          <Button type="button" variant="quiet" onClick={onClose}>Cancel</Button>
         </div>
       </form>
     </Tray>

@@ -64,8 +64,8 @@ function AppLog({ service, row }: { service: ServiceDTO; row: ServiceRow }) {
         empty={log.connection === "connected" ? "Nothing new yet. Lines show here when the app prints them." : "The last lines show here when the connection is there."}
         actions={
           <>
-            <Button variant="ghost" onClick={() => setPausedText(paused ? undefined : log.text)} className="px-3">{paused ? <PlayIcon /> : <PauseIcon />}{paused ? "Continue" : "Pause"}</Button>
-            <Button variant="ghost" onClick={clear} className="px-3"><TrashIcon />Clear</Button>
+            <Button variant="quiet" onClick={() => setPausedText(paused ? undefined : log.text)} className="px-3">{paused ? <PlayIcon /> : <PauseIcon />}{paused ? "Continue" : "Pause"}</Button>
+            <Button variant="quiet" onClick={clear} className="px-3"><TrashIcon />Clear</Button>
           </>
         }
       />

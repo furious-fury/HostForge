@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Navigate, useLocation } from "react-router-dom"
 
 import { APIError, api, queryKeys, unauthorizedEvent } from "@/api"
+import { Button } from "@/components/ui/button"
 
 function SessionLoading() {
   return (
@@ -43,9 +44,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
         <section className="max-w-md rounded-xl border bg-card p-6 text-center">
           <h1 className="text-sm font-semibold">Unable to reach HostForge</h1>
           <p className="mt-2 text-xs text-muted-foreground">Check that the server is running, then try again.</p>
-          <button className="mt-4 rounded-md bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground" onClick={() => session.refetch()}>
-            Retry connection
-          </button>
+          <Button className="mt-4" onClick={() => session.refetch()}>Retry connection</Button>
         </section>
       </main>
     )

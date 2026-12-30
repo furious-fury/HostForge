@@ -129,9 +129,9 @@ function Variables({ project, place, environment, row, state, latest }: ServiceP
           )
           : (
             <>
-              <div className="flex flex-wrap gap-1 border-b p-2">
-                <Button variant="ghost" onClick={() => setForm({ kind: "add" })} className="px-3"><PlusIcon />Add variable</Button>
-                <Button variant="ghost" onClick={() => setForm({ kind: "import" })} className="px-3"><UploadSimpleIcon />Import .env</Button>
+              <div className="flex flex-wrap gap-2 border-b p-2">
+                <Button variant="quiet" onClick={() => setForm({ kind: "add" })} className="px-3"><PlusIcon />Add variable</Button>
+                <Button variant="quiet" onClick={() => setForm({ kind: "import" })} className="px-3"><UploadSimpleIcon />Import .env</Button>
                 <CopyButton text={envExample(rows.map(({ name }) => name))} label="Copy the names">Copy names</CopyButton>
               </div>
               <DataTable label="Variables" columns={columns} rows={rows} rowKey={({ key }) => key} />
@@ -237,7 +237,7 @@ function SaveRow({ error, busy, disabled, label, onClose }: { error: Error | nul
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button type="submit" busy={busy} disabled={disabled}>{label}</Button>
-      <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+      <Button type="button" variant="quiet" onClick={onClose}>Cancel</Button>
       {error && <p role="alert" className="w-full text-body text-bad">Not everything is saved. {error.message}</p>}
     </div>
   )
