@@ -6,15 +6,18 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
+/** Grey but readable. A busy button keeps its own colours. */
+const off = "disabled:not-aria-busy:border-border disabled:not-aria-busy:bg-tray disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none"
+
 const buttonVariants = cva(
-  "focus-ring inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 aria-busy:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "focus-ring inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-control border text-body font-semibold transition-colors disabled:pointer-events-none aria-busy:opacity-70 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "border-primary bg-primary text-primary-foreground shadow-raised hover:bg-primary/85",
-        outline: "bg-card text-foreground shadow-raised hover:border-muted-foreground",
-        ghost: "border-transparent hover:bg-tray",
-        destructive: "border-bad bg-card text-bad shadow-raised hover:bg-bad/10",
+        default: `border-primary bg-primary text-primary-foreground shadow-raised hover:bg-primary/85 ${off}`,
+        outline: `bg-card text-foreground shadow-raised hover:border-muted-foreground ${off}`,
+        ghost: "border-transparent hover:bg-tray disabled:opacity-50",
+        destructive: `border-bad bg-card text-bad shadow-raised hover:bg-bad/10 ${off}`,
       },
       size: {
         default: "h-(--control) px-4",

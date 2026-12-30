@@ -2,38 +2,27 @@ import { lazy } from "react"
 import { Link, Navigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
+import type { ServiceTab } from "@/lib/links"
 
-const DomainsScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.DomainsScreen })))
-const EnvironmentScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.EnvironmentScreen })))
-const ServiceSettings = lazy(() => import("@/settings-screens").then((module) => ({ default: module.ServiceSettings })))
 const AddService = lazy(() => import("@/services-screens").then((module) => ({ default: module.AddService })))
 const ServiceOverview = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServiceOverview })))
 const ServicesList = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServicesList })))
+
+const oldTabs: Record<string, ServiceTab> = { deployments: "deployments", logs: "logs", metrics: "metrics", environment: "variables", domains: "domains", settings: "settings" }
 
 export function ServicesRouter({ path }: { path: string }) {
   if (/^\/projects\/[^/]+\/services\/new\/?$/.test(path)) {
     return <AddService applicationID={path.split("/")[2]} />
   }
 
-  const operationParts = path.split("/")
-  if (operationParts.length === 6 && operationParts[1] === "projects" && operationParts[3] === "services") {
-    const service = operationParts[4]
-    const operation = operationParts[5]
-    if (operation === "logs") return <ServiceOverview applicationID={operationParts[2]} service={service} page="/logs" />
-    if (operation === "metrics") return <ServiceOverview applicationID={operationParts[2]} service={service} page="/metrics" />
-    if (operation === "environment") return <EnvironmentScreen scope="service" applicationID={operationParts[2]} service={service} />
-    if (operation === "domains") return <DomainsScreen scope="service" applicationID={operationParts[2]} service={service} />
-    if (operation === "settings") return <ServiceSettings applicationID={operationParts[2]} serviceID={service} />
-  }
+  // The tabs of an app from before the environment was in the address.
+  const [, projectID, serviceID, tab] = path.match(/^\/projects\/([^/]+)\/services\/([^/]+)\/([^/]+)\/?$/) ?? []
+  const page = tab && oldTabs[tab]
+  if (page) return <ServiceOverview applicationID={projectID} service={serviceID} page={page} />
 
   const deploymentDetail = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/deployments\/([^/]+)\/?$/)
   if (deploymentDetail) {
     return <Navigate replace to={`/deployments/${deploymentDetail[2]}`} />
-  }
-
-  const serviceDeployments = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/deployments\/?$/)
-  if (serviceDeployments) {
-    return <ServiceOverview applicationID={path.split("/")[2]} service={serviceDeployments[1]} page="/deployments" />
   }
 
   const serviceMatch = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/?$/)

@@ -221,12 +221,11 @@ describe("project shell with a newly created empty project", () => {
   it.each([
     ["Domains", `/projects/${application.id}/services/${service.id}/domains`],
     ["Settings", `/projects/${application.id}/services/${service.id}/settings`],
-  ])("keeps service navigation visible on %s", async (activeTab, path) => {
+  ])("opens the %s tab of a service from its old address", async (activeTab, path) => {
     mockShellAPI()
     renderApp(path)
 
-    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Service settings" : "Domains" })).toBeInTheDocument()
-    const tabs = screen.getByRole("navigation", { name: "Service navigation" })
+    const tabs = await screen.findByRole("navigation", { name: "Service navigation" })
     for (const label of ["Overview", "Deployments", "Logs", "Metrics", "Variables", "Domains", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }

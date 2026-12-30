@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 
 import { api, queryKeys } from "@/api"
 import { isRunning } from "@/lib/deployments"
-import { newestFirst } from "@/lib/services"
+import { newestFirst, type ProjectDetail } from "@/lib/services"
 
 /** Projects that are not archived, with their environments and services. */
 export function useProjects({ enabled = true, live = false } = {}) {
@@ -51,6 +51,22 @@ export function useSystemStatus() {
     queryFn: ({ signal }) => api.systemStatus(signal),
     refetchInterval: ({ state }) => state.status === "error" ? 5_000 : 30_000,
   })
+}
+
+export type ConnectedDatabase = { id: string; name: string; variable: string; replaces: boolean }
+
+/** The databases that give this app their address. Each database knows its own apps. */
+export function useConnectedDatabases(project: ProjectDetail, environmentID: string, serviceID: string) {
+  const databases = project.services.filter((service) => service.service_type === "database")
+  const queries = useQueries({ queries: databases.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal) })) })
+  return {
+    connected: queries.flatMap(({ data }, index) => Object.values(data?.database_bindings ?? {}).flat()
+      .filter((binding) => binding.consumer_service_id === serviceID && binding.environment_id === environmentID)
+      .map((binding): ConnectedDatabase => ({ id: databases[index].id, name: databases[index].name, variable: binding.variable_key, replaces: binding.replace_existing }))),
+    isPending: queries.some((query) => query.isPending),
+    isError: queries.some((query) => query.isError),
+    refetch: () => queries.forEach((query) => void query.refetch()),
+  }
 }
 
 export function useRefreshServices() {

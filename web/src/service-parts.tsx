@@ -3,9 +3,10 @@ import type { ComponentProps, ReactElement } from "react"
 import { useNavigate } from "react-router-dom"
 
 import { api } from "@/api"
+import { Alert } from "@/components/alert"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DeployIcon } from "@/components/icons"
-import type { Button } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { errorText } from "@/lib/format"
 import { deploymentPath } from "@/lib/links"
 import { isDeploying, type ServiceRow } from "@/lib/services"
@@ -59,6 +60,22 @@ export function StopAction({ row, trigger }: { row: ServiceRow; trigger: Trigger
       onConfirm={() => action.mutate()}
     />
   )
+}
+
+/** After a change that the running app does not have yet. */
+export function DeployToUse({ row, what }: { row: ServiceRow; what: string }) {
+  if (isDeploying(row)) return null
+  return (
+    <Alert tone="warning" title={`Deploy to use the new ${what}`} action={row.canDeploy && <DeployAction row={row} watch trigger={<Button variant="outline">Deploy now</Button>} />}>
+      The app still has the old {what}. A restart does not change that.
+    </Alert>
+  )
+}
+
+export function Repository({ url }: { url: string }) {
+  const name = url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "")
+  if (!/^https:\/\//.test(url)) return name
+  return <a href={url} target="_blank" rel="noreferrer" className="focus-ring rounded-control hover:underline">{name}</a>
 }
 
 /** Deploys the newest commit. `watch` opens that deploy. */

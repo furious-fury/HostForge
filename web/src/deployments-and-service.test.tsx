@@ -97,6 +97,9 @@ describe("old addresses", () => {
     ["/projects/shop/services/web/deployments", `${servicePage}/deployments`],
     ["/projects/shop/services/web/logs?environment=Production", `${servicePage}/logs`],
     ["/projects/shop/services/web/metrics?environment=Staging", "/projects/shop/staging/web/metrics"],
+    ["/projects/shop/services/web/environment?environment=Production", `${servicePage}/variables`],
+    ["/projects/shop/services/web/domains", `${servicePage}/domains`],
+    ["/projects/shop/services/web/settings?environment=Staging", "/projects/shop/staging/web/settings"],
     ["/projects/shop/deployments", "/deployments?project=shop"],
     ["/projects/shop/production/db", "/projects/shop/services/db"],
   ])("%s opens %s", async (from, to) => {
@@ -128,7 +131,7 @@ describe("service", () => {
     open(servicePage)
     const tabs = await screen.findByRole("navigation", { name: "Service navigation" })
     expect(within(tabs).getByRole("link", { name: "Logs" })).toHaveAttribute("href", `${servicePage}/logs`)
-    expect(within(tabs).getByRole("link", { name: "Variables" })).toHaveAttribute("href", "/projects/shop/services/web/environment?environment=Production")
+    expect(within(tabs).getByRole("link", { name: "Variables" })).toHaveAttribute("href", "/projects/shop/production/web/variables")
     expect(within(screen.getByRole("navigation", { name: "Environment" })).getByRole("link", { name: "Staging" })).toHaveAttribute("href", "/projects/shop/staging/web")
   })
 
@@ -152,7 +155,7 @@ describe("service", () => {
   it.each([
     [{ public_url: "http://web.203-0-113-7.sslip.io" }, "The address has no HTTPS yet", "Use your own domain", "/settings"],
     [{ public_url: undefined, public_url_status: "platform_domain_required" }, "does not know this server's public IP address", "Set up an address", "/onboarding"],
-    [{ public_url: undefined, public_url_status: undefined }, "No public address", "Add a domain", "/projects/shop/services/web/domains?environment=Production"],
+    [{ public_url: undefined, public_url_status: undefined }, "No public address", "Add a domain", `${servicePage}/domains`],
   ] as const)("says what to do about the address %o", async (state, text, button, href) => {
     mockServer({ state })
     open(servicePage)
@@ -174,7 +177,7 @@ describe("service", () => {
 
   it("asks for a branch where the app is not set up", async () => {
     open("/projects/shop/staging/web")
-    expect(await screen.findByRole("link", { name: "Choose a branch" })).toHaveAttribute("href", "/projects/shop/services/web/settings?environment=Staging")
+    expect(await screen.findByRole("link", { name: "Choose a branch" })).toHaveAttribute("href", "/projects/shop/staging/web/settings")
     expect(screen.queryByRole("button", { name: "Deploy" })).not.toBeInTheDocument()
   })
 
@@ -219,9 +222,9 @@ describe("deployment", () => {
   })
 
   it.each([
-    ["health_check_failed", "Check the health path", "/projects/shop/services/web/settings?environment=Production"],
+    ["health_check_failed", "Check the health path", `${servicePage}/settings`],
     ["clone_failed", "Check GitHub", "/settings"],
-    ["database_binding_variable_conflict", "Edit variables", "/projects/shop/services/web/environment?environment=Production"],
+    ["database_binding_variable_conflict", "Edit variables", `${servicePage}/variables`],
     ["low_disk_space", "See server storage", "/health"],
   ])("offers the fix for %s", async (code, label, href) => {
     mockServer({ deployments: [deployment("bad", "FAILED", 3, { error_message: code }), live] })

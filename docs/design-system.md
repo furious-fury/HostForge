@@ -75,6 +75,7 @@ The accent appears in these places only:
 - the current step, and the highlighted point in a chart
 - count badges in the menu
 - the line under the open tab
+- a switch that is on, with `accent-mark`. Graphite uses `accent` here, because its mark looks like a switch that is off
 
 It is not used for the main button, links, body text or a finished state.
 
@@ -126,6 +127,7 @@ Use sentence case everywhere. No text in capitals.
 - **Gap between trays:** 16 px.
 - **Shadow:** one soft shadow, on raised things only: cards, buttons, menus and dialogs. Never on a tray.
 - **Touch size:** every control is at least 44 px high, on desktop too.
+- **One height in a row:** a group of choices in a frame, such as the environment switch, is 44 px high with its frame, the same as a button and the search bar. The choices inside are lower, but a tap anywhere in the frame counts. Never put 44 px controls inside a padded frame.
 
 ## 5. Parts
 
@@ -135,11 +137,11 @@ They are in `web/src/components`.
 | Part | Rules |
 |---|---|
 | **Page header** | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
-| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. "New project" is the one main button that a page does not count. |
+| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. A page does not count "New project" as its main button. |
 | **Menu** | The logo with the server IP on top. Then groups with a 13 px label, and items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
 | **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
-| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
+| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. Until there is something to save it is off: grey with readable text, never a faded copy of itself. |
 | **Status** | Pill with icon and word. Good, warning and bad have a light tint of their own colour behind them. One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |
@@ -150,7 +152,7 @@ They are in `web/src/components`.
 | **Blocks** | Meter or history chart. One series only. Highlight at most one point. A time without data is a gap, not a zero. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
-| **Environment switch** | Production and Staging side by side. The choice is part of the page address. |
+| **Environment switch** | Production and Staging side by side. The choice is part of the page address. As high as a button, with its frame. |
 | **Tabs** | One row at most on a page. |
 | **Empty state** | One sentence on what goes here, and the button that adds the first one. |
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |

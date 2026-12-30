@@ -1,7 +1,5 @@
-import { useState } from "react"
-import { ArrowSquareOutIcon, CheckIcon, CopyIcon } from "@/components/icons"
-
-import { Button } from "@/components/ui/button"
+import { CopyButton } from "@/components/copy-button"
+import { ArrowSquareOutIcon } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
 /** A public address on one line. `copy` adds a button that copies it. */
@@ -13,22 +11,7 @@ export function WebAddress({ url, copy = false, className }: { url: string; copy
         <span title={host} className={cn("truncate", className)}>{host}</span>
         <ArrowSquareOutIcon size={14} aria-label="Opens in a new tab" className="shrink-0" />
       </a>
-      {/* Browsers allow copying only over HTTPS or on localhost. */}
-      {copy && window.isSecureContext && <CopyButton text={url} label="Copy the address" />}
+      {copy && <CopyButton text={url} label="Copy the address" />}
     </span>
-  )
-}
-
-function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    await navigator.clipboard.writeText(text)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 2000)
-  }
-  return (
-    <Button variant="ghost" size="icon" title={label} aria-label={copied ? "Copied" : label} onClick={copy} className="-my-3">
-      {copied ? <CheckIcon /> : <CopyIcon />}
-    </Button>
   )
 }

@@ -14,10 +14,10 @@ import { When } from "@/components/when"
 import { Change, DeploymentStatus, ReleaseAction, RunningDeployment } from "@/deployment-parts"
 import { isRunning } from "@/lib/deployments"
 import { formatMemory, percentText, relativeTime } from "@/lib/format"
-import { oldTabPath, type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
+import { type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { findProblems } from "@/lib/problems"
 import type { ServiceRow } from "@/lib/services"
-import { DeployAction, RestartAction } from "@/service-parts"
+import { DeployAction, Repository, RestartAction } from "@/service-parts"
 import { ServicePage, type ServicePageData } from "@/service-page"
 
 /** docs/ui-revamp-plan.md, screen 12. */
@@ -69,7 +69,7 @@ const deploymentColumns = [
 /** Only when there is something to do: no address, or an address without HTTPS. */
 function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvironmentStateDTO["public_url_status"] }) {
   const button = (label: string, href: string) => <Button asChild variant="outline"><Link to={href}>{label}</Link></Button>
-  const domains = oldTabPath(row, "domains")
+  const domains = serviceTabPath(row, "domains")
 
   if (status === "route_sync_failed") return <Alert tone="warning" title="The address does not work yet" action={button("Open Health", "/health")}>The web server did not accept it. Health says why.</Alert>
   if (row.url?.startsWith("http://")) {
@@ -124,12 +124,11 @@ function UseNow({ row }: { row: ServiceRow }) {
 }
 
 function Source({ service, row, state }: { service: ServiceDTO; row: ServiceRow; state?: ServiceEnvironmentStateDTO }) {
-  const repository = service.repo_url.replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "")
   return (
-    <Tray title="Source" aside={<Link to={oldTabPath(row, "settings")} className={textLink}>Change</Link>}>
+    <Tray title="Source" aside={<Link to={serviceTabPath(row, "settings")} className={textLink}>Change</Link>}>
       <Facts
         items={[
-          { label: "Repository", mono: true, value: /^https:\/\//.test(service.repo_url) ? <a href={service.repo_url} target="_blank" rel="noreferrer" className="focus-ring rounded-control hover:underline">{repository}</a> : repository },
+          { label: "Repository", mono: true, value: <Repository url={service.repo_url} /> },
           { label: "Branch", mono: true, value: state?.branch || row.lastDeployment?.branch || "None" },
           { label: "Automatic deploy", value: state ? state.auto_deploy ? "On every push" : "Off" : "Unknown" },
           { label: "Stack", value: service.stack_label || service.stack_kind || "Known after the first build" },

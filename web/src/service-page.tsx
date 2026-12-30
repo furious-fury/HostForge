@@ -17,12 +17,16 @@ import { WebAddress } from "@/components/web-address"
 import { When } from "@/components/when"
 import { DeploymentStatus } from "@/deployment-parts"
 import { isRunning, shortHash } from "@/lib/deployments"
-import { deploymentPath, oldTabPath, servicePath, type ServicePlace, textLink } from "@/lib/links"
-import { newestFirst, type ServiceRow, serviceRows } from "@/lib/services"
+import { deploymentPath, servicePath, type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
+import { newestFirst, type ProjectDetail, type ServiceRow, serviceRows } from "@/lib/services"
 import { useRefreshAfterDeploys } from "@/project-queries"
 import { DeployAction, RestartAction, StopAction } from "@/service-parts"
 
 export type ServicePageData = {
+  project: ProjectDetail
+  place: ServicePlace
+  /** The name of the environment. */
+  environment: string
   service: ServiceDTO
   row: ServiceRow
   /** What the server knows about the app in this environment. */
@@ -33,16 +37,18 @@ export type ServicePageData = {
 
 const shownDeployments = 5
 
-const tabPaths = { Overview: "", Deployments: "/deployments", Logs: "/logs", Metrics: "/metrics" }
+const tabPaths = { Overview: "", Deployments: "/deployments", Logs: "/logs", Metrics: "/metrics", Variables: "/variables", Domains: "/domains", Settings: "/settings" }
 
 type ServicePageProps = {
   place: ServicePlace
   tab: keyof typeof tabPaths
   children: (data: ServicePageData) => ReactNode
+  /** For an app without a branch in this environment. Without this, the page asks for one. */
+  notSetUp?: (data: Omit<ServicePageData, "row">) => ReactNode
 }
 
 /** The header and tabs that every page of an app shares. docs/ui-revamp-plan.md, screens 12 to 19. */
-export function ServicePage({ place, tab, children }: ServicePageProps) {
+export function ServicePage({ place, tab, children, notSetUp }: ServicePageProps) {
   const { projectID, environmentID, serviceID } = place
   const filter = { serviceID, environmentID, limit: shownDeployments }
   const projectQuery = useQuery({ queryKey: queryKeys.application(projectID), queryFn: ({ signal }) => api.application(projectID, signal), refetchInterval: 15_000 })
@@ -82,6 +88,7 @@ export function ServicePage({ place, tab, children }: ServicePageProps) {
   const latest = newestFirst(deploymentsQuery.data.deployments)
   const row = serviceRows([project], [serviceQuery.data!], latest).find((item) => item.serviceID === serviceID && item.environmentID === environmentID)
   const state = serviceQuery.data!.environment_states.find((item) => item.environment_id === environmentID)
+  const data = { project, place, environment: environment.name, service, state, latest }
 
   return (
     <Page>
@@ -91,12 +98,12 @@ export function ServicePage({ place, tab, children }: ServicePageProps) {
         actions={row && <ServiceActions row={row} />}
       />
       {row && <ServiceFacts row={row} live={state?.active_deployment} />}
-      <ServiceTabs active={tab} serviceID={serviceID} applicationID={projectID} environment={environment} />
+      <ServiceTabs active={tab} place={place} />
       {row
-        ? children({ service, row, state, latest })
-        : (
+        ? children({ ...data, row })
+        : notSetUp?.(data) ?? (
           <Tray title="Not set up">
-            <EmptyState action={<Button asChild><Link to={oldTabPath({ ...place, environment: environment.name }, "settings")}>Choose a branch</Link></Button>}>
+            <EmptyState action={<Button asChild><Link to={serviceTabPath(place, "settings")}>Choose a branch</Link></Button>}>
               {service.name} does not run in {environment.name}. Choose a branch, and you can deploy it here.
             </EmptyState>
           </Tray>

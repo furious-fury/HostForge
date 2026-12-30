@@ -12,14 +12,10 @@ export function servicePath({ projectID, environmentID, serviceID }: ServicePlac
   return `/projects/${projectID}/${environmentID}/${serviceID}`
 }
 
-/** The tabs with the environment in their address. */
-export function serviceTabPath(place: ServicePlace, tab: "deployments" | "logs" | "metrics") {
-  return `${servicePath(place)}/${tab}`
-}
+export type ServiceTab = "deployments" | "logs" | "metrics" | "variables" | "domains" | "settings"
 
-/** The tabs from before docs/design-system.md. They pick the environment by its name. */
-export function oldTabPath(place: { projectID: string; serviceID: string; environment: string }, tab: "environment" | "domains" | "settings") {
-  return `/projects/${place.projectID}/services/${place.serviceID}/${tab}?environment=${encodeURIComponent(place.environment)}`
+export function serviceTabPath(place: ServicePlace, tab: ServiceTab) {
+  return `${servicePath(place)}/${tab}`
 }
 
 /** `/deployments/:id` also works. It opens the full address. */
