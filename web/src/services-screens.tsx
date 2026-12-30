@@ -1,32 +1,22 @@
-import { lazy, useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { api, APIError, queryKeys, type DatabaseEngineDTO, type DatabaseMetricDTO, type DatabaseResourcePresetDTO, type EnvironmentDTO, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
+import { api, APIError, queryKeys, type DatabaseEngineDTO, type DatabaseResourcePresetDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
+import { Link, useNavigate } from "react-router-dom"
 import {
   DatabaseIcon,
-  GlobeIcon,
   HardDrivesIcon,
-  TrashIcon,
 } from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
-import { DatabaseServiceTabs } from "@/components/database-service-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
-import { InitialDatabaseCredentials } from "@/initial-database-credentials"
-import { initialDatabaseCredentialProgress, type InitialDatabaseCredentialProgress } from "@/initial-database-credential-progress"
-import { Status } from "@/components/status"
+import { type InitialDatabaseCredentialProgress } from "@/initial-database-credential-progress"
 import { StatusBadge } from "@/components/status-badge"
-import { ConfirmationAction } from "@/components/confirmation-action"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { backupPill, databaseJobTitle, databaseOverallPill, databasePill, databaseStepLabel } from "@/lib/databases"
-import { servicePath, type ServiceTab, serviceTabPath } from "@/lib/links"
-
-function initialCredentialStorageKey(serviceID: string) {
-  return `hostforge:initial-database-credentials:${serviceID}`
-}
+import { initialAccessKey } from "@/lib/databases"
+import { servicePath } from "@/lib/links"
 
 function toInitialCredentialProgress(entries: import("@/api").InitialDatabaseExternalConnectionDTO[]): InitialDatabaseCredentialProgress[] {
   return entries.map((entry) => ({
@@ -39,16 +29,6 @@ function toInitialCredentialProgress(entries: import("@/api").InitialDatabaseExt
 
 function Panel({ title, subtitle, action, children, className = "" }: { title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return <section className={`overflow-hidden rounded-xl border bg-card ${className}`}><header className="flex min-h-14 items-center gap-4 border-b bg-muted/75 px-5 py-3"><div className="min-w-0"><h2 className="text-sm font-semibold tracking-tight">{title}</h2>{subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}</div>{action && <div className="ml-auto">{action}</div>}</header>{children}</section>
-}
-
-function serviceSourceError(error: unknown) {
-  if (!(error instanceof APIError)) return error instanceof Error ? error.message : "The service could not be created."
-  if (error.code === "repository_not_accessible") return "The selected repository is no longer accessible to this GitHub App installation. Refresh the repository list and choose again."
-  if (error.code === "github_installation_suspended") return "This GitHub App installation is suspended. Restore it on GitHub, synchronize installations, and try again."
-  if (error.code === "github_installation_not_found") return "This GitHub App installation is no longer known to HostForge. Synchronize installations and choose again."
-  if (error.code === "app_not_configured") return "Configure the GitHub App before creating a service."
-  if (error.code === "repositories_list_failed") return "GitHub could not confirm repository access. Check the integration and try again."
-  return error.message.replaceAll("_", " ")
 }
 
 function databaseCreationError(error: unknown, name: string) {
@@ -172,8 +152,8 @@ export function DatabaseServiceWizard({ applicationID, applicationName, environm
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) })
       const initialExternalConnections = toInitialCredentialProgress(result.initial_external_connections || [])
-      if (initialExternalConnections.length > 0) sessionStorage.setItem(initialCredentialStorageKey(result.service.id), JSON.stringify(initialExternalConnections))
-      navigate(`/projects/${applicationID}/services/${result.service.id}`, { state: { initialExternalConnections, initialExternalConnectionErrors: result.initial_external_connection_errors || [] } })
+      if (initialExternalConnections.length > 0) sessionStorage.setItem(initialAccessKey(result.service.id), JSON.stringify(initialExternalConnections))
+      navigate(servicePath({ projectID: applicationID, environmentID: result.instances[0].environment_id, serviceID: result.service.id }), { state: { initialExternalConnections, initialExternalConnectionErrors: result.initial_external_connection_errors || [] } })
     },
   })
   const setConnectionConflict = useCallback((serviceID: string, conflict: boolean) => {
@@ -211,242 +191,6 @@ export function DatabaseServiceWizard({ applicationID, applicationName, environm
     {createMutation.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{databaseCreationError(createMutation.error, databaseName)}</div>}
     <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={onBack}>Change service type</Button><Button type="button" onClick={() => createMutation.mutate()} disabled={!databaseName.trim() || nameConflict || !selectedVersion || !selectedEnvironmentIDs.length || !preset || !customResourcesValid || backupEnabled && !backupDestination || conflictingServiceIDs.some((id) => consumerServiceIDs.includes(id) && !replacementServiceIDs.includes(id)) || createMutation.isPending}><DatabaseIcon />{createMutation.isPending ? "Queuing database..." : "Create database"}</Button></div>
   </div>
-}
-
-const DatabaseSettings = lazy(() => import("@/settings-screens").then((module) => ({ default: module.DatabaseSettings })))
-
-/** One database, and the old address of an app. An app opens in the environment you mean. */
-export function ServiceOverview({ applicationID, service: serviceID, page }: { applicationID: string; service: string; page?: ServiceTab }) {
-  const { search, hash } = useLocation()
-  const serviceQuery = useQuery({
-    queryKey: queryKeys.service(serviceID),
-    queryFn: ({ signal }) => api.service(serviceID, signal),
-    refetchInterval: (query) => query.state.data?.service.service_type === "database" && query.state.data.database_operations?.some((operation) => operation.status === "queued" || operation.status === "running") ? 2000 : false,
-  })
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-
-  if (serviceQuery.isPending || applicationQuery.isPending) return <main className="mx-auto w-full max-w-[1600px] animate-pulse px-4 py-8 sm:px-6 lg:px-8"><div className="h-10 w-56 rounded bg-muted" /><div className="mt-6 h-96 rounded-xl border bg-card" /></main>
-  if (serviceQuery.isError || applicationQuery.isError) return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-8 text-center"><h1 className="text-sm font-semibold">Service could not be loaded</h1><Button className="mt-4" variant="outline" onClick={() => { serviceQuery.refetch(); applicationQuery.refetch() }}>Retry</Button></section></main>
-
-  const { service, bindings } = serviceQuery.data
-  const { environments } = applicationQuery.data
-  if (service.service_type === "database" && page === "settings") return <DatabaseSettings applicationID={applicationID} serviceID={serviceID} />
-  if (service.service_type === "database") return <DatabaseServiceOverview service={service} data={serviceQuery.data} environments={environments} />
-
-  const wanted = new URLSearchParams(search).get("environment")?.toLowerCase()
-  const bound = (test: (binding: ServiceEnvironmentDTO) => unknown) => environments.find(({ id }) => bindings.some((binding) => binding.environment_id === id && test(binding)))
-  const environment = environments.find(({ name }) => name.toLowerCase() === wanted) ?? bound((binding) => binding.active_deployment_id) ?? bound((binding) => binding.branch) ?? environments[0]
-  const place = { projectID: applicationID, environmentID: environment.id, serviceID }
-  return <Navigate replace to={(page ? serviceTabPath(place, page) : servicePath(place)) + hash} />
-}
-
-function databaseInstanceGridClass(instanceCount: number) {
-  return instanceCount > 1 ? "grid gap-5 xl:grid-cols-2" : "grid gap-5"
-}
-
-function metricHistoryReducer(history: DatabaseMetricDTO[], metric: DatabaseMetricDTO) {
-  const next = history.at(-1)?.sampled_at === metric.sampled_at ? [...history.slice(0, -1), metric] : [...history, metric]
-  return next.slice(-60)
-}
-
-function databaseMetricRates(history: DatabaseMetricDTO[], field: "network_rx_bytes" | "network_tx_bytes") {
-  return history.slice(1).map((sample, index) => {
-    const previous = history[index]
-    const seconds = Math.max(1, (new Date(sample.sampled_at).getTime() - new Date(previous.sampled_at).getTime()) / 1000)
-    return Math.max(0, sample[field] - previous[field]) / seconds
-  })
-}
-
-function formatByteRate(value: number) {
-  return `${formatMemory(value)}/s`
-}
-
-function MetricSparkline({ label, description, values, ceiling, formatValue }: { label: string; description: string; values: number[]; ceiling: number; formatValue: (value: number) => string }) {
-  const width = 360
-  const height = 96
-  const safeCeiling = Math.max(1, ceiling, ...values)
-  const points = values.map((value, index) => {
-    const x = values.length <= 1 ? width / 2 : index / (values.length - 1) * width
-    const y = height - Math.max(0, Math.min(1, value / safeCeiling)) * height
-    return `${x.toFixed(1)},${y.toFixed(1)}`
-  }).join(" ")
-  const current = values.at(-1) || 0
-  const peak = values.length ? Math.max(...values) : 0
-  const lastPoint = values.length ? points.split(" ").at(-1)!.split(",") : [String(width / 2), String(height)]
-  return <div className="rounded-lg border bg-muted/10 p-4">
-    <div className="mb-3 flex items-end justify-between gap-4"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums">{formatValue(current)}</p><p className="mt-1 text-[10px] text-muted-foreground">{description}</p></div><p className="text-[10px] text-muted-foreground">Peak {formatValue(peak)}</p></div>
-    <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={`${label} live trend over the last ${values.length} samples`} className="h-24 w-full overflow-visible">
-      {[0.25, 0.5, 0.75].map((ratio) => <line key={ratio} x1="0" x2={width} y1={height * ratio} y2={height * ratio} className="stroke-border" strokeWidth="1" strokeDasharray="3 5" />)}
-      {points && <polyline points={points} fill="none" className="stroke-primary" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />}
-      <circle cx={lastPoint[0]} cy={lastPoint[1]} r="4" className="fill-accent-mark animate-pulse" />
-    </svg>
-    <p className="mt-2 text-[10px] text-muted-foreground">Live five-second samples · up to five minutes</p>
-  </div>
-}
-
-function DatabaseInstanceDiagnostics({ instanceID, running, mode, memoryLimitBytes }: { instanceID: string; running: boolean; mode: "metrics" | "logs"; memoryLimitBytes: number }) {
-  const viewport = useRef<HTMLDivElement>(null)
-  const [metricHistory, appendMetric] = useReducer(metricHistoryReducer, [])
-  const logsQuery = useQuery({
-    queryKey: ["database-instance", instanceID, "logs"],
-    queryFn: ({ signal }) => api.databaseLogs(instanceID, 200, signal),
-    enabled: mode === "logs",
-    refetchInterval: mode === "logs" && running ? 5000 : false,
-  })
-  const metricsQuery = useQuery({
-    queryKey: ["database-instance", instanceID, "metrics"],
-    queryFn: async ({ signal }) => {
-      const result = await api.databaseMetrics(instanceID, signal)
-      appendMetric(result.metric)
-      return result
-    },
-    enabled: mode === "metrics" && running,
-    refetchInterval: mode === "metrics" && running ? 5000 : false,
-  })
-  useEffect(() => {
-    if (viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight
-  }, [logsQuery.data?.logs])
-  const lines = logsQuery.data?.logs.trimEnd().split("\n").filter(Boolean) || []
-  const metric = metricsQuery.data?.metric
-  const ingressRates = databaseMetricRates(metricHistory, "network_rx_bytes")
-  const egressRates = databaseMetricRates(metricHistory, "network_tx_bytes")
-  if (mode === "metrics") return <div className="p-4">
-    {!running ? <p className="text-[11px] text-muted-foreground">Live metrics are unavailable while this database container is stopped or failed.</p> : metricsQuery.isPending ? <div className="h-24 animate-pulse rounded-lg bg-muted" /> : metricsQuery.isError ? <p className="text-[11px] text-destructive">Database metrics could not be loaded.</p> : metric ? <div className="grid gap-4 lg:grid-cols-2"><MetricSparkline label="CPU usage" description="Percentage across available cores" values={metricHistory.map((sample) => sample.cpu_percent)} ceiling={100} formatValue={(value) => `${value.toFixed(1)}%`} /><MetricSparkline label="Memory usage" description="Container working set" values={metricHistory.map((sample) => sample.memory_bytes)} ceiling={memoryLimitBytes} formatValue={formatMemory} /><MetricSparkline label="Network ingress" description="Received bytes per second" values={ingressRates.length ? ingressRates : [0]} ceiling={0} formatValue={formatByteRate} /><MetricSparkline label="Network egress" description="Sent bytes per second" values={egressRates.length ? egressRates : [0]} ceiling={0} formatValue={formatByteRate} /></div> : <p className="text-[11px] text-muted-foreground">No database metric has been sampled yet.</p>}
-  </div>
-  return <div className="p-4">
-    {!running && <p className="mb-3 text-[11px] text-muted-foreground">The instance is stopped or failed. Showing its retained container output.</p>}
-    {logsQuery.isError && <p className="mb-3 text-[11px] text-destructive">Database logs could not be loaded.</p>}
-    <div ref={viewport} role="log" aria-label="Database logs" className="h-64 overflow-y-auto rounded-lg bg-neutral-950 p-3 text-neutral-200">
-      {logsQuery.isPending ? <p className="font-mono text-xs text-neutral-500">Loading database logs…</p> : lines.length ? lines.map((line, index) => <code key={`${index}-${line}`} className="block whitespace-pre-wrap break-words font-mono text-[11px] leading-5">{line}</code>) : <p className="font-mono text-xs text-neutral-500">No database output recorded.</p>}
-    </div>
-    <p className="mt-2 text-[10px] text-muted-foreground">Last 200 lines · refreshes every 5 seconds while running</p>
-  </div>
-}
-
-function DatabaseInstanceBackups({ instanceID, serviceID, serviceName, running, defaultOpen = false, anchorID }: { instanceID: string; serviceID: string; serviceName: string; running: boolean; defaultOpen?: boolean; anchorID?: string }) {
-  const queryClient = useQueryClient()
-  const [open, setOpen] = useState(defaultOpen)
-  const destinationsQuery = useQuery({ queryKey: queryKeys.backupDestinations, queryFn: ({ signal }) => api.backupDestinations(signal), enabled: open })
-  const policyQuery = useQuery({ queryKey: ["database-backup-policy", instanceID], queryFn: ({ signal }) => api.databaseBackupPolicy(instanceID, signal), enabled: open })
-  const backupsQuery = useQuery({ queryKey: ["database-backups", instanceID], queryFn: ({ signal }) => api.databaseBackups(instanceID, signal), enabled: open, refetchInterval: (query) => query.state.data?.backups.some((backup) => backup.status === "queued" || backup.status === "running") ? 2000 : false })
-  const [draft, setDraft] = useState<{ destination_id: string; enabled: boolean; schedule: string; timezone: string; retention_days: number } | null>(null)
-  const policy = draft || policyQuery.data?.policy || { destination_id: destinationsQuery.data?.destinations[0]?.id || "", enabled: false, schedule: "0 2 * * *", timezone: "UTC", retention_days: 30 }
-  const destinationNames = destinationsQuery.data?.destinations.map((item) => item.name) || []
-  const selectedDestination = destinationsQuery.data?.destinations.find((item) => item.id === policy.destination_id)
-  const save = useMutation({ mutationFn: () => api.saveDatabaseBackupPolicy(instanceID, policy), onSuccess: async (result) => { setDraft({ destination_id: result.policy.destination_id, enabled: result.policy.enabled, schedule: result.policy.schedule, timezone: result.policy.timezone, retention_days: result.policy.retention_days }); await queryClient.invalidateQueries({ queryKey: ["database-backup-policy", instanceID] }) } })
-  const run = useMutation({ mutationFn: () => api.createDatabaseBackup(instanceID), onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["database-backups", instanceID] }), queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) })]) } })
-  const restore = useMutation({ mutationFn: ({ backupID, mode }: { backupID: string; mode: "new_service" | "replace_current" }) => api.restoreDatabaseBackup(backupID, mode === "new_service" ? { mode } : { mode, target_instance_id: instanceID, confirmation: serviceName }), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) }) } })
-  const remove = useMutation({ mutationFn: (backupID: string) => api.deleteDatabaseBackup(backupID), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ["database-backups", instanceID] }) } })
-  const set = <K extends keyof typeof policy>(key: K, value: (typeof policy)[K]) => setDraft({ ...policy, [key]: value })
-  return <div className="border-t" id={anchorID}>
-    <button type="button" className="flex w-full items-center justify-between bg-muted/10 px-5 py-3 text-left text-xs font-semibold hover:bg-muted/30" onClick={() => setOpen((value) => !value)}><span>Backups</span><span className="text-[10px] text-muted-foreground">{open ? "Hide" : "Configure"}</span></button>
-    {open && <div className="space-y-4 border-t p-4">
-      {destinationsQuery.isPending || policyQuery.isPending ? <div className="h-24 animate-pulse rounded-lg bg-muted" /> : !destinationsQuery.data?.destinations.length ? <div className="rounded-lg border border-dashed p-4 text-center"><p className="text-xs font-semibold">Connect backup storage first</p><p className="mt-1 text-[11px] text-muted-foreground">Add a verified Cloudflare R2 or S3 destination in platform Settings.</p><Button asChild className="mt-3" size="sm" variant="outline"><Link to="/settings">Open backup settings</Link></Button></div> : <div className="grid gap-3 rounded-lg border bg-muted/15 p-4 sm:grid-cols-2"><Field label="Destination"><AppSelect options={destinationNames} value={selectedDestination?.name || destinationNames[0]} onValueChange={(name) => set("destination_id", destinationsQuery.data?.destinations.find((item) => item.name === name)?.id || "")} className="h-10 w-full bg-background text-xs" /></Field><Field label="Retention days"><Input type="number" min={1} max={3650} value={policy.retention_days} onChange={(event) => set("retention_days", Number(event.target.value))} /></Field><Field label="Schedule"><Input value={policy.schedule} onChange={(event) => set("schedule", event.target.value)} className="font-mono" /></Field><Field label="Timezone"><Input value={policy.timezone} onChange={(event) => set("timezone", event.target.value)} className="font-mono" /></Field><label className="flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2.5 sm:col-span-2"><span><span className="block text-xs font-semibold">Scheduled backups</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Run this cron schedule in the selected timezone.</span></span><Switch checked={policy.enabled} onCheckedChange={(value) => set("enabled", value)} /></label><div className="flex flex-wrap justify-end gap-2 sm:col-span-2"><Button size="sm" variant="outline" disabled={!running || !policyQuery.data?.policy || run.isPending} onClick={() => run.mutate()}>{run.isPending ? "Queuing…" : "Back up now"}</Button><Button size="sm" disabled={!policy.destination_id || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Saving…" : "Save backup policy"}</Button></div></div>}
-      {(save.isError || run.isError || restore.isError || remove.isError) && <p className="text-[11px] text-destructive">The backup operation could not be completed. Safety backups referenced by restore history cannot be removed.</p>}
-      {backupsQuery.data?.backups.length ? <div className="overflow-hidden rounded-lg border">{backupsQuery.data.backups.slice(0, 5).map((backup) => <div key={backup.id} className="flex flex-wrap items-center gap-3 border-b p-3 last:border-b-0"><Status tone={backupPill(backup.status).tone}>{backupPill(backup.status).label}</Status><div className="min-w-48 flex-1"><p className="truncate font-mono text-[10px]">{backup.object_key || backup.id}</p><p className="mt-1 text-[10px] text-muted-foreground">{backup.trigger_kind} · {backup.compressed_size ? formatMemory(backup.compressed_size) : "size pending"} · {new Date(backup.created_at).toLocaleString()}</p></div>{backup.status === "success" && <div className="flex gap-2"><Button size="sm" variant="outline" disabled={restore.isPending} onClick={() => restore.mutate({ backupID: backup.id, mode: "new_service" })}>Restore as copy</Button><ConfirmationAction title={`Replace ${serviceName} from this backup?`} description="HostForge will first create a safety backup, stop bound app containers, replace the current database contents, and roll back automatically if the restore fails." confirmLabel="Create safety backup and replace" onConfirm={() => restore.mutateAsync({ backupID: backup.id, mode: "replace_current" })} trigger={<Button size="sm" variant="destructive" disabled={!running || restore.isPending}>Replace current</Button>} /></div>}{["success", "failed", "cancelled"].includes(backup.status) && <ConfirmationAction title="Delete this backup?" description={backup.status === "success" ? "The encrypted object will be permanently removed from backup storage. Backups referenced by restore history remain protected." : "The terminal backup record will be permanently removed."} confirmLabel="Delete backup" destructive onConfirm={() => remove.mutateAsync(backup.id)} trigger={<Button size="sm" variant="ghost" aria-label={`Delete backup ${backup.id}`} disabled={remove.isPending}><TrashIcon /></Button>} />}</div>)}</div> : open && !backupsQuery.isPending && <p className="text-center text-[11px] text-muted-foreground">No backups recorded for this environment.</p>}
-    </div>}
-  </div>
-}
-
-function DatabaseInstanceUpgrade({ instanceID }: { instanceID: string }) {
-  const queryClient = useQueryClient()
-  const preflight = useQuery({ queryKey: ["database-upgrade", instanceID], queryFn: ({ signal }) => api.databaseUpgradePreflight(instanceID, signal), refetchInterval: 30_000 })
-  const upgrade = useMutation({ mutationFn: () => api.upgradeDatabaseInstance(instanceID), onSuccess: async () => { await Promise.all([queryClient.invalidateQueries({ queryKey: ["database-upgrade", instanceID] }), queryClient.invalidateQueries({ queryKey: ["service"] })]) } })
-  if (preflight.isPending || preflight.isError || !preflight.data.available) return null
-  const reason = preflight.data.reason === "recent_backup_required" ? `Create a successful backup within ${preflight.data.backup_max_age_hours} hours before upgrading.` : preflight.data.reason === "database_not_healthy" ? "The database must be healthy and running before upgrading." : "Upgrade preflight is not ready."
-  return <div className="border-t bg-muted/15 px-5 py-4"><div className="flex flex-col gap-3 sm:flex-row sm:items-center"><div className="min-w-0 flex-1"><p className="text-[11px] font-semibold">Patch image update available</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{preflight.data.ready ? "HostForge will replace only the container, retain this volume and network identity, verify health, and restore the previous digest automatically on failure." : reason}</p></div><ConfirmationAction title="Apply the tested patch image?" description="This causes a short database restart. A recent logical backup is required, the major engine version does not change, and the previous digest is retained for automatic rollback." confirmLabel="Upgrade and verify" onConfirm={() => upgrade.mutateAsync()} trigger={<Button size="sm" disabled={!preflight.data.ready || upgrade.isPending}>{upgrade.isPending ? "Queuing…" : "Upgrade patch"}</Button>} /></div>{upgrade.isError && <p role="alert" className="mt-2 text-[10px] text-destructive">{serviceSourceError(upgrade.error)}</p>}</div>
-}
-
-function DatabaseServiceOverview({ service, data, environments }: {
-  service: ServiceDTO
-  data: Awaited<ReturnType<typeof api.service>>
-  environments: EnvironmentDTO[]
-}) {
-  const queryClient = useQueryClient()
-  const location = useLocation()
-  const navigate = useNavigate()
-  const initialCredentialState = location.state as { initialExternalConnections?: InitialDatabaseCredentialProgress[]; initialExternalConnectionErrors?: Array<{ environment_id: string; environment_name?: string; error: string }> } | null
-  const [initialExternalConnections] = useState(() => {
-    const routed = initialDatabaseCredentialProgress(initialCredentialState?.initialExternalConnections)
-    if (routed.length > 0) return routed
-    try {
-      return initialDatabaseCredentialProgress(JSON.parse(sessionStorage.getItem(initialCredentialStorageKey(service.id)) || "[]"))
-    } catch {
-      return []
-    }
-  })
-  const initialExternalConnectionErrors = initialCredentialState?.initialExternalConnectionErrors || []
-  const [currentTime] = useState(() => Date.now())
-  const database = data.database
-  const instances = data.database_instances || []
-  const operations = data.database_operations || []
-  // Operations arrive newest-first, and more than one can now be outstanding:
-  // work sharing a database is queued behind whatever is running rather than
-  // rejected. Taking the first queued-or-running match would therefore show a
-  // newly queued operation sitting at 0% while the one actually doing work is
-  // ignored, which reads as a frozen progress bar. Prefer what is running,
-  // and otherwise show the oldest thing waiting, since that runs next.
-  const activeOperation =
-    operations.find((operation) => operation.status === "running") ??
-    operations.filter((operation) => operation.status === "queued").at(-1)
-  const restoreMutation = useMutation({
-    mutationFn: () => api.restoreDeletedDatabase(service.id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.service(service.id) }),
-  })
-  const runtimeMutation = useMutation({
-    mutationFn: ({ instanceID, action }: { instanceID: string; action: "start" | "stop" | "restart" }) => api.databaseRuntimeAction(instanceID, action),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.service(service.id) }),
-  })
-  const rotateMutation = useMutation({
-    mutationFn: (instanceID: string) => api.rotateDatabaseCredentials(instanceID),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.service(service.id) }),
-  })
-  const canRestore = instances.length > 0 && instances.every((instance) => instance.status === "deleted" && instance.purge_after && new Date(instance.purge_after).getTime() > currentTime)
-  const overall = databaseOverallPill(instances, activeOperation)
-  const view = location.hash === "#connections" ? "connections" : location.hash === "#backups" ? "backups" : location.hash === "#metrics" ? "metrics" : location.hash === "#logs" ? "logs" : "overview"
-  const activeTab = view === "connections" ? "Data & connections" : view === "backups" ? "Backups" : view === "metrics" ? "Metrics" : view === "logs" ? "Logs" : "Overview"
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    {(initialExternalConnections.length > 0 || initialExternalConnectionErrors.length > 0) && <InitialDatabaseCredentials entries={initialExternalConnections} errors={initialExternalConnectionErrors} onDone={() => { sessionStorage.removeItem(initialCredentialStorageKey(service.id)); navigate(location.pathname + location.search + location.hash, { replace: true, state: null }) }} />}
-    <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end"><div className="flex items-start gap-4"><DatabaseIdentity engine={database?.engine} label={service.stack_label} showLabel={false} iconClassName="size-12 rounded-xl" imageClassName="size-8" /><div><div className="mb-1"><Status tone={overall.tone}>{overall.label}</Status></div><h1 className="text-3xl font-semibold tracking-[-0.035em]">{service.name}</h1><p className="mt-2 text-xs text-muted-foreground">{database?.engine || "database"} {database?.default_version} · private environment networking</p></div></div><div className="flex items-center gap-2 xl:ml-auto"><StatusBadge tone="neutral">HostForge private network</StatusBadge>{canRestore && <Button size="sm" onClick={() => restoreMutation.mutate()} disabled={restoreMutation.isPending}>{restoreMutation.isPending ? "Queuing restore…" : "Restore database"}</Button>}</div></div>
-    {restoreMutation.isError && <div className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">The retained database could not be restored. Its retention window may have expired.</div>}
-    <DatabaseServiceTabs active={activeTab} serviceID={service.id} applicationID={service.application_id} />
-    {activeOperation && <Panel className="mb-5" title={databaseJobTitle(activeOperation)} subtitle="It continues when you leave this page"><div className="p-5"><div className="mb-2 flex items-center justify-between gap-4 text-xs"><span className="font-semibold">{databaseStepLabel(activeOperation.progress_step)}</span><span className="font-mono text-muted-foreground">{activeOperation.progress_percent}%</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-accent-mark transition-all" style={{ width: `${activeOperation.progress_percent}%` }} /></div></div></Panel>}
-
-    {view === "overview" && <section className={databaseInstanceGridClass(instances.length)} aria-label="Database instance overview">{instances.map((instance) => {
-      const environment = environments.find((candidate) => candidate.id === instance.environment_id)
-      const operation = operations.find((candidate) => candidate.database_instance_id === instance.id)
-      const status = databasePill(instance.status)
-      return <Panel key={instance.id} title={environment?.name || "Environment"} subtitle={`${environment?.kind || "environment"} · ${instance.engine_version}`} action={<Status tone={status.tone}>{status.label}</Status>}>
-        <div className="grid grid-cols-2 gap-px bg-border"><RuntimeValue label="Resources" value={`${instance.cpu_limit_millis / 1000} vCPU · ${formatMemory(instance.memory_limit_bytes)}`} /><RuntimeValue label="Storage" value={instance.storage_checked_at ? `${formatMemory(instance.storage_used_bytes || 0)} used` : "Usage pending"} /></div>
-        {instance.health_message && <div className="border-t px-5 py-3 text-[11px] text-muted-foreground">Health: {instance.health_message.replaceAll("_", " ")}</div>}
-        {operation?.status === "failed" && <div className="border-t bg-destructive/5 px-5 py-3 text-[11px] text-destructive"><strong className="block">{operation.error_code?.replaceAll("_", " ") || "Database operation failed"}</strong>{operation.error_message && <span className="mt-1 block">{operation.error_message}</span>}</div>}
-        {instance.status !== "deleted" && instance.docker_container_id && <DatabaseInstanceUpgrade instanceID={instance.id} />}
-      </Panel>
-    })}</section>}
-
-    {view === "connections" && <section aria-label="Database data and connections"><div className="mb-3"><h2 className="text-sm font-semibold">Data and connections</h2><p className="mt-1 text-xs text-muted-foreground">Each environment has independent credentials, storage, resources, and private connection identity.</p></div><div className={databaseInstanceGridClass(instances.length)}>{instances.map((instance) => {
-      const environment = environments.find((candidate) => candidate.id === instance.environment_id)
-      const operation = operations.find((candidate) => candidate.database_instance_id === instance.id)
-      const credential = data.database_credentials?.[instance.id]
-      const runtimeBusy = runtimeMutation.isPending || rotateMutation.isPending || operation?.status === "queued" || operation?.status === "running"
-      return <Panel key={instance.id} title={environment?.name || "Environment"} subtitle={`${environment?.kind || "environment"} · ${instance.engine_version}`} action={<Status tone={databasePill(instance.status).tone}>{databasePill(instance.status).label}</Status>}>
-        <div className="grid grid-cols-2 gap-px bg-border lg:grid-cols-3"><RuntimeValue label="Private host" value={instance.network_alias} /><RuntimeValue label="Port" value={String(instance.internal_port)} /><RuntimeValue label="Database" value={credential?.database_name || "Unavailable"} /><RuntimeValue label="Username" value={credential?.username || "Unavailable"} /><RuntimeValue label="Persistent volume" value={instance.volume_name} /><RuntimeValue label="Resources" value={`${instance.cpu_limit_millis / 1000} vCPU · ${formatMemory(instance.memory_limit_bytes)}`} /></div>
-        {credential && <div className="border-t px-5 py-3 text-[11px] text-muted-foreground">Credential generation {credential.generation}{credential.rotated_at ? ` · rotated ${new Date(credential.rotated_at).toLocaleString()}` : ""}. Passwords remain sealed and are injected only into bound services.</div>}
-        {instance.status === "deleted" && instance.purge_after && <div className="border-t px-5 py-3 text-[11px] text-amber-700">Volume retained until {new Date(instance.purge_after).toLocaleString()}.</div>}
-        {instance.status !== "deleted" && instance.docker_container_id && <footer className="flex flex-wrap justify-end gap-2 border-t bg-muted/20 px-5 py-3">{instance.status === "healthy" && <ConfirmationAction title={`Rotate ${environment?.name || "database"} credentials?`} description="HostForge will update the database password and encrypted connection bindings. Bound apps must be redeployed to receive the new connection URL." confirmLabel="Rotate credentials" onConfirm={() => rotateMutation.mutateAsync(instance.id)} trigger={<Button size="sm" variant="outline" disabled={runtimeBusy}>Rotate credentials</Button>} />}{instance.status === "stopped" ? <Button size="sm" disabled={runtimeBusy} onClick={() => runtimeMutation.mutate({ instanceID: instance.id, action: "start" })}>Start</Button> : <><Button size="sm" variant="outline" disabled={runtimeBusy} onClick={() => runtimeMutation.mutate({ instanceID: instance.id, action: "stop" })}>Stop</Button><Button size="sm" disabled={runtimeBusy} onClick={() => runtimeMutation.mutate({ instanceID: instance.id, action: "restart" })}>Restart</Button></>}</footer>}
-      </Panel>
-    })}</div><section className="mt-5 rounded-xl border border-dashed bg-muted/20 p-5"><div className="flex items-start gap-3"><GlobeIcon className="mt-0.5 text-muted-foreground" size={19} /><div><h2 className="text-xs font-semibold">Public access is disabled</h2><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Only HostForge app containers in the matching environment network can reach these instances. No database port is bound to the VPS public interfaces.</p></div></div></section></section>}
-
-    {view === "backups" && <section className={databaseInstanceGridClass(instances.length)} aria-label="Database backups">{instances.map((instance) => { const environment = environments.find((candidate) => candidate.id === instance.environment_id); return <Panel key={instance.id} title={`${environment?.name || "Environment"} backups`} subtitle="Backup policy and restore history"><DatabaseInstanceBackups instanceID={instance.id} serviceID={service.id} serviceName={service.name} running={instance.status === "healthy"} defaultOpen /></Panel> })}</section>}
-
-    {(view === "metrics" || view === "logs") && <section className={databaseInstanceGridClass(instances.length)} aria-label={view === "metrics" ? "Database metrics" : "Database logs"}>{instances.map((instance) => {
-      const environment = environments.find((candidate) => candidate.id === instance.environment_id)
-      const operation = operations.find((candidate) => candidate.database_instance_id === instance.id)
-      return <Panel key={instance.id} title={`${environment?.name || "Environment"} ${view}`} subtitle={`${databasePill(instance.status).label} · ${instance.engine_version}`}>
-        {instance.docker_container_id ? <DatabaseInstanceDiagnostics instanceID={instance.id} running={instance.status === "healthy" || instance.status === "starting"} mode={view} memoryLimitBytes={instance.memory_limit_bytes} /> : <div className="p-5 text-[11px] text-muted-foreground">{view === "logs" && operation?.status === "failed" ? <><p className="font-semibold text-destructive">The failed container was removed by the earlier provisioning workflow, so its raw output is no longer available.</p><p className="mt-2">{operation.error_message || operation.error_code?.replaceAll("_", " ")}</p><p className="mt-2">After this fix is deployed, failed containers are retained in a stopped state so their logs remain accessible here.</p></> : `No ${view} are available until the database container has been provisioned.`}</div>}
-      </Panel>
-    })}</section>}
-  </main>
 }
 
 function RuntimeValue({ label, value }: { label: string; value: string }) {

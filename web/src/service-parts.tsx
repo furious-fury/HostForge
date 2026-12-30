@@ -44,21 +44,21 @@ export function RestartAction({ row, trigger }: { row: ServiceRow; trigger: Trig
   )
 }
 
-/** Stops an app. */
+/** Stops an app or a database. */
 export function StopAction({ row, trigger }: { row: ServiceRow; trigger: Trigger }) {
   const toast = useToast()
   const refresh = useRefreshServices()
   const place = `${row.service}, ${row.environment}`
-  const action = useMutation({
-    mutationFn: () => api.stopService(row.serviceID, row.environmentID),
-    onSuccess: async () => { toast(`${place}: stopped.`); await refresh() },
+  const action = useMutation<unknown, Error>({
+    mutationFn: () => row.instanceID ? api.databaseRuntimeAction(row.instanceID, "stop") : api.stopService(row.serviceID, row.environmentID),
+    onSuccess: async () => { toast(`${place}: ${row.instanceID ? "stop requested" : "stopped"}.`); await refresh() },
     onError: (error) => toast(`Could not stop ${place}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
   })
   return (
     <ConfirmationAction
       trigger={<trigger.type {...trigger.props} busy={action.isPending} />}
       title={`Stop ${row.service} in ${row.environment}?`}
-      description="Nobody can reach the app until you start it or deploy it again."
+      description={row.instanceID ? "Apps cannot reach their data until you start it again. The data stays." : "Nobody can reach the app until you start it or deploy it again."}
       confirmLabel="Stop"
       onConfirm={() => action.mutate()}
     />

@@ -7,15 +7,27 @@ export function relativeTime(value: string, now = Date.now()) {
   return `${Math.floor(seconds / 86_400)}d ago`
 }
 
+/** The server sends the year 1 for a time that is not set. */
+export function knownTime(value?: string) {
+  return value && Date.parse(value) > 0 ? value : undefined
+}
+
 /** "142 MB", for the memory of one app. */
 export function formatMemory(bytes: number) {
   return bytes >= gibibyte ? formatGigabytes(bytes) : `${Math.round(bytes / 1024 ** 2)} MB`
 }
 
+/** "3.2 KB", for sizes that can be small. */
+export function formatSize(bytes: number) {
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  const step = bytes < 1 ? 0 : Math.min(Math.floor(Math.log2(bytes) / 10), units.length - 1)
+  const value = bytes / 1024 ** step
+  return `${step === 0 || value >= 10 ? Math.round(value) : value.toFixed(1)} ${units[step]}`
+}
+
 /** "3.2 KB/s" */
 export function formatRate(bytesPerSecond: number) {
-  const [value, unit] = bytesPerSecond >= 1024 ** 2 ? [bytesPerSecond / 1024 ** 2, "MB/s"] : bytesPerSecond >= 1024 ? [bytesPerSecond / 1024, "KB/s"] : [bytesPerSecond, "B/s"]
-  return `${unit === "B/s" || value >= 10 ? Math.round(value) : value.toFixed(1)} ${unit}`
+  return `${formatSize(bytesPerSecond)}/s`
 }
 
 /** "48s" or "2m 05s", for work that runs now. */

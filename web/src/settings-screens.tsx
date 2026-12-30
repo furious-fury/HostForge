@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 import {
   BookOpenIcon,
   CheckCircleIcon,
@@ -13,11 +13,9 @@ import {
   WrenchIcon,
 } from "@/components/icons"
 
-import { api, APIError, queryKeys, type BackupDestinationDTO, type ServiceDTO } from "@/api"
+import { api, APIError, queryKeys, type BackupDestinationDTO } from "@/api"
 import { docsURL } from "@/lib/links"
 import { AppSelect } from "@/components/app-select"
-import { DatabaseServiceTabs } from "@/components/database-service-tabs"
-import { DatabaseExternalAccess } from "@/database-external-access"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -51,48 +49,6 @@ function Row({ label, value, mono = false }: { label: string; value: React.React
 
 function mutationMessage(error: unknown) {
   return error instanceof APIError ? error.message.replaceAll("_", " ") : "The server could not complete this action."
-}
-
-type DatabaseBinding = { id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean }
-
-function DatabaseBindingControl({ applicationID, environmentID, consumer, binding, defaultVariableKey, busy, onConnect, onUpdate, onDisconnect }: {
-  applicationID: string
-  environmentID: string
-  consumer: ServiceDTO
-  binding?: DatabaseBinding
-  defaultVariableKey: string
-  busy: boolean
-  onConnect: (variableKey: string, replaceExisting: boolean) => void
-  onUpdate: (variableKey: string, replaceExisting: boolean) => void
-  onDisconnect: () => void
-}) {
-  const [variableKey, setVariableKey] = useState(binding?.variable_key || defaultVariableKey)
-  const [replaceExisting, setReplaceExisting] = useState(binding?.replace_existing || false)
-  const normalizedKey = variableKey.trim().toUpperCase()
-  const globalVariables = useQuery({ queryKey: queryKeys.variables(applicationID, environmentID, ""), queryFn: ({ signal }) => api.environmentVariables(applicationID, environmentID, "", signal), enabled: Boolean(normalizedKey) })
-  const serviceVariables = useQuery({ queryKey: queryKeys.variables(applicationID, environmentID, consumer.id), queryFn: ({ signal }) => api.environmentVariables(applicationID, environmentID, consumer.id, signal), enabled: Boolean(normalizedKey) })
-  const conflict = [...(globalVariables.data?.variables || []), ...(serviceVariables.data?.variables || [])].some((variable) => variable.key === normalizedKey)
-  const dirty = Boolean(binding && normalizedKey && (normalizedKey !== binding.variable_key || replaceExisting !== binding.replace_existing))
-  const confirmationMissing = conflict && !replaceExisting
-  return <article className={`overflow-hidden rounded-lg border bg-background transition-colors ${conflict ? "border-amber-500/60" : binding ? "border-emerald-500/30" : ""}`}>
-    <div className="flex items-start gap-3 p-4">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${binding ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400" : "bg-muted text-muted-foreground"}`}>
-        {binding ? <CheckCircleIcon size={18} /> : <GlobeIcon size={18} />}
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0"><h3 className="truncate text-xs font-semibold">{consumer.name}</h3><p className="mt-1 truncate text-[10px] text-muted-foreground">{consumer.stack_label || consumer.runtime} app</p></div>
-          <StatusBadge tone={binding ? "success" : "neutral"}>{binding ? "Connected" : "Available"}</StatusBadge>
-        </div>
-        <label className="mt-4 block"><span className="mb-1.5 block text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">Injected environment variable</span><Input aria-label={`${consumer.name} connection variable`} value={variableKey} onChange={(event) => { setVariableKey(event.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, "")); setReplaceExisting(false) }} className="h-9 bg-background font-mono text-xs" /></label>
-      </div>
-    </div>
-    {conflict && <label className="flex items-start gap-3 border-t border-amber-500/30 bg-amber-500/5 px-4 py-3"><Switch checked={replaceExisting} onCheckedChange={setReplaceExisting} aria-label={`Replace existing ${normalizedKey} for ${consumer.name}`} /><span className="text-[10px] leading-4 text-amber-800 dark:text-amber-300"><strong className="block text-[11px]">Variable already exists</strong>Allow HostForge to replace {normalizedKey} for this service during deployment. Other services keep their stored value.</span></label>}
-    {binding && <div className="border-t bg-emerald-500/5 px-4 py-3 text-[10px] leading-4 text-muted-foreground">The private connection URL is ready to inject. Redeploy <strong className="text-foreground">{consumer.name}</strong> after changing this key or rotating credentials.</div>}
-    <footer className="flex flex-wrap items-center justify-end gap-2 border-t bg-muted/20 px-4 py-3">
-      {binding ? <><Button size="sm" variant="quiet" disabled={busy} onClick={onDisconnect}>Disconnect</Button><Button size="sm" disabled={busy || !dirty || confirmationMissing} onClick={() => onUpdate(normalizedKey, replaceExisting)}>{busy ? "Saving…" : "Save changes"}</Button></> : <Button size="sm" disabled={busy || !normalizedKey || confirmationMissing} onClick={() => onConnect(normalizedKey, replaceExisting)}>{busy ? "Connecting…" : `Connect ${consumer.name}`}</Button>}
-    </footer>
-  </article>
 }
 
 function BackupDestinationsSettings() {
@@ -262,67 +218,4 @@ function platformDomainError(error: unknown) {
   if (error.code === "expected_public_ipv4_unavailable") return "HostForge cannot determine the server IPv4. Configure HOSTFORGE_DNS_SERVER_IPV4 first."
   if (error.code === "platform_caddy_update_failed" || error.code === "platform_routes_update_failed") return "Caddy could not apply the new platform domain. HostForge restored the previous domain and routes."
   return error.message.replaceAll("_", " ")
-}
-
-export function DatabaseSettings({ applicationID, serviceID }: { applicationID: string; serviceID: string }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const toast = useToast()
-  const query = useQuery({ queryKey: queryKeys.service(serviceID), queryFn: ({ signal }) => api.service(serviceID, signal) })
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-	const [currentTime] = useState(() => Date.now())
-  const remove = useMutation({ mutationFn: () => api.deleteService(serviceID, query.data?.service.name), onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) }); toast("Service deleted."); navigate("/projects/" + applicationID + "/services", { replace: true }) } })
-	const createDatabaseBinding = useMutation({ mutationFn: ({ instanceID, consumerServiceID, variableKey, replaceExisting }: { instanceID: string; consumerServiceID: string; variableKey: string; replaceExisting: boolean }) => api.createDatabaseBinding(instanceID, { consumer_service_id: consumerServiceID, variable_key: variableKey, replace_existing: replaceExisting }), onSuccess: async () => { toast("App connected. Redeploy it to receive the database URL."); await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) }) } })
-	const updateDatabaseBinding = useMutation({ mutationFn: ({ bindingID, consumerServiceID, variableKey, replaceExisting }: { bindingID: string; consumerServiceID: string; variableKey: string; replaceExisting: boolean }) => api.updateDatabaseBinding(bindingID, { consumer_service_id: consumerServiceID, variable_key: variableKey, replace_existing: replaceExisting }), onSuccess: async () => { toast("App connection updated. Redeploy it to apply the change."); await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) }) } })
-	const deleteDatabaseBinding = useMutation({ mutationFn: (bindingID: string) => api.deleteDatabaseBinding(bindingID), onSuccess: async () => { toast("App disconnected from this database."); await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) }) } })
-	const rotateDatabaseCredentials = useMutation({ mutationFn: (instanceID: string) => api.rotateDatabaseCredentials(instanceID), onSuccess: async () => { toast("Credential rotation queued."); await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) }) } })
-	const purgeDatabase = useMutation({ mutationFn: (name: string) => api.purgeDatabaseService(serviceID, name), onSuccess: async () => { toast("Database service and retained volumes permanently purged."); await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) }); navigate(`/projects/${applicationID}/services`, { replace: true }) } })
-  if (query.isPending || applicationQuery.isPending) return <Loading />
-  if (query.isError || applicationQuery.isError) return <ErrorState retry={() => { query.refetch(); applicationQuery.refetch() }} />
-	const database = query.data.database
-	const instances = query.data.database_instances || []
-	const applicationServices = applicationQuery.data.services.filter((item) => item.service_type === "application")
-	const defaultVariableKey = database?.engine === "redis" ? "REDIS_URL" : database?.engine === "valkey" ? "VALKEY_URL" : "DATABASE_URL"
-	const allDeleted = instances.length > 0 && instances.every((instance) => instance.status === "deleted")
-	const purgeDates = instances.map((instance) => instance.purge_after ? new Date(instance.purge_after) : null).filter((value): value is Date => value !== null)
-	const purgeReady = allDeleted && purgeDates.length === instances.length && purgeDates.every((value) => value.getTime() <= currentTime)
-	const nextPurgeDate = purgeDates.length ? new Date(Math.max(...purgeDates.map((value) => value.getTime()))) : null
-	const bindingBusy = createDatabaseBinding.isPending || updateDatabaseBinding.isPending || deleteDatabaseBinding.isPending
-	return <Page title="Database settings" description={`Persistent-resource configuration and lifecycle controls for ${query.data.service.name}.`}>
-		<DatabaseServiceTabs active="Settings" serviceID={serviceID} applicationID={applicationID} />
-		<div className="mb-5">
-			<Section title="App connections" description="Choose which apps receive this database's private connection URL. Connections are isolated by environment.">
-				{applicationServices.length ? <div className="space-y-5">{instances.map((instance) => {
-					const environment = applicationQuery.data.environments.find((item) => item.id === instance.environment_id)
-					const bindings = query.data.database_bindings?.[instance.id] || []
-					return <section key={instance.id} className="overflow-hidden rounded-xl border bg-muted/10">
-						<header className="flex flex-col gap-3 border-b bg-muted/30 px-4 py-3 sm:flex-row sm:items-center">
-							<div><div className="flex items-center gap-2"><h3 className="text-xs font-semibold">{environment?.name || "Environment"}</h3><StatusBadge tone={instance.status === "healthy" ? "success" : "neutral"}>{instance.status}</StatusBadge></div><p className="mt-1 font-mono text-[10px] text-muted-foreground">{instance.network_alias}:{instance.internal_port}</p></div>
-							<p className="text-[10px] text-muted-foreground sm:ml-auto"><strong className="text-foreground">{bindings.length}</strong> of {applicationServices.length} connected</p>
-						</header>
-						<div className="grid gap-3 p-3 lg:grid-cols-2">{applicationServices.map((consumer) => {
-							const binding = bindings.find((item) => item.consumer_service_id === consumer.id)
-							return <DatabaseBindingControl key={consumer.id} applicationID={applicationID} environmentID={instance.environment_id} consumer={consumer} binding={binding} defaultVariableKey={defaultVariableKey} busy={bindingBusy} onConnect={(variableKey, replaceExisting) => createDatabaseBinding.mutate({ instanceID: instance.id, consumerServiceID: consumer.id, variableKey, replaceExisting })} onUpdate={(variableKey, replaceExisting) => binding && updateDatabaseBinding.mutate({ bindingID: binding.id, consumerServiceID: consumer.id, variableKey, replaceExisting })} onDisconnect={() => binding && deleteDatabaseBinding.mutate(binding.id)} />
-						})}</div>
-					</section>
-				})}</div> : <div className="rounded-xl border border-dashed bg-muted/15 px-5 py-8 text-center"><GlobeIcon className="mx-auto text-muted-foreground" size={24} /><h3 className="mt-3 text-xs font-semibold">No apps yet</h3><p className="mx-auto mt-1 max-w-md text-[11px] leading-5 text-muted-foreground">Add an app first, then return here to inject this database's private connection URL.</p><Button asChild className="mt-4" size="sm"><Link to={`/projects/${applicationID}/services/new`}>Add app</Link></Button></div>}
-				{(createDatabaseBinding.isError || updateDatabaseBinding.isError || deleteDatabaseBinding.isError) && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs text-destructive">{mutationMessage(createDatabaseBinding.error || updateDatabaseBinding.error || deleteDatabaseBinding.error)}</p>}
-			</Section>
-		</div>
-		<div className="mb-5">
-			<DatabaseExternalAccess engine={database?.engine || "unknown"} instances={instances} environments={applicationQuery.data.environments} />
-		</div>
-		<div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-			<Section title="Managed database" description="Engine images and major versions are selected from HostForge's tested, digest-pinned catalog.">
-				<div className="overflow-hidden rounded-lg border"><Row label="Engine" value={database?.engine || "database"} mono /><Row label="Pinned version" value={database?.default_version || "unknown"} mono /><Row label="Network access" value="HostForge services in the same environment only" /></div>
-				<div className="space-y-3">{instances.map((instance) => { const environment = applicationQuery.data.environments.find((item) => item.id === instance.environment_id); return <div key={instance.id} className="rounded-lg border bg-muted/20 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-xs font-semibold">{environment?.name || "Environment"}</p><p className="mt-1 font-mono text-[10px] text-muted-foreground">{instance.network_alias}:{instance.internal_port}</p></div>{instance.status === "healthy" && <ConfirmationAction title={`Rotate ${environment?.name || "database"} credentials?`} description="HostForge changes the sealed app password. Redeploy bound services afterward so they receive the new connection URL." confirmLabel="Rotate credentials" onConfirm={() => rotateDatabaseCredentials.mutateAsync(instance.id)} trigger={<Button size="sm" variant="outline" disabled={rotateDatabaseCredentials.isPending}>Rotate credentials</Button>} />}</div><div className="mt-3 grid gap-2 text-[11px] sm:grid-cols-2"><span>{instance.cpu_limit_millis / 1000} vCPU</span><span>{(instance.memory_limit_bytes / 1024 ** 3).toFixed(1)} GB memory</span><span className="truncate font-mono" title={instance.volume_name}>{instance.volume_name}</span><span>{instance.resource_preset} preset</span></div></div> })}</div>
-				{rotateDatabaseCredentials.isError && <p role="alert" className="text-xs text-destructive">{mutationMessage(rotateDatabaseCredentials.error)}</p>}
-			</Section>
-			<Section title="Lifecycle" description="Manage retained data independently from private app connections and public gateway credentials.">
-				<div className="rounded-lg border p-4"><p className="text-xs font-semibold">Access paths are separate</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Internal app credentials are injected only into bound HostForge services. Public external credentials are managed and revoked in the gateway section above.</p></div>
-				{allDeleted ? <div className="rounded-lg border border-destructive/30 p-4"><TrashIcon className="text-destructive" size={18} /><p className="mt-3 text-xs font-semibold">Retained data volumes</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">{purgeReady ? "The seven-day recovery window has ended. Permanent purge removes every retained volume and database record." : `Recovery remains available until ${nextPurgeDate?.toLocaleString() || "the retention deadline"}. HostForge purges expired volumes automatically.`}</p>{purgeReady && <ConfirmationAction title={`Purge ${query.data.service.name} permanently?`} description="Every retained database volume and record will be removed and cannot be recovered." confirmLabel="Purge permanently" confirmationText={query.data.service.name} destructive onConfirm={() => purgeDatabase.mutateAsync(query.data.service.name)} trigger={<Button className="mt-4" variant="destructive" disabled={purgeDatabase.isPending}>Purge permanently</Button>} />}</div> : <div className="rounded-lg border border-destructive/30 p-4"><TrashIcon className="text-destructive" size={18} /><p className="mt-3 text-xs font-semibold">Delete database service</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Containers stop immediately. Labelled data volumes remain recoverable for seven days before permanent purge.</p><ConfirmationAction title={`Delete ${query.data.service.name}?`} description="HostForge will stop every database instance and begin the seven-day retained-volume recovery window." confirmLabel="Delete and retain volumes" confirmationText={query.data.service.name} destructive onConfirm={() => remove.mutate()} trigger={<Button className="mt-4" variant="destructive" disabled={remove.isPending}>Delete database</Button>} /></div>}
-				{(remove.isError || purgeDatabase.isError) && <p role="alert" className="text-xs text-destructive">{mutationMessage(remove.error || purgeDatabase.error)}</p>}
-			</Section>
-		</div>
-	</Page>
 }

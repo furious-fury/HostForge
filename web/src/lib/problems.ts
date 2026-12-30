@@ -1,7 +1,7 @@
 import type { DatabaseBackupDTO, HostSampleDTO, SystemStatusDTO } from "@/api"
 import { deploymentFailure } from "@/lib/deployments"
 import { formatGigabytes, gibibyte, relativeTime } from "@/lib/format"
-import { deploymentPath, serviceTabPath } from "@/lib/links"
+import { databaseTabPath, deploymentPath, serviceTabPath } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
 
 export type Problem = {
@@ -71,7 +71,7 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
         tone: "bad",
         title: `${row.project} / ${row.service}: last backup failed`,
         detail: `${row.environment}, ${relativeTime(ended[0].created_at)}. ${lastGood ? `The last good backup is from ${relativeTime(lastGood.created_at)}.` : "There is no good backup."}`,
-        action: { label: "See backups", href: `${row.href}#backups` },
+        action: { label: "See backups", href: databaseTabPath(row, "backups") },
       }]
     }),
     ...(disk && freeSpace < freeSpaceForBuilds ? [{

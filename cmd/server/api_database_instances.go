@@ -54,6 +54,10 @@ func (s *server) handleDatabaseInstances(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
 		return
 	}
+	if action == "credentials" {
+		s.handleDatabaseInstanceCredentials(w, r, parts[0])
+		return
+	}
 	operationType := action
 	if action == "rotate-credentials" {
 		operationType = "rotate_credentials"
@@ -72,6 +76,39 @@ func (s *server) handleDatabaseInstances(w http.ResponseWriter, r *http.Request)
 		_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: service.ApplicationID, ServiceID: service.ID, EnvironmentID: instanceEnvironmentID(s.store, r, operation.DatabaseInstanceID), EventType: "database", Status: "queued", Actor: "operator", Message: message, Detail: operation.ID})
 	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "operation": operation})
+}
+
+// handleDatabaseInstanceCredentials returns the private URL with its password.
+// It is a POST with no-store, so no cache or history keeps the password.
+func (s *server) handleDatabaseInstanceCredentials(w http.ResponseWriter, r *http.Request, instanceID string) {
+	instance, err := s.store.GetDatabaseInstance(r.Context(), instanceID)
+	if err != nil || !instance.DeletedAt.IsZero() {
+		writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "database_instance_not_found"})
+		return
+	}
+	databaseService, err := s.store.GetDatabaseService(r.Context(), instance.ServiceID)
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "database_service_not_found"})
+		return
+	}
+	credential, err := s.store.GetDatabaseCredentialSealed(r.Context(), instance.ID)
+	if err != nil || s.envSealer == nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_credentials_unavailable"})
+		return
+	}
+	password, err := s.envSealer.Open(credential.PasswordCT)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_credentials_unavailable"})
+		return
+	}
+	connectionURL, err := platformservices.PrivateDatabaseURL(databaseService.Engine, credential.Username, string(password), instance.NetworkAlias, instance.InternalPort, credential.DatabaseName)
+	if err != nil {
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_credentials_unavailable"})
+		return
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Pragma", "no-cache")
+	writeJSON(w, http.StatusOK, map[string]string{"url": connectionURL})
 }
 
 func instanceEnvironmentID(store *repository.Store, r *http.Request, instanceID string) string {

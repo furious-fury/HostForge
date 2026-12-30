@@ -192,7 +192,7 @@ describe("a project", () => {
     open("/projects/shop/production")
 
     const database = await row("Deleted databases", /orders-db/)
-    expect(within(database).getByRole("link", { name: "orders-db" })).toHaveAttribute("href", "/projects/shop/services/orders-db")
+    expect(within(database).getByRole("link", { name: "orders-db" })).toHaveAttribute("href", "/projects/shop/production/orders-db")
     expect(database).toHaveTextContent("2027")
     expect(screen.queryByRole("table", { name: "Databases" })).not.toBeInTheDocument()
   })

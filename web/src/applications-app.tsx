@@ -1,11 +1,13 @@
+import { useQuery } from "@tanstack/react-query"
 import { lazy, Suspense, useEffect } from "react"
 import { Link, Navigate, useLocation } from "react-router-dom"
+import { api, queryKeys } from "@/api"
 import { Button } from "@/components/ui/button"
 import { AppShell } from "@/app-shell"
 import { Page } from "@/components/page"
 import { EmptyState } from "@/components/states"
 import { Tray } from "@/components/tray"
-import { oldProjectPages } from "@/lib/links"
+import { oldProjectPages, type ServicePlace } from "@/lib/links"
 
 const loadOverview = () => import("@/overview-screen")
 const loadApplicationActivity = () => import("@/application-activity")
@@ -26,9 +28,12 @@ const loadProjectVariables = () => import("@/project-variables-screen")
 const loadProjectSettings = () => import("@/project-settings-screen")
 const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
-const loadServices = () => import("@/services-router")
+const loadDatabase = () => import("@/database-screen")
+const loadDatabaseBackups = () => import("@/database-backups-screen")
+const loadDatabaseSettings = () => import("@/database-settings-screen")
+const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
@@ -50,7 +55,10 @@ const ProjectVariablesScreen = lazy(() => loadProjectVariables().then((module) =
 const ProjectSettingsScreen = lazy(() => loadProjectSettings().then((module) => ({ default: module.ProjectSettingsScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
 const SystemStatusScreen = lazy(() => loadPlatform().then((module) => ({ default: module.SystemStatusScreen })))
-const ServicesRouter = lazy(() => loadServices().then((module) => ({ default: module.ServicesRouter })))
+const DatabaseScreen = lazy(() => loadDatabase().then((module) => ({ default: module.DatabaseScreen })))
+const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => ({ default: module.DatabaseBackupsScreen })))
+const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
+const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
 const GlobalSettings = lazy(() => loadSettings().then((module) => ({ default: module.GlobalSettings })))
 
 function ScreenLoading() {
@@ -68,6 +76,13 @@ function NotFoundScreen() {
   )
 }
 
+/** An app and a database share these two addresses. Until the type is known, the page of an app shows that it loads. */
+function ServiceOrDatabase({ place, settings = false }: { place: ServicePlace; settings?: boolean }) {
+  const { data } = useQuery({ queryKey: queryKeys.service(place.serviceID), queryFn: ({ signal }) => api.service(place.serviceID, signal) })
+  if (data?.service.service_type === "database") return settings ? <DatabaseSettingsScreen place={place} /> : <DatabaseScreen place={place} />
+  return settings ? <ServiceSettingsScreen place={place} /> : <ServiceScreen place={place} />
+}
+
 /** The screens that follow docs/design-system.md. */
 function newScreen(path: string) {
   if (path === "/") return <OverviewScreen />
@@ -82,6 +97,11 @@ function newScreen(path: string) {
   if (projectID === "new") return environmentID ? undefined : <NewProjectScreen />
   if (!environmentID) return <ProjectScreen projectID={projectID} />
   if (environmentID === "services" && serviceID === "new" && !tab) return <AddServiceScreen projectID={projectID} />
+  if (environmentID === "services") {
+    if (!serviceID) return <Navigate replace to={`/projects/${projectID}`} />
+    if (tab === "deployments" && deploymentID) return <Navigate replace to={`/deployments/${deploymentID}`} />
+    return deploymentID ? undefined : <OldServiceAddress projectID={projectID} serviceID={serviceID} tab={tab} />
+  }
   if (!serviceID && environmentID === "settings") return <ProjectSettingsScreen projectID={projectID} />
   // These two had no environment in the address. They open the right one.
   if (!serviceID && environmentID === "domains") return <ProjectDomainsScreen projectID={projectID} />
@@ -91,14 +111,15 @@ function newScreen(path: string) {
   if (!tab && serviceID === "domains") return <ProjectDomainsScreen projectID={projectID} environmentID={environmentID} />
   if (!tab && serviceID === "variables") return <ProjectVariablesScreen projectID={projectID} environmentID={environmentID} />
   const place = { projectID, environmentID, serviceID }
-  if (!tab) return <ServiceScreen place={place} />
+  if (!tab) return <ServiceOrDatabase place={place} />
   if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
   if (deploymentID) return undefined
   if (tab === "logs") return <ServiceLogsScreen place={place} />
   if (tab === "metrics") return <ServiceMetricsScreen place={place} />
   if (tab === "variables") return <ServiceVariablesScreen place={place} />
   if (tab === "domains") return <ServiceDomainsScreen place={place} />
-  if (tab === "settings") return <ServiceSettingsScreen place={place} />
+  if (tab === "settings") return <ServiceOrDatabase place={place} settings />
+  if (tab === "backups") return <DatabaseBackupsScreen place={place} />
 }
 
 export default function ApplicationsApp() {
@@ -120,14 +141,12 @@ export default function ApplicationsApp() {
   const applicationID = applicationMatch?.[1]
   const applicationBase = applicationID ? "/projects/" + applicationID : ""
   const applicationActivity = path === applicationBase + "/activity"
-  const serviceArea = Boolean(applicationBase) && path.startsWith(applicationBase + "/services")
 
   // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
   const oldScreen = systemStatus ? <SystemStatusScreen />
     : globalSettings ? <GlobalSettings />
     : observability ? <ObservabilityScreen />
     : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
-    : serviceArea ? <ServicesRouter path={path} />
     : undefined
 
   return (

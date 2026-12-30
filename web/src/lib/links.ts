@@ -46,6 +46,13 @@ export function serviceTabPath(place: ServicePlace, tab: ServiceTab) {
   return `${servicePath(place)}/${tab}`
 }
 
+export type DatabaseTab = "backups" | "settings"
+
+/** The tabs of a database. Its overview is at `servicePath`. */
+export function databaseTabPath(place: ServicePlace, tab: DatabaseTab) {
+  return `${servicePath(place)}/${tab}`
+}
+
 /** `/deployments/:id` also works. It opens the full address. */
 export function deploymentPath({ id, application_id, environment_id, service_id }: Pick<DeploymentDTO, "id" | "application_id" | "environment_id" | "service_id">) {
   if (!application_id) return `/deployments/${id}`
