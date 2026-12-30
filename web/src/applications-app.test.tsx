@@ -231,4 +231,16 @@ describe("project shell with a newly created empty project", () => {
     }
     expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")
   })
+
+  it("shows one New project button on each screen size", async () => {
+    mockShellAPI()
+    renderApp("/projects")
+    await screen.findByRole("heading", { name: "Projects" })
+
+    const topBar = screen.getByRole("link", { name: "New project" })
+    const page = screen.getByRole("button", { name: "New project" })
+    expect(topBar).toHaveClass("max-md:hidden")
+    expect(page).toHaveClass("md:hidden")
+    expect(screen.queryByRole("button", { name: "Create project" })).not.toBeInTheDocument()
+  })
 })

@@ -112,7 +112,8 @@ function ApplicationsList() {
   return (
     <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
       <PageHeader title="Projects" description="Organize related services, deployments, domains and configuration.">
-        <Button onClick={() => navigate("/projects/new")}><PlusIcon /> Create project</Button>
+        {/* The top bar has this button from tablet size up, and an empty list has its own. */}
+        {applications.length > 0 && <Button className="md:hidden" onClick={() => navigate("/projects/new")}><PlusIcon />New project</Button>}
       </PageHeader>
 
       <section className="overflow-hidden rounded-xl border bg-card">
@@ -141,7 +142,7 @@ function ApplicationsList() {
             </TableBody>
           </Table>
         </div>
-        {!visibleApplications.length && <div className="grid place-items-center px-6 py-16 text-center"><span className="grid size-11 place-items-center rounded-xl border bg-muted"><MagnifyingGlassIcon size={20} /></span>{applications.length ? <><p className="mt-4 text-sm font-semibold">No projects match this view</p><p className="mt-1 text-xs text-muted-foreground">{query ? `No results found for “${query}” within ${filter === "All" ? "your projects" : `the ${filter.toLowerCase()} category`}.` : `You do not currently have any projects in the ${filter.toLowerCase()} category.`}</p><Button className="mt-4" size="sm" variant="outline" onClick={() => { setFilter("All"); setQuery("") }}>View all projects</Button></> : <><p className="mt-4 text-sm font-semibold">No projects yet</p><p className="mt-1 text-xs text-muted-foreground">Create a project to group related services, environments, deployments, and domains.</p><Button className="mt-4" size="sm" onClick={() => navigate("/projects/new")}><PlusIcon />Create project</Button></>}</div>}
+        {!visibleApplications.length && <div className="grid place-items-center px-6 py-16 text-center"><span className="grid size-11 place-items-center rounded-xl border bg-muted"><MagnifyingGlassIcon size={20} /></span>{applications.length ? <><p className="mt-4 text-sm font-semibold">No projects match this view</p><p className="mt-1 text-xs text-muted-foreground">{query ? `No results found for “${query}” within ${filter === "All" ? "your projects" : `the ${filter.toLowerCase()} category`}.` : `You do not currently have any projects in the ${filter.toLowerCase()} category.`}</p><Button className="mt-4" size="sm" variant="outline" onClick={() => { setFilter("All"); setQuery("") }}>View all projects</Button></> : <><p className="mt-4 text-sm font-semibold">No projects yet</p><p className="mt-1 text-xs text-muted-foreground">Create a project to group related services, environments, deployments, and domains.</p><Button className="mt-4" size="sm" onClick={() => navigate("/projects/new")}><PlusIcon />New project</Button></>}</div>}
         <footer className="flex items-center justify-between border-t bg-muted/30 px-5 py-3 text-[11px] text-muted-foreground"><span>{visibleApplications.length} of {applications.length} projects</span><span>Updated just now</span></footer>
       </section>
     </main>
