@@ -184,6 +184,6 @@ it("shows no paths or ports", async () => {
 it("has a tab for each part", async () => {
   show(<SettingsScreen tab="Address" />)
   const tabs = within(screen.getByRole("navigation", { name: "Settings navigation" })).getAllByRole("link")
-  expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([["General", "/settings"], ["Address", "/settings/address"], ["Git providers", "/settings/git"], ["Access", "/settings/access"]])
+  expect(tabs.map((tab) => [tab.textContent, tab.getAttribute("href")])).toEqual([["General", "/settings"], ["Address", "/settings/address"], ["Git providers", "/settings/git"], ["Notifications", "/settings/notifications"], ["Access", "/settings/access"]])
   expect(tabs[1]).toHaveAttribute("aria-current", "page")
 })

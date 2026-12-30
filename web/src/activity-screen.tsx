@@ -12,7 +12,7 @@ import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { dayEdge, FilterInput, FilterSelect, type HistoryFilters, HistoryPager, named, Picker, useHistoryFilters } from "@/history-filters"
-import { activityFailed, activityHref, activityKind, activityKinds, activityPlace, activityReason, activitySubject, activityTitle } from "@/lib/activity"
+import { activityFailed, activityHref, activityKind, activityKinds, activityPlace, activityProblem, activityReason, activitySubject, activityTitle } from "@/lib/activity"
 import { textLink } from "@/lib/links"
 
 const pageSize = 50
@@ -86,7 +86,7 @@ function EventRow({ event }: { event: PlatformEventDTO }) {
           {/* The link covers the row, so a phone has a large target. */}
           {href ? <Link to={href} className="font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foreground">{title}</Link> : <span className="font-semibold">{title}</span>}
           {subject && <span className="min-w-0 font-mono text-small wrap-anywhere">{subject}</span>}
-          {activityFailed(event) && <Status tone="bad">Failed</Status>}
+          {activityFailed(event) && <Status tone="bad">{activityProblem(event) ? "Problem" : "Failed"}</Status>}
         </p>
         {place && <p className="text-small break-words text-muted-foreground">{place}</p>}
         {reason && <p className="text-small">{reason}</p>}

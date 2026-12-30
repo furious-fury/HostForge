@@ -25,6 +25,7 @@ import { appLimitSteps, coresText, type Room, sizeText } from "@/lib/database-si
 import { errorText, formatSize, knownTime } from "@/lib/format"
 import { appSettings, callbackURL, movedURL } from "@/lib/github-sign-in"
 import { docsURL, textLink } from "@/lib/links"
+import { Notifications } from "@/notification-settings"
 import { DomainForm, recordRows, usePlatformDNS } from "@/platform-domain"
 import { SaveRow } from "@/save-row"
 import { ThemeOptions } from "@/theme-options"
@@ -35,10 +36,10 @@ import { useToast } from "@/toast-provider"
 const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.settings(signal) })
 const useGitHubApp = () => useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
 
-const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git", Access: "/settings/access" }
+const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git", Notifications: "/settings/notifications", Access: "/settings/access" }
 
 export function SettingsScreen({ tab }: { tab: keyof typeof pages }) {
-  const Part = { General, Address, "Git providers": GitProviders, Access: AccessTab }[tab]
+  const Part = { General, Address, "Git providers": GitProviders, Notifications, Access: AccessTab }[tab]
 
   return (
     <Page>
