@@ -110,17 +110,6 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-mark: var(--accent-mark);
 
-  /* Names the old screens still use. Remove them with the last old screen. */
-  --color-card-foreground: var(--foreground);
-  --color-popover: var(--card);
-  --color-popover-foreground: var(--foreground);
-  --color-secondary: var(--muted);
-  --color-secondary-foreground: var(--foreground);
-  --color-input: var(--border);
-  --color-ring: var(--foreground);
-  --color-destructive: var(--bad);
-  --color-destructive-foreground: var(--card);
-
   --text-small: 0.8125rem;
   --text-small--line-height: 1.45;
   --text-body: 0.875rem;

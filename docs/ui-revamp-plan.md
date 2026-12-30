@@ -597,7 +597,9 @@ Each step is one pull request or a few small ones. The app works after every ste
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
 8. ✅ **Activity, Observability and Health** (21, 22, 28).
 9. ✅ **Settings** (23). G13 is still open and gets its own change.
-10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
+10. ✅ **Clean up.** The old screens, old styles and the lint exception list are gone. One thing waits for the release with the new names: change "application" to "project" on the website and in the README.
+
+**Next, in this order:** the new sign-in, then more depth in light mode. Still open: a run on a real server, and the "Update available" notice (G13).
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
 
@@ -647,7 +649,7 @@ A rebuilt screen is ready when all of these are true:
 
 - [ ] It has everything under "Must have", and nothing from "Must not".
 - [ ] Every state works: loading, empty, could not load, busy, failed.
-- [ ] It uses only design system parts and tokens, and its file is off the lint exception list.
+- [ ] It uses only design system parts and tokens.
 - [ ] Someone looked at it in light, in dark, in two accents, and at 390 px and 1280 px.
 - [ ] It works with the keyboard alone.
 - [ ] Old addresses redirect.

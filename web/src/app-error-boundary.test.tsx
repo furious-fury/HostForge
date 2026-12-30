@@ -21,7 +21,9 @@ describe("route-aware project error boundary", () => {
     }], { initialEntries: ["/broken"] })
 
     render(<RouterProvider router={router} />)
-    expect(screen.getByText("This screen could not be rendered")).toBeInTheDocument()
+    expect(screen.getByText("This page stopped working")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Reload the page" })).toBeEnabled()
+    expect(screen.getByRole("link", { name: "Go to Overview" })).toHaveAttribute("href", "/")
 
     await act(() => router.navigate("/"))
     expect(await screen.findByText("Healthy route")).toBeInTheDocument()

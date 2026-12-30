@@ -84,7 +84,7 @@ function EventRow({ event }: { event: PlatformEventDTO }) {
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body">
           {/* The link covers the row, so a phone has a large target. */}
-          {href ? <Link to={href} className="font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring">{title}</Link> : <span className="font-semibold">{title}</span>}
+          {href ? <Link to={href} className="font-semibold outline-none after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-foreground">{title}</Link> : <span className="font-semibold">{title}</span>}
           {subject && <span className="min-w-0 font-mono text-small wrap-anywhere">{subject}</span>}
           {activityFailed(event) && <Status tone="bad">Failed</Status>}
         </p>
