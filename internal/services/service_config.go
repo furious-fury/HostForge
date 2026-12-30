@@ -19,15 +19,23 @@ func ValidateDeployFields(runtime, install, build, start string) (normRuntime, n
 		return "", "", "", "", "invalid_deploy_runtime"
 	}
 	for label, command := range map[string]string{"install_cmd": install, "build_cmd": build, "start_cmd": start} {
-		command = strings.TrimSpace(command)
-		if strings.ContainsRune(command, '\x00') {
-			return "", "", "", "", "deploy_command_invalid"
-		}
-		if len([]rune(command)) > maxDeployCommandRunes {
-			return "", "", "", "", "deploy_command_too_long:" + label
+		if code := ValidateDeployCommand(label, command); code != "" {
+			return "", "", "", "", code
 		}
 	}
 	return runtime, strings.TrimSpace(install), strings.TrimSpace(build), strings.TrimSpace(start), ""
+}
+
+// ValidateDeployCommand returns an error code, or "" for a good command.
+func ValidateDeployCommand(label, command string) string {
+	command = strings.TrimSpace(command)
+	if strings.ContainsRune(command, '\x00') {
+		return "deploy_command_invalid"
+	}
+	if len([]rune(command)) > maxDeployCommandRunes {
+		return "deploy_command_too_long:" + label
+	}
+	return ""
 }
 
 // ComposeFilePath checks and cleans the path of a Compose file. The path starts

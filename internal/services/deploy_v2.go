@@ -135,11 +135,17 @@ func PrepareServiceDeploy(ctx context.Context, cfg *config.Config, store *reposi
 		return DeployJob{}, err
 	}
 
+	// A rollback runs an old version again, and its command could fail on newer
+	// tables. A Docker Compose file has its own way to run something first.
+	command := target.Service.PreDeployCommand
+	if trigger == "rollback" || target.Service.DeployRuntime == ComposeRuntime {
+		command = ""
+	}
 	deployment, err := store.CreateServiceDeployment(ctx, repository.CreateServiceDeploymentInput{
 		ServiceID: target.Service.ID, EnvironmentID: target.Environment.ID,
 		CommitHash: commitHash, ImageRef: imageRef, Worktree: worktree,
 		TriggerKind: trigger, Actor: actor, RollbackOf: rollbackOf,
-		Branch: branch,
+		Branch: branch, PreDeployCommand: command,
 	})
 	if err != nil {
 		return DeployJob{}, fmt.Errorf("deployment state: %w", err)

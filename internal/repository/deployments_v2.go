@@ -22,6 +22,8 @@ type CreateServiceDeploymentInput struct {
 	Actor         string
 	RollbackOf    string
 	Branch        string
+	// PreDeployCommand is empty when this deploy runs none.
+	PreDeployCommand string
 }
 
 func (s *Store) CreateServiceDeployment(ctx context.Context, in CreateServiceDeploymentInput) (models.Deployment, error) {
@@ -48,30 +50,31 @@ func (s *Store) CreateServiceDeployment(ctx context.Context, in CreateServiceDep
 	}
 	now := time.Now().UTC()
 	item := models.Deployment{
-		ID:            newID(),
-		ServiceID:     in.ServiceID,
-		EnvironmentID: in.EnvironmentID,
-		Status:        models.DeploymentQueued,
-		CommitHash:    strings.TrimSpace(in.CommitHash),
-		LogsPath:      strings.TrimSpace(in.LogsPath),
-		ImageRef:      strings.TrimSpace(in.ImageRef),
-		Worktree:      strings.TrimSpace(in.Worktree),
-		TriggerKind:   trigger,
-		Actor:         strings.TrimSpace(in.Actor),
-		RollbackOf:    strings.TrimSpace(in.RollbackOf),
-		Branch:        strings.TrimSpace(in.Branch),
-		CreatedAt:     now,
-		UpdatedAt:     now,
+		ID:               newID(),
+		ServiceID:        in.ServiceID,
+		EnvironmentID:    in.EnvironmentID,
+		Status:           models.DeploymentQueued,
+		CommitHash:       strings.TrimSpace(in.CommitHash),
+		LogsPath:         strings.TrimSpace(in.LogsPath),
+		ImageRef:         strings.TrimSpace(in.ImageRef),
+		Worktree:         strings.TrimSpace(in.Worktree),
+		TriggerKind:      trigger,
+		Actor:            strings.TrimSpace(in.Actor),
+		RollbackOf:       strings.TrimSpace(in.RollbackOf),
+		Branch:           strings.TrimSpace(in.Branch),
+		PreDeployCommand: strings.TrimSpace(in.PreDeployCommand),
+		CreatedAt:        now,
+		UpdatedAt:        now,
 	}
 	_, err := s.db.ExecContext(ctx, `
 		INSERT INTO deployments(
 			id,service_id,environment_id,status,commit_hash,logs_path,image_ref,
 			worktree,error_message,builder_kind,stack_kind,stack_label,trigger_kind,actor,
-			cancelled_at,rollback_of,branch,created_at,updated_at
-		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+			cancelled_at,rollback_of,branch,pre_deploy_command,created_at,updated_at
+		) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		item.ID, item.ServiceID, item.EnvironmentID, item.Status, item.CommitHash,
 		item.LogsPath, item.ImageRef, item.Worktree, "", "", "", "", item.TriggerKind, item.Actor,
-		"", item.RollbackOf, item.Branch, now.Format(time.RFC3339), now.Format(time.RFC3339),
+		"", item.RollbackOf, item.Branch, item.PreDeployCommand, now.Format(time.RFC3339), now.Format(time.RFC3339),
 	)
 	if err != nil {
 		return models.Deployment{}, fmt.Errorf("insert service deployment: %w", err)
@@ -89,7 +92,7 @@ func scanServiceDeployment(scanner interface{ Scan(...any) error }) (models.Depl
 		&item.ID, &item.ServiceID, &item.EnvironmentID, &item.Status,
 		&item.CommitHash, &item.CommitMessage, &item.LogsPath, &item.ImageRef, &item.Worktree, &item.ErrorMessage,
 		&item.BuilderKind, &item.StackKind, &item.StackLabel, &item.TriggerKind, &item.Actor,
-		&item.CancelledAt, &item.RollbackOf, &item.Branch, &created, &updated,
+		&item.CancelledAt, &item.RollbackOf, &item.Branch, &item.PreDeployCommand, &created, &updated,
 	)
 	if err != nil {
 		return models.Deployment{}, err
@@ -99,7 +102,7 @@ func scanServiceDeployment(scanner interface{ Scan(...any) error }) (models.Depl
 	return item, nil
 }
 
-const serviceDeploymentColumns = `id,service_id,environment_id,status,commit_hash,commit_message,logs_path,image_ref,worktree,error_message,builder_kind,stack_kind,stack_label,trigger_kind,actor,cancelled_at,rollback_of,branch,created_at,updated_at`
+const serviceDeploymentColumns = `id,service_id,environment_id,status,commit_hash,commit_message,logs_path,image_ref,worktree,error_message,builder_kind,stack_kind,stack_label,trigger_kind,actor,cancelled_at,rollback_of,branch,pre_deploy_command,created_at,updated_at`
 
 func (s *Store) GetServiceDeployment(ctx context.Context, id string) (models.Deployment, error) {
 	item, err := scanServiceDeployment(s.db.QueryRowContext(ctx, `SELECT `+serviceDeploymentColumns+` FROM deployments WHERE id=?`, strings.TrimSpace(id)))
@@ -205,7 +208,7 @@ func (s *Store) ListServiceDeploymentsFiltered(ctx context.Context, filter Servi
 	if filter.Limit <= 0 || filter.Limit > 500 {
 		filter.Limit = 100
 	}
-	query := `SELECT d.id,d.service_id,d.environment_id,d.status,d.commit_hash,d.commit_message,d.logs_path,d.image_ref,d.worktree,d.error_message,d.builder_kind,d.stack_kind,d.stack_label,d.trigger_kind,d.actor,d.cancelled_at,d.rollback_of,d.branch,d.created_at,d.updated_at FROM deployments d
+	query := `SELECT d.id,d.service_id,d.environment_id,d.status,d.commit_hash,d.commit_message,d.logs_path,d.image_ref,d.worktree,d.error_message,d.builder_kind,d.stack_kind,d.stack_label,d.trigger_kind,d.actor,d.cancelled_at,d.rollback_of,d.branch,d.pre_deploy_command,d.created_at,d.updated_at FROM deployments d
 		LEFT JOIN services svc ON svc.id=d.service_id WHERE d.service_id<>''`
 	args := make([]any, 0, 18)
 	add := func(clause string, value any) {

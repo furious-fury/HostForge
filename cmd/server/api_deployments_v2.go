@@ -21,7 +21,7 @@ func deploymentToV2(item models.Deployment) map[string]any {
 		"image_ref": item.ImageRef, "error_message": item.ErrorMessage, "builder_kind": item.BuilderKind,
 		"stack_kind": item.StackKind, "stack_label": item.StackLabel, "trigger": item.TriggerKind,
 		"actor": item.Actor, "cancelled_at": item.CancelledAt, "rollback_of": item.RollbackOf,
-		"branch":     item.Branch,
+		"branch": item.Branch, "pre_deploy_command": item.PreDeployCommand,
 		"created_at": item.CreatedAt, "updated_at": item.UpdatedAt,
 	}
 }

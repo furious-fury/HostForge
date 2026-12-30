@@ -58,6 +58,9 @@ type RunOptions struct {
 	MaxLogBytes int64
 	// Volumes keep their files when the container goes.
 	Volumes []VolumeMount
+	// Command runs once in a shell, in place of the app. The container then has
+	// no port on the server, and Docker does not start it again.
+	Command string
 }
 
 // RunContainer creates and starts a container with host->container port mapping.
@@ -65,7 +68,7 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 	if opts.ContainerPort <= 0 {
 		return "", fmt.Errorf("container port must be > 0")
 	}
-	if opts.HostPort <= 0 {
+	if opts.HostPort <= 0 && opts.Command == "" {
 		return "", fmt.Errorf("host port must be > 0")
 	}
 
@@ -110,23 +113,29 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 		limit := opts.PidsLimit
 		resources.PidsLimit = &limit
 	}
+	restart := container.RestartPolicyUnlessStopped
+	var entrypoint, command []string
+	if opts.Command != "" {
+		exposed, bindings, restart = nil, nil, container.RestartPolicyDisabled
+		entrypoint, command = []string{"/bin/sh", "-c"}, []string{opts.Command}
+	}
 	resp, err := cli.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Config: &container.Config{
 			Image:        opts.ImageRef,
 			ExposedPorts: exposed,
 			// PORT matches common PaaS conventions (e.g. Heroku); app must listen on this port
 			// for the host→container port mapping to receive traffic.
-			Env:    env,
-			Labels: opts.Labels,
+			Env:        env,
+			Labels:     opts.Labels,
+			Entrypoint: entrypoint,
+			Cmd:        command,
 		},
 		HostConfig: &container.HostConfig{
-			PortBindings: bindings,
-			RestartPolicy: container.RestartPolicy{
-				Name: "unless-stopped",
-			},
-			Resources: resources,
-			LogConfig: logLimit(opts.MaxLogBytes),
-			Mounts:    volumeMounts(opts.Volumes),
+			PortBindings:  bindings,
+			RestartPolicy: container.RestartPolicy{Name: restart},
+			Resources:     resources,
+			LogConfig:     logLimit(opts.MaxLogBytes),
+			Mounts:        volumeMounts(opts.Volumes),
 			// CapDrop/SecurityOpt/tmpfs mirror the database-gateway hardening
 			// profile (ADR-0002 §14.4). ReadonlyRootfs is deliberately not set
 			// here — arbitrary application images are not safe under it by

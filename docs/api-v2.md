@@ -132,6 +132,8 @@ Deployment filters are `application_id`, `service_id`, `environment_id`, `status
 
 `commit_message` is the first line of the deployed commit's message, up to 200 characters. It is empty until HostForge has the code, and on deployments from before this field existed.
 
+The `pre_deploy_command` of a service runs once in each new version, before it goes live. A deployment has the command that it runs in its own `pre_deploy_command`; it is empty for a rollback and for an app with `runtime` `compose`. A command that fails, or runs for more than 10 minutes, ends the deployment with `pre_deploy_failed`. Its step is `pre_deploy`.
+
 Rollback accepts only a successful deployment with a recorded commit. It queues a new health-checked release and records the source in `rollback_of`.
 
 The authenticated live-log WebSocket defaults to JSON frames. Its `hello` frame includes `deployment_id`, `application_id`, `service_id`, `environment_id`, source, resumability, and byte cursor metadata. Build clients reconnect with `cursor`; a truncated or rotated file emits `resync`. When a deployment becomes `SUCCESS`, `FAILED`, or `CANCELLED`, the server catches up any final bytes and emits an `end` frame containing the terminal status and final EOF offset. Container streams explicitly report `resume: false`.

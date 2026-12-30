@@ -25,6 +25,11 @@ import (
 // It is best-effort: a failure on one container is logged and the sweep moves
 // on, and a failure to list is returned but never fatal to startup.
 func SweepOrphanedDeployContainers(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client) (removed int, err error) {
+	// A command of a deploy that ended in the middle must not go on, while the
+	// old version starts again on the same files.
+	if err := docker.RemoveDeployCommands(ctx, dockerClient); err != nil {
+		log.Warn("could not remove the command of a broken deploy", "error", err)
+	}
 	candidates, err := store.ListSweepableDeployContainers(ctx)
 	if err != nil {
 		return 0, err

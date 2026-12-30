@@ -98,6 +98,7 @@ type serviceRequest struct {
 	InstallCmd           string `json:"install_cmd"`
 	BuildCmd             string `json:"build_cmd"`
 	StartCmd             string `json:"start_cmd"`
+	PreDeployCommand     string `json:"pre_deploy_command"`
 	InternalPort         int    `json:"internal_port"`
 	HealthCheckPath      string `json:"health_check_path"`
 	PublicPart           string `json:"public_part"`
@@ -153,6 +154,9 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		if _, ok := present["start_cmd"]; !ok {
 			req.StartCmd = current.StartCmd
 		}
+		if _, ok := present["pre_deploy_command"]; !ok {
+			req.PreDeployCommand = current.PreDeployCommand
+		}
 		if _, ok := present["public_part"]; !ok {
 			req.PublicPart = current.PublicPart
 		}
@@ -167,6 +171,10 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 	}
 	runtime, install, build, start, code := platformservices.ValidateDeployFields(req.Runtime, req.InstallCmd, req.BuildCmd, req.StartCmd)
 	if code != "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": code})
+		return repository.CreateServiceInput{}, false, false
+	}
+	if code := platformservices.ValidateDeployCommand("pre_deploy_command", req.PreDeployCommand); code != "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": code})
 		return repository.CreateServiceInput{}, false, false
 	}
@@ -198,7 +206,7 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 	return repository.CreateServiceInput{
 		ApplicationID: applicationID, Name: req.Name, RepoURL: repoURL,
 		GitHubInstallationID: req.GitHubInstallationID, RootDirectory: req.RootDirectory,
-		DeployRuntime: runtime, InstallCmd: install, BuildCmd: build, StartCmd: start,
+		DeployRuntime: runtime, InstallCmd: install, BuildCmd: build, StartCmd: start, PreDeployCommand: req.PreDeployCommand,
 		InternalPort: req.InternalPort, HealthCheckPath: req.HealthCheckPath, PublicPart: req.PublicPart, ComposeFile: composeFile,
 		InitialEnvironmentID: req.EnvironmentID, InitialBranch: req.Branch, InitialAutoDeploy: req.AutoDeploy,
 	}, sourceChanged, true

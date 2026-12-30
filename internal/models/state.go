@@ -92,13 +92,15 @@ type Deployment struct {
 	CancelledAt   string `json:"cancelled_at,omitempty"`
 	RollbackOf    string `json:"rollback_of,omitempty"`
 	Branch        string `json:"branch,omitempty"`
-	Status        string `json:"status"`
-	CommitHash    string `json:"commit_hash"`              // optional; set when known (e.g. post-clone in a later phase)
-	CommitMessage string `json:"commit_message,omitempty"` // first line only; set together with CommitHash
-	LogsPath      string `json:"logs_path,omitempty"`      // optional; build log artifact path
-	ImageRef      string `json:"image_ref,omitempty"`      // Docker image reference built for this attempt
-	Worktree      string `json:"-"`                        // on-disk clone path is never part of public JSON
-	ErrorMessage  string `json:"error_message,omitempty"`  // set when Status is DeploymentFailed
+	// PreDeployCommand is the command that this attempt runs before it goes live.
+	PreDeployCommand string `json:"pre_deploy_command,omitempty"`
+	Status           string `json:"status"`
+	CommitHash       string `json:"commit_hash"`              // optional; set when known (e.g. post-clone in a later phase)
+	CommitMessage    string `json:"commit_message,omitempty"` // first line only; set together with CommitHash
+	LogsPath         string `json:"logs_path,omitempty"`      // optional; build log artifact path
+	ImageRef         string `json:"image_ref,omitempty"`      // Docker image reference built for this attempt
+	Worktree         string `json:"-"`                        // on-disk clone path is never part of public JSON
+	ErrorMessage     string `json:"error_message,omitempty"`  // set when Status is DeploymentFailed
 	// BuilderKind identifies the selected image builder (railpack, dockerfile or compose); empty for legacy rows.
 	BuilderKind string `json:"builder_kind,omitempty"`
 	// StackKind is a builder-neutral stable slug (e.g. node, go, dockerfile) for UI icons; empty if not captured.

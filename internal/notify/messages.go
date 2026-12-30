@@ -39,6 +39,7 @@ var deployReasons = map[string]string{
 	"git_auth_prepare_failed":            "HostForge could not get the code from GitHub.",
 	"railpack_build_failed":              "The build stopped.",
 	"health_check_failed":                "The app started but did not answer on its health path.",
+	"pre_deploy_failed":                  "The command before the deploy failed.",
 	"run_container_failed":               "The app did not start.",
 	"app_storage_failed":                 "The server could not prepare the storage of the app.",
 	"database_binding_variable_conflict": "A database and a variable use the same name.",
