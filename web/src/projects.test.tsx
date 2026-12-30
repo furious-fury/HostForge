@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api, APIError, type ApplicationDTO, type DatabaseInstanceDTO, type DeploymentDTO, type ServiceDTO, type ServiceEnvironmentDTO, type SettingsDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
@@ -70,7 +70,38 @@ afterEach(() => {
   window.localStorage.clear()
 })
 
+const folder = async (name: string) => (await screen.findByRole("link", { name })).closest("li")!
+
+describe("the project folders", () => {
+  it("has one status and a link to the project", async () => {
+    mockServer()
+    open("/projects")
+    const shop = await folder("Shop")
+    expect(within(shop).getByRole("link", { name: "Shop" })).toHaveAttribute("href", "/projects/shop")
+    // Staging was never set up, so it does not make the project look half down.
+    expect(shop).toHaveTextContent("Running2 services")
+  })
+
+  it("does not call a crashing app running", async () => {
+    mockServer({ crashing: true })
+    open("/projects")
+    expect(await folder("Shop")).toHaveTextContent("1 failed2 services")
+  })
+
+  it("says when a project is empty, and remembers the list", async () => {
+    mockServer({ services: [], instances: [], bindings: [] })
+    const user = open("/projects")
+    expect(await folder("Shop")).toHaveTextContent("EmptyNo services")
+    expect(screen.getByRole("button", { name: "Grid" })).toHaveAttribute("aria-pressed", "true")
+    await user.click(screen.getByRole("button", { name: "List" }))
+    expect(screen.getByRole("table", { name: "Projects" })).toBeInTheDocument()
+    expect(window.localStorage.getItem("hostforge-projects-view")).toBe("list")
+  })
+})
+
 describe("the list of projects", () => {
+  beforeEach(() => window.localStorage.setItem("hostforge-projects-view", "list"))
+
   it("shows the health of each environment, and hides an empty one", async () => {
     mockServer()
     open("/projects")

@@ -139,3 +139,10 @@ export function environmentHealth(counts: Pick<NonNullable<ApplicationDTO["envir
   if (rows.length && count("not deployed") === total) return { tone: "off", label: "Not deployed" }
   return { tone: "off", label: "Stopped" }
 }
+
+/** One status for all environments of a project. What was never deployed counts only when nothing was. */
+export function projectHealth(project: Pick<ApplicationDTO, "environment_health">, rows: readonly ServiceRow[]): ServiceRow["status"] {
+  const deployed = rows.filter(({ state }) => state !== "not deployed")
+  const sum = (key: "service_count" | "running_count") => (project.environment_health ?? []).reduce((total, environment) => total + (key === "service_count" ? environment.configured_count ?? environment.service_count : environment.running_count), 0)
+  return environmentHealth({ service_count: sum("service_count"), running_count: sum("running_count") }, deployed.length ? deployed : rows) ?? { tone: "off", label: "Nothing deployed" }
+}

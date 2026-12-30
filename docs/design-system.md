@@ -43,7 +43,7 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 
 ### Status tokens
 
-Status colours never change with the theme. Always show an icon and a word with them. The Status card on Overview uses a full dot in place of the icon, with its number and word beside it.
+Status colours never change with the theme. Always show an icon and a word with them. A status dot has only the word.
 
 Each has a second token, such as `good-soft`, for the fill of a pill behind its text.
 
@@ -80,6 +80,7 @@ The accent appears in these places only:
 - the current step, and the highlighted point in a chart
 - count badges in the menu
 - the line under the open tab
+- the folders on the Projects page
 - a switch that is on, with `accent-mark`. Graphite uses `accent` here, because its mark looks like a switch that is off
 
 It is not used for other buttons, links, body text or a finished state.
@@ -149,6 +150,7 @@ They are in `web/src/components`.
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
 | **Button** | Three levels, then danger and busy. **Main** (`default`): filled with the accent, one on a page. **Second** (`outline`): a line and a fill. **Third** (`quiet`): a light grey fill, for Cancel, filters and tools above a list. `ghost` has no shape and is only for icons, menu items and buttons in a table row, where a fill on every row is too much. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. A button that is off is grey with readable text, never a faded copy of itself. |
 | **Status** | Pill with icon and word, filled with a solid colour and without a border. Never a see-through tint: it takes the colour of what is behind it and fades on a light screen. Words are in sentence case: "Down", not "DOWN". One pill shows one fact. |
+| **Status dot** | A full dot in the status colour, with a word beside it. For a card where a pill is too much: the Status card on Overview and the front of a project folder. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. In a project, the logo of the stack or the database engine stands before the name, on a light tile in dark mode, because some logos are black. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |
 | **Facts** | Labels with their values, side by side as far as they fit. For the header of a page and for details. |
@@ -163,6 +165,8 @@ They are in `web/src/components`.
 | **Picker** | One choice from a list. More than eight choices get a search box. A choice that makes something new, such as "New project", comes last, with a plus and a line above it, so nobody reads it as an existing name. |
 | **Step slider** | An amount from fixed steps, such as CPU and memory. It has a mark for each step, and the value stands next to the label. It stops at what the server has left. The thumb glides to the next step, grows while it is held, and gives a short tick on a phone that can vibrate. |
 | **Environment switch** | Production and Staging side by side. The choice is part of the page address. As high as a button, with its frame. |
+| **View switch** | Grid or list, as two icon buttons in one frame. As high as a button, with its frame. |
+| **Project folder** | A folder in the theme colour with a card as its front. The front moves down a little when you point at it. The colour never shows around the lower corners of the front. Grey for an archived project. |
 | **Tabs** | One row at most on a page. |
 | **Empty state** | One sentence on what goes here, and the button that adds the first one. |
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |

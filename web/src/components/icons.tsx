@@ -1,10 +1,10 @@
 import type { ComponentType, ReactNode, SVGProps } from "react"
 import {
   Activity, Add, ArrowDown, ArrowDown2, ArrowRight2, ArrowUp2, Book1, Box, Box1,
-  Chart2, Clock, CloseCircle, Code1, Coin1, ColorSwatch, Copy, Danger,
+  Category, Chart2, Clock, CloseCircle, Code1, Coin1, ColorSwatch, Copy, Danger,
   DocumentCode, DocumentDownload, DocumentUpload, Edit2, Element3, ExportSquare, Filter,
   Folder2, Global, Health, Logout, MinusCirlce, Monitor, Moon, Pause, Play,
-  Refresh, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
+  Refresh, RowVertical, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
 } from "iconsax-reactjs"
 import type { Icon as IconsaxIcon } from "iconsax-reactjs"
 
@@ -72,7 +72,9 @@ export const FolderIcon = iconsax(Folder2)
 export const FunnelSimpleIcon = iconsax(Filter)
 export const GearSixIcon = iconsax(Setting2)
 export const GlobeIcon = iconsax(Global)
+export const GridViewIcon = iconsax(Category)
 export const HeartbeatIcon = iconsax(Health)
+export const ListViewIcon = iconsax(RowVertical)
 export const MagnifyingGlassIcon = iconsax(SearchNormal1)
 export const MinusCircleIcon = iconsax(MinusCirlce)
 export const MoonIcon = iconsax(Moon)

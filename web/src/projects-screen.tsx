@@ -4,33 +4,45 @@ import { Link, useSearchParams } from "react-router-dom"
 
 import { api, type ApplicationDTO, queryKeys } from "@/api"
 import { DataTable } from "@/components/data-table"
-import { PlusIcon } from "@/components/icons"
+import { FolderIcon, PlusIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
+import { ProjectFolder } from "@/components/project-folder"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { type View, ViewSwitch } from "@/components/view-switch"
 import { When } from "@/components/when"
 import { DeploymentStatus } from "@/deployment-parts"
 import { deploymentPath, projectPath, textLink } from "@/lib/links"
-import { environmentHealth, type ServiceRow } from "@/lib/services"
+import { environmentHealth, type ProjectDetail, projectHealth, type ServiceRow } from "@/lib/services"
 import { useRefreshAfterDeploys, useServiceRows } from "@/project-queries"
+
+const viewKey = "hostforge-projects-view"
 
 /** docs/ui-revamp-plan.md, screen 4. */
 export function ProjectsScreen() {
   const list = useQuery({ queryKey: queryKeys.applications, queryFn: ({ signal }) => api.applications(signal), refetchInterval: 30_000 })
-  const { rows, isPending } = useServiceRows()
+  const { projects, rows, isPending } = useServiceRows()
   useRefreshAfterDeploys()
   const [params, setParams] = useSearchParams()
   const [text, setText] = useState("")
+  const [view, setView] = useState<View>(() => window.localStorage.getItem(viewKey) === "list" ? "list" : "grid")
   const showArchived = params.has("archived")
 
   const all = list.data?.applications ?? []
   const archivedCount = all.filter(({ archived }) => archived).length
   const inView = all.filter(({ archived }) => archived === showArchived)
   const shown = inView.filter(({ name, description }) => `${name} ${description}`.toLowerCase().includes(text.trim().toLowerCase()))
+
+  const shownRows = shown.map((project): ProjectRow => ({ project, detail: projects.find(({ application }) => application.id === project.id), rows: rows.filter(({ projectID }) => projectID === project.id) }))
+
+  const changeView = (next: View) => {
+    setView(next)
+    window.localStorage.setItem(viewKey, next)
+  }
 
   return (
     <Page>
@@ -41,6 +53,7 @@ export function ProjectsScreen() {
           <div className="flex gap-2 border-b p-2">
             <Input type="search" aria-label="Search projects" placeholder="Search" value={text} onChange={(event) => setText(event.target.value)} className="min-w-0 md:max-w-96" />
             {(archivedCount > 0 || showArchived) && <Button variant="quiet" aria-pressed={showArchived} onClick={() => setParams(showArchived ? {} : { archived: "1" }, { replace: true })} className="aria-pressed:border-foreground">Archived ({archivedCount})</Button>}
+            <span className="ml-auto"><ViewSwitch view={view} onChange={changeView} /></span>
           </div>
         )}
         {list.isPending || (isPending && !list.isError && all.length > 0)
@@ -48,7 +61,7 @@ export function ProjectsScreen() {
           : !list.data
             ? <LoadError what="your projects" onRetry={() => void list.refetch()} />
             : shown.length
-              ? <DataTable label="Projects" columns={projectColumns} rows={shown.map((project) => ({ project, rows: rows.filter(({ projectID }) => projectID === project.id) }))} rowKey={({ project }) => project.id} />
+              ? view === "grid" ? <Folders rows={shownRows} /> : <DataTable label="Projects" columns={projectColumns} rows={shownRows} rowKey={({ project }) => project.id} />
               : inView.length
                 ? <EmptyState action={<Button variant="outline" onClick={() => setText("")}>Clear search</Button>}>No project matches “{text.trim()}”.</EmptyState>
                 : showArchived
@@ -59,14 +72,33 @@ export function ProjectsScreen() {
   )
 }
 
-type ProjectRow = { project: ApplicationDTO; rows: ServiceRow[] }
+/** The server gives no detail for an archived project. */
+type ProjectRow = { project: ApplicationDTO; detail?: ProjectDetail; rows: ServiceRow[] }
+
+function Folders({ rows }: { rows: ProjectRow[] }) {
+  return (
+    <ul aria-label="Projects" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-5 p-4 md:p-5">
+      {rows.map(({ project, detail, rows }) => {
+        const count = detail?.services.length ?? project.service_count ?? 0
+        return (
+          <li key={project.id} className="min-w-0">
+            <ProjectFolder name={project.name} href={`/projects/${project.id}`} status={count ? projectHealth(project, rows) : { tone: "off", label: "Empty" }} detail={count === 1 ? "1 service" : `${count || "No"} services`} muted={project.archived} />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
 
 const projectColumns = [
   { label: "Project", render: ({ project }: ProjectRow) => (
-    <>
-      <Link to={`/projects/${project.id}`} className={textLink}>{project.name}</Link>
-      {project.description && <span className="block max-w-80 truncate text-small font-normal text-muted-foreground max-md:pb-1" title={project.description}>{project.description}</span>}
-    </>
+    <span className="flex items-center gap-3">
+      <FolderIcon size={20} className="text-muted-foreground" />
+      <span className="min-w-0">
+        <Link to={`/projects/${project.id}`} className={textLink}>{project.name}</Link>
+        {project.description && <span className="block max-w-80 truncate text-small font-normal text-muted-foreground max-md:pb-1" title={project.description}>{project.description}</span>}
+      </span>
+    </span>
   ) },
   { label: "Health", render: (row: ProjectRow) => <Health {...row} /> },
   { label: "Last deploy", render: ({ project }: ProjectRow) => <LastDeploy project={project} /> },
