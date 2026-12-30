@@ -76,7 +76,7 @@ function Server({ range }: PartProps) {
   return (
     <>
       <p className="text-body text-muted-foreground">
-        {chart.live ? "HostForge saves one number every minute and keeps it for 30 days. A gap means it did not run." : `New numbers do not come. The last ones are from ${relativeTime(last.at)}.`}
+        {chart.live ? "HostForge saves one number every minute and keeps it for 30 days. An empty column means it did not run." : `New numbers do not come. The last ones are from ${relativeTime(last.at)}.`}
       </p>
       <div aria-busy={query.isPlaceholderData || undefined} className="grid gap-4 aria-busy:opacity-60 xl:grid-cols-2">
         <HistoryChart {...chart} title="CPU" hint="Of all cores" measures={measure("cpu_pct")} format={percentText} units={percentUnits} top={100} />

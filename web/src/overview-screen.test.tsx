@@ -86,6 +86,8 @@ describe("Overview", () => {
     const cpu = await screen.findByRole("img", { name: /^CPU use since .* The highest was <1%/ })
     expect(within(cpu).getAllByTitle(/: 0.03%$/)).toHaveLength(3)
     for (const column of within(cpu).getAllByTitle(/%$/)) expect((column.firstElementChild as HTMLElement).style.height).toBe("11px")
+    // The columns that wait for data are there from the start.
+    expect(within(cpu).getAllByTitle(/: no data$/)).toHaveLength(57)
     expect(screen.getByRole("button", { name: /^CPU\s*<1%/ })).toHaveAttribute("aria-pressed", "true")
 
     await user.click(screen.getByRole("button", { name: /^Memory/ }))

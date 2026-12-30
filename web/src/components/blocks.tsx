@@ -46,7 +46,7 @@ export function Meter({ label, percent, value: text, selected = false, onSelect 
   )
 }
 
-/** A point without a value is a time without data. That is not zero. */
+/** A point without a value is a time without data. It shows an empty column, and says so when you point at it. */
 export type HistoryPoint = { label: string; value?: number }
 
 type HistoryProps = {
@@ -80,7 +80,7 @@ export function History({ description, points, max, unit = "", highlight, axis }
           {points.map((point, index) => {
             const blocks = point.value ? Math.min(historyBlocks, Math.max(1, Math.round((point.value / max) * historyBlocks))) : 0
             return (
-              <span key={point.label} title={`${point.label}: ${point.value === undefined ? "no data" : `${point.value}${unit}`}`} className={cn("relative flex-1", point.value !== undefined && "text-muted blocks-column")}>
+              <span key={point.label} title={`${point.label}: ${point.value === undefined ? "no data" : `${point.value}${unit}`}`} className="relative flex-1 text-muted blocks-column">
                 <span className={cn("absolute inset-x-0 bottom-0 blocks-column", index === highlight ? "text-accent-mark" : "text-foreground")} style={{ height: blocks * blockHeight }} />
               </span>
             )
