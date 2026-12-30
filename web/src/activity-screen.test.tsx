@@ -48,6 +48,9 @@ describe("Activity", () => {
     ["Backup storage added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
     ["Routes synced", event("configuration", "Caddy routes synchronized", { application_id: "" }), "/health"],
     ["Platform domain changed", event("configuration", "Platform domain changed", { application_id: "" }), "/settings/address"],
+    ["App keeps crashing", event("app_health", "App keeps crashing", { status: "failed", detail: "It ran out of memory." }), "/projects/shop/prod/web/logs"],
+    ["Disk is almost full", event("server_disk", "Disk is almost full", { application_id: "", status: "failed" }), "/health"],
+    ["Notification channel added", event("configuration", "Notification channel added", { application_id: "", detail: "ops" }), "/settings/notifications"],
     ["GitHub account linked", event("access", "GitHub account linked", { application_id: "", detail: "octo" }), "/settings/access"],
   ])("says %s and opens the thing it is about", async (title, item, href) => {
     open([item])
@@ -64,6 +67,14 @@ describe("Activity", () => {
     expect(row.getByText("The server said: database disk pressure.")).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(id)
     expect(document.body).not.toHaveTextContent("operator")
+  })
+
+  it("says why an app has a problem, and does not call it failed work", async () => {
+    open([event("app_health", "App keeps crashing", { status: "failed", detail: "It ran out of memory." })])
+    const row = within(await screen.findByRole("listitem"))
+    expect(row.getByText("Problem")).toBeInTheDocument()
+    expect(row.queryByText("Failed")).not.toBeInTheDocument()
+    expect(row.getByText("It ran out of memory.")).toBeInTheDocument()
   })
 
   it("does not link to a deleted project", async () => {

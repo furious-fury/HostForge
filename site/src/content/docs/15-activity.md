@@ -12,7 +12,7 @@ Deploys are not in this list, because they have their own page: **Deployments**.
 
 ## Read the list
 
-Each entry says what happened, to what, and in which project. An entry that failed has a red **Failed** and the reason. Choose an entry to open the page it is about.
+Each entry says what happened, to what, and in which project. An entry that failed has a red **Failed** and the reason. An app that stopped working and a disk that is almost full have a red **Problem**, and there is another entry when it is over. Choose an entry to open the page it is about.
 
 ## Find something
 
@@ -29,4 +29,4 @@ The filters are part of the address of the page, so you can save or share a sear
 
 - **"Did last night's backup work?"** Set Type to Backups and look at the newest day.
 - **"What changed before the site broke?"** Pick the project and the day. Then look at **Deployments** for the same time.
-- **"What needs my attention?"** Set Result to Failed.
+- **"What needs my attention?"** Set Result to Failed. To hear about it without looking, set up [notifications](/docs/notifications).

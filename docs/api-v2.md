@@ -173,6 +173,9 @@ Persisted HTTP request records include resolved `application_id`, `service_id`, 
 - `PATCH /api/settings` (changes only the given ones of `app_memory_bytes`, `app_cpu_millis`, `deploy_concurrency` and `session_ttl_minutes`; a limit of `0` is no limit; a value that cannot work returns `invalid_server_settings` with `fields`)
 - `GET /api/settings/platform-dns?domain=` (looks up the DNS records of the platform domain, or of `domain` before a change to it; changes nothing)
 - `PATCH /api/settings/platform-domain`
+- `GET|POST /api/settings/notifications` (a new channel has `name`, `messages`: any of `deploy_failed`, `deploy_worked`, `app_crashed`, `backup_failed` and `disk_low`, `kind`, and `settings` for that kind: `webhook` for `slack` and `discord`; `bot_token` and `chat_id` for `telegram`; `host`, `port`, `username`, `password`, `from` and `to` for `email`. It is saved only when a first message arrives, and no answer holds a secret)
+- `PATCH|DELETE /api/settings/notifications/:channelID` (changes `name` and `messages` together; with `settings` it also changes where they go, after a test, and an empty secret keeps the saved one)
+- `POST /api/settings/notifications/:channelID/test`
 - `POST /api/settings/actions/caddy-validate`
 - `POST /api/settings/actions/caddy-sync`
 - `POST /api/settings/actions/refresh-status`

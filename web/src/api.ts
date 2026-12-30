@@ -688,6 +688,34 @@ export type ServerSettingsDTO = {
   session_ttl_minutes: number
 }
 
+export type NotificationKind = "deploy_failed" | "app_crashed" | "backup_failed" | "disk_low" | "deploy_worked"
+
+export type NotificationServiceKind = "slack" | "discord" | "telegram" | "email"
+
+/** Each service uses its own part. The server never sends the webhook, the token or the password. */
+export type NotificationSettingsDTO = {
+  webhook?: string
+  bot_token?: string
+  chat_id?: string
+  host?: string
+  port?: number
+  username?: string
+  password?: string
+  from?: string
+  to?: string
+}
+
+export type NotificationChannelDTO = {
+  id: string
+  kind: NotificationServiceKind
+  name: string
+  settings: NotificationSettingsDTO
+  messages: NotificationKind[]
+  last_sent_at: string
+  /** Why the last message did not arrive. Empty after one that did. */
+  last_error: string
+}
+
 export type SettingsDTO = {
   server: ServerSettingsDTO
   auth: { scheme: string; expires_at?: string; subject?: string }
@@ -744,6 +772,11 @@ export const api = {
   updateServerSettings: (change: Partial<ServerSettingsDTO>) => apiRequest<ServerSettingsDTO>("/api/settings", { method: "PATCH", body: JSON.stringify(change) }),
   settings: (signal?: AbortSignal) => apiRequest<SettingsDTO>("/api/settings", { signal }),
   settingsAction: (action: "caddy-validate" | "caddy-sync" | "refresh-status" | "detect-public-ipv4") => apiRequest<Record<string, unknown>>("/api/settings/actions/" + action, { method: "POST" }),
+  notificationChannels: (signal?: AbortSignal) => apiRequest<{ channels: NotificationChannelDTO[] }>("/api/settings/notifications", { signal }),
+  addNotificationChannel: (channel: { kind: NotificationServiceKind; name: string; messages: NotificationKind[]; settings: NotificationSettingsDTO }) => apiRequest<{ channel: NotificationChannelDTO }>("/api/settings/notifications", { method: "POST", body: JSON.stringify(channel) }),
+  updateNotificationChannel: (id: string, change: { name: string; messages: NotificationKind[]; settings?: NotificationSettingsDTO }) => apiRequest<{ status: string }>(`/api/settings/notifications/${id}`, { method: "PATCH", body: JSON.stringify(change) }),
+  deleteNotificationChannel: (id: string) => apiRequest<{ status: string }>(`/api/settings/notifications/${id}`, { method: "DELETE" }),
+  testNotificationChannel: (id: string) => apiRequest<{ status: string }>(`/api/settings/notifications/${id}/test`, { method: "POST" }),
   platformDNS: (domain: string, signal?: AbortSignal) => apiRequest<PlatformDNSDTO>("/api/settings/platform-dns?domain=" + encodeURIComponent(domain), { signal }),
   updatePlatformDomain: (domain: string) => apiRequest<{ status: string; platform_domain: string }>("/api/settings/platform-domain", { method: "PATCH", body: JSON.stringify({ domain }) }),
 
@@ -1042,6 +1075,7 @@ export const queryKeys = {
   onboarding: ["onboarding"] as const,
   systemStatus: ["system-status"] as const,
   settings: ["settings"] as const,
+  notificationChannels: ["notification-channels"] as const,
   applications: ["applications"] as const,
   databases: ["databases"] as const,
   allDomains: ["all-domains"] as const,

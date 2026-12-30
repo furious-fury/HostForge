@@ -9,6 +9,17 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
+### Added
+
+- **Messages in Slack, Discord, Telegram or by email.** Settings has a Notifications
+  tab. Pick a service, fill in its form and choose the messages: a deploy failed
+  or worked, an app stopped working, a database backup failed, and the disk is
+  almost full. A problem sends one message when it starts and one when it is over.
+- **HostForge watches your apps and the disk all the time**, also when nobody has
+  the dashboard open. Activity shows when an app stopped working and why, and
+  when it ran again. It also shows when the disk is almost full, before that
+  stops your deploys.
+
 ### Changed
 
 - A new logo in the app and on the website: an H made of blocks. The browser tab

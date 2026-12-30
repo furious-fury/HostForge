@@ -76,7 +76,7 @@ function finishedWork({ message }: PlatformEventDTO) {
 export function activityKind(event: PlatformEventDTO): ActivityKind {
   const type = event.event_type
   if (type === "domain") return "domains"
-  if (type === "configuration" || type === "integration" || type === "access") return "settings"
+  if (type === "configuration" || type === "integration" || type === "access" || type === "server_disk") return "settings"
   if (/^database_(backup|restore)/.test(type) || ["backup", "restore"].includes(finishedWork(event)?.name ?? "")) return "backups"
   return type.startsWith("database") ? "databases" : "projects"
 }
@@ -90,6 +90,14 @@ export function activityTitle(event: PlatformEventDTO) {
 export function activityFailed({ status = "" }: PlatformEventDTO) {
   return ["failed", "error", "warning"].includes(status.toLowerCase())
 }
+
+/** Something that broke by itself, so nothing that somebody did has failed. */
+export function activityProblem(event: PlatformEventDTO) {
+  return activityFailed(event) && isWatched(event)
+}
+
+// The server looks at the apps and the disk all the time.
+const isWatched = ({ event_type }: PlatformEventDTO) => event_type === "app_health" || event_type === "server_disk"
 
 /** The thing that changed, when its project and service do not name it. */
 export function activitySubject(event: PlatformEventDTO) {
@@ -107,6 +115,7 @@ export function activityPlace({ application_name, environment_name, service_name
 }
 
 export function activityReason(event: PlatformEventDTO) {
+  if (isWatched(event)) return event.detail ?? ""
   if (event.error_code) return errorText(new Error(event.error_code))
   return activityFailed(event) && event.detail?.includes("caddy_sync_failed") ? "Its addresses could not be removed from Caddy. Sync the routes in Health." : ""
 }
@@ -118,8 +127,9 @@ export function activityHref(event: PlatformEventDTO) {
   if (type === "integration") return "/settings/git"
   if (type === "access") return "/settings/access"
   if (message === "Platform domain changed" || message === "Onboarding completed") return "/settings/address"
+  if (message.startsWith("Notification channel")) return "/settings/notifications"
   if (message === "Server settings updated") return "/settings"
-  if (message === "Caddy routes synchronized") return "/health"
+  if (type === "server_disk" || message === "Caddy routes synchronized") return "/health"
   if (!projectID || event.application_deleted) return undefined
 
   const project = `/projects/${projectID}`
@@ -132,6 +142,7 @@ export function activityHref(event: PlatformEventDTO) {
   if (!environmentID || !event.environment_name) return `${project}/services/${serviceID}`
   const place = { projectID, environmentID, serviceID }
   if (event.service_type === "database") return activityKind(event) === "backups" ? databaseTabPath(place, "backups") : servicePath(place)
+  if (type === "app_health") return serviceTabPath(place, "logs")
   if (type === "domain") return serviceTabPath(place, "domains")
   if (variable) return serviceTabPath(place, "variables")
   return type === "configuration" ? serviceTabPath(place, "settings") : servicePath(place)
