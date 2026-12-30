@@ -20,13 +20,15 @@ type ConfirmationActionProps = {
   title: string
   description: string
   confirmLabel: string
+  /** For a question about cancelling, where "Cancel" is not clear. */
+  cancelLabel?: string
   destructive?: boolean
   onConfirm?: () => void
   /** Asks for this text to be typed. On a phone it asks for a second tap instead. */
   confirmationText?: string
 }
 
-export function ConfirmationAction({ trigger, title, description, confirmLabel, destructive = false, onConfirm, confirmationText }: ConfirmationActionProps) {
+export function ConfirmationAction({ trigger, title, description, confirmLabel, cancelLabel = "Cancel", destructive = false, onConfirm, confirmationText }: ConfirmationActionProps) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState("")
   const [onPhone, setOnPhone] = useState(false)
@@ -67,7 +69,7 @@ export function ConfirmationAction({ trigger, title, description, confirmLabel, 
         )}
         {asksTwice && <p role="status" className="text-body font-medium text-bad">{tapped && `Tap again to confirm for ${confirmationText}.`}</p>}
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
           <AlertDialogAction disabled={asksToType && typed !== confirmationText} onClick={confirm} className={cn(destructive && buttonVariants({ variant: "destructive" }))}>
             {tapped ? "Yes, I am sure" : confirmLabel}
           </AlertDialogAction>

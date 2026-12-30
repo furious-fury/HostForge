@@ -3,7 +3,8 @@ import { cn } from "@/lib/utils"
 
 export type Step = {
   label: string
-  state: "waiting" | "running" | "done" | "failed"
+  /** "skipped" never ran, because the work ended before it. */
+  state: "waiting" | "running" | "done" | "failed" | "skipped"
   /** For example "38s". */
   time?: string
 }
@@ -19,9 +20,9 @@ export function Steps({ steps }: { steps: readonly Step[] }) {
             ? <span aria-hidden="true" className="h-2.5 rounded-block bg-bad" />
             : <Blocks filled={step.state === "done" ? stepBlocks : step.state === "running" ? stepBlocks / 2 : 0} total={stepBlocks} running={step.state === "running"} />}
           <span className="flex justify-between gap-1.5">
-            <span className={cn(step.state === "waiting" && "text-muted-foreground", step.state === "running" && "font-semibold", step.state === "failed" && "font-semibold text-bad")}>
+            <span className={cn((step.state === "waiting" || step.state === "skipped") && "text-muted-foreground", step.state === "running" && "font-semibold", step.state === "failed" && "font-semibold text-bad")}>
               {step.label}
-              {step.state === "failed" ? " failed" : <span className="sr-only">, {step.state}</span>}
+              {step.state === "failed" ? " failed" : <span className="sr-only">, {step.state === "skipped" ? "not started" : step.state}</span>}
             </span>
             {step.time && <span className="font-mono text-muted-foreground">{step.time}</span>}
           </span>

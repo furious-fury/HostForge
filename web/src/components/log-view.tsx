@@ -62,7 +62,7 @@ export function LogView({ label, lines, fileName, empty }: LogViewProps) {
         <Button variant="ghost" onClick={download} className="px-3"><DownloadSimpleIcon />Download</Button>
       </div>
       <div className="relative">
-        <div ref={scroller} role="log" aria-label={label} tabIndex={0} onScroll={followIfAtEnd} className="focus-ring max-h-96 min-h-28 overflow-auto p-3.5 font-mono text-small text-muted-foreground -outline-offset-2!">
+        <div ref={scroller} role="log" aria-label={label} tabIndex={0} onScroll={followIfAtEnd} className="focus-ring max-h-[min(36rem,70svh)] min-h-28 overflow-auto p-3.5 font-mono text-small text-muted-foreground -outline-offset-2!">
           {visible.length === 0
             ? <p className="font-sans">{lines.length === 0 ? empty : `No line contains "${search.trim()}".`}</p>
             : visible.map((line) => <div key={line.id} className={cn(wrap ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre", line.error && "text-bad")}>{line.text || " "}</div>)}

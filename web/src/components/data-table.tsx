@@ -5,6 +5,8 @@ type Column<Row> = {
   render: (row: Row) => ReactNode
   /** Use the code font: addresses, times, commits and numbers. */
   mono?: boolean
+  /** For a fact that the page of the row shows too. */
+  hideOnPhone?: boolean
 }
 
 type DataTableProps<Row> = {
@@ -34,7 +36,7 @@ export function DataTable<Row>({ label, columns, rows, rowKey }: DataTableProps<
               {columns.map((column, index) => index === 0
                 ? <th key={column.label} role="rowheader" scope="row" className="px-3.5 py-2.5 text-left font-semibold max-md:block max-md:py-0 max-md:[&_a]:flex max-md:[&_a]:min-h-11 max-md:[&_a]:items-center">{column.render(row)}</th>
                 : (
-                  <td key={column.label} role="cell" className={`px-3.5 py-2.5 text-muted-foreground max-md:flex max-md:items-center max-md:justify-between max-md:gap-4 max-md:py-1 ${column.mono ? "font-mono text-small" : ""}`}>
+                  <td key={column.label} role="cell" className={`px-3.5 py-2.5 text-muted-foreground max-md:flex max-md:items-center max-md:justify-between max-md:gap-4 max-md:py-1 ${column.mono ? "font-mono text-small" : ""} ${column.hideOnPhone ? "max-md:hidden" : ""}`}>
                     <span aria-hidden="true" className="font-sans text-small md:hidden">{column.label}</span>
                     <span className="min-w-0 wrap-anywhere max-md:text-right">{column.render(row)}</span>
                   </td>
