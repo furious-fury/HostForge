@@ -94,3 +94,8 @@ it("keeps a text size and a text colour in one class list", () => {
   expect(cn("text-small", "text-bad")).toBe("text-small text-bad")
   expect(cn("text-body text-foreground", "text-small")).toBe("text-foreground text-small")
 })
+
+it.each([["light", ":root"], ["dark", "\n.dark"]])("tells the browser to draw %s scrollbars", (scheme, selector) => {
+  const start = css.indexOf(`${selector} {`)
+  expect(css.slice(start, css.indexOf("}", start))).toContain(`color-scheme: ${scheme};`)
+})

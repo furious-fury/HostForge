@@ -10,6 +10,8 @@
  * The rules for using them are in docs/design-system.md.
  */
 :root {
+  /* Colours what the browser draws, such as scrollbars. */
+  color-scheme: light;
   --background: #ffffff;
   --sidebar: #f5f4f1;
   --tray: #f1f0ec;
@@ -38,6 +40,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: #131313;
   --sidebar: #0e0e0e;
   --tray: #1c1c1b;
