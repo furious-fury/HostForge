@@ -4,7 +4,7 @@ import { getDocsGrouped } from "../lib/docs";
 
 export function DocsSidebar() {
   const grouped = getDocsGrouped();
-  const groups = [...grouped.keys()].sort((a, b) => a.localeCompare(b));
+  const groups = [...grouped.keys()];
 
   return (
     <aside className="hidden w-56 shrink-0 border-r border-border pr-4 md:block">
