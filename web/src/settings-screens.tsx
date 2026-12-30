@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "react-router-dom"
 import {
+  BookOpenIcon,
   CheckCircleIcon,
   GithubLogoIcon,
   GlobeIcon,
@@ -13,6 +14,7 @@ import {
 } from "@/components/icons"
 
 import { api, APIError, queryKeys, type BackupDestinationDTO, type EnvironmentDTO, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
+import { docsURL } from "@/lib/links"
 import { AppSelect } from "@/components/app-select"
 import { ApplicationTabs } from "@/components/application-tabs"
 import { ServiceTabs } from "@/components/service-tabs"
@@ -38,8 +40,8 @@ function ErrorState({ retry }: { retry: () => void }) {
   return <main className="mx-auto w-full max-w-[1400px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-8 text-center"><WarningCircleIcon className="mx-auto text-destructive" size={24} /><h1 className="mt-3 text-sm font-semibold">Settings could not be loaded</h1><p className="mt-2 text-xs text-muted-foreground">HostForge did not substitute local defaults for unavailable server data.</p><Button className="mt-4" variant="outline" onClick={retry}>Retry</Button></section></main>
 }
 
-function Page({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-[1400px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9"><div className="mb-7"><h1 className="text-3xl font-semibold tracking-[-0.035em]">{title}</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p></div>{children}</main>
+function Page({ title, description, action, children }: { title: string; description: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return <main className="mx-auto w-full max-w-[1400px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9"><div className="mb-7 flex flex-wrap items-end justify-between gap-4"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">{title}</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p></div>{action}</div>{children}</main>
 }
 
 function Section({ title, description, children, footer }: { title: string; description: string; children: React.ReactNode; footer?: React.ReactNode }) {
@@ -212,7 +214,7 @@ export function GlobalSettings() {
   const nextPlatformDomain = platformDraft.trim().toLowerCase()
   const platformDomainChanged = Boolean(nextPlatformDomain && nextPlatformDomain !== platformDomain)
 
-  return <Page title="Settings" description="Manage platform identity and inspect the active control-plane configuration. Runtime environment variables remain server-managed.">
+  return <Page title="Settings" description="Manage platform identity and inspect the active control-plane configuration. Runtime environment variables remain server-managed." action={<Button asChild variant="outline"><a href={docsURL} target="_blank" rel="noreferrer"><BookOpenIcon />Documentation</a></Button>}>
     <div className="grid gap-5 xl:grid-cols-2">
       <Section title="Platform domain" description="Control-plane address and the parent domain used for generated deployment share URLs.">
         {settings.platform.configured ? <>
@@ -229,7 +231,7 @@ export function GlobalSettings() {
 
       <Section title="Platform health" description="Read-only dependency checks. Daemon restart controls are intentionally not exposed.">
         <div className="overflow-hidden rounded-lg border">{checks.map((check) => { const healthy = ["RUNNING", "READY"].includes(check.status); return <div key={check.id} className="flex items-start gap-3 border-b p-4 last:border-b-0"><span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-muted">{healthy ? <CheckCircleIcon className="text-emerald-600" size={16} /> : <WarningCircleIcon className="text-amber-600" size={16} />}</span><div className="min-w-0"><p className="text-xs font-semibold">{check.label}</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{check.detail || "Check completed successfully."}</p></div><StatusBadge className="ml-auto shrink-0" tone={healthy ? "success" : check.status === "SKIPPED" ? "neutral" : "warning"}>{check.status}</StatusBadge></div> })}</div>
-        <Button asChild variant="outline"><Link to="/status">Open full diagnostics</Link></Button>
+        <Button asChild variant="outline"><Link to="/health">Open Health</Link></Button>
       </Section>
 
       <Section title="GitHub App" description="GitHub App is the only supported private-source authentication path.">

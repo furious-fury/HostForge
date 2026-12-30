@@ -19,12 +19,15 @@ type SideMenuProps = {
   /** The href of the open page. */
   active: string
   collapsed?: boolean
+  header?: ReactNode
   footer?: ReactNode
+  className?: string
 }
 
-export function SideMenu({ groups, active, collapsed = false, footer }: SideMenuProps) {
+export function SideMenu({ groups, active, collapsed = false, header, footer, className }: SideMenuProps) {
   return (
-    <div className={cn("flex h-full flex-col gap-3.5 border-r bg-sidebar px-3 py-3.5", collapsed ? "w-18" : "w-56")}>
+    <div className={cn("flex h-full flex-col gap-3.5 overflow-y-auto border-r bg-sidebar px-3 py-3.5", collapsed ? "w-18" : "w-68", className)}>
+      {header}
       <nav aria-label="Main" className="flex flex-col gap-3.5">
         {groups.map((group) => (
           <div key={group.label} role="group" aria-label={group.label}>
@@ -39,13 +42,14 @@ export function SideMenu({ groups, active, collapsed = false, footer }: SideMenu
               >
                 <ItemIcon size={18} menu={href === active ? "open" : "closed"} className="shrink-0" />
                 <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
+                {" "}
                 {count ? <span className={cn("min-w-5 rounded-full bg-accent px-1.5 text-center font-mono text-small text-accent-foreground", collapsed && "absolute top-0.5 right-0")}>{count}<span className="sr-only"> running</span></span> : null}
               </Link>
             ))}
           </div>
         ))}
       </nav>
-      {footer && !collapsed && <div className="mt-auto">{footer}</div>}
+      {footer && <div className="mt-auto">{footer}</div>}
     </div>
   )
 }

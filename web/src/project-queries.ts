@@ -1,0 +1,53 @@
+import { useQueries, useQuery } from "@tanstack/react-query"
+
+import { api, queryKeys } from "@/api"
+import { isRunning } from "@/lib/deployments"
+import { newestFirst } from "@/lib/services"
+
+/** Projects that are not archived, with their environments and services. */
+export function useProjects({ enabled = true, live = false } = {}) {
+  const list = useQuery({ queryKey: queryKeys.applications, queryFn: ({ signal }) => api.applications(signal), enabled, refetchInterval: live && 30_000 })
+  const details = useQueries({
+    queries: (list.data?.applications ?? []).filter((project) => !project.archived).map((project) => ({
+      queryKey: queryKeys.application(project.id),
+      queryFn: ({ signal }: { signal: AbortSignal }) => api.application(project.id, signal),
+      enabled,
+      refetchInterval: live && 15_000,
+    })),
+  })
+
+  return {
+    projects: details.flatMap((detail) => detail.data ?? []),
+    isPending: list.isPending || details.some((detail) => detail.isPending),
+    isError: list.isError || details.some((detail) => detail.isError),
+    refetch: () => { void list.refetch(); details.forEach((detail) => void detail.refetch()) },
+  }
+}
+
+/** The 100 newest deployments, newest first. The menu and Overview share this. */
+export function useDeployments() {
+  const query = useQuery({
+    queryKey: queryKeys.deployments(),
+    queryFn: ({ signal }) => api.deployments({}, signal),
+    refetchInterval: ({ state }) => state.data?.deployments.some(isRunning) ? 3_000 : 15_000,
+  })
+  const deployments = newestFirst(query.data?.deployments ?? [])
+
+  return { ...query, deployments, running: deployments.filter(isRunning) }
+}
+
+/** The public IPv4 address. The server measures its folders for this answer, so ask once. */
+export function useServerAddress() {
+  const { data, isPending } = useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.settings(signal), staleTime: Infinity })
+  if (isPending) return undefined
+  return data?.dns.server_ipv4 || data?.dns.detected_ipv4 || window.location.hostname
+}
+
+/** The menu asks for this on every page, so it also shows whether the server answers. */
+export function useSystemStatus() {
+  return useQuery({
+    queryKey: queryKeys.systemStatus,
+    queryFn: ({ signal }) => api.systemStatus(signal),
+    refetchInterval: ({ state }) => state.status === "error" ? 5_000 : 30_000,
+  })
+}

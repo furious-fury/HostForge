@@ -24,6 +24,7 @@ import { Field } from "@/components/field"
 import { LogView } from "@/components/log-view"
 import { PageHeader } from "@/components/page-header"
 import { RouteTabs } from "@/components/route-tabs"
+import { BottomBar } from "@/components/bottom-bar"
 import { type MenuGroup, SideMenu } from "@/components/side-menu"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status, type Tone } from "@/components/status"
@@ -206,6 +207,7 @@ export function PartsPage() {
           <div className="flex gap-4 overflow-x-auto p-3.5">
             <SideMenu groups={menu} active="#overview" footer={<Status tone="good">Server healthy</Status>} />
             <SideMenu groups={menu} active="#overview" collapsed />
+            <div className="w-90 shrink-0 self-end"><BottomBar items={[...menu[0].items.slice(0, 2), menu[1].items[0]]} active="#overview" onMore={() => undefined} /></div>
           </div>
         </Tray>
       </div>

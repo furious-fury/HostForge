@@ -1,3 +1,5 @@
+import { readServerDate } from "@/server-clock"
+
 export class APIError extends Error {
   constructor(
     public status: number,
@@ -31,6 +33,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       ...init.headers,
     },
   })
+  readServerDate(response.headers)
   const payload = response.status === 204 ? null : await response.json().catch(() => null)
   if (!response.ok) {
     if (response.status === 401 && typeof window !== "undefined") {

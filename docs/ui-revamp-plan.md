@@ -10,7 +10,7 @@ Read [design-system.md](design-system.md) first. That file says how things look.
 ## How to use this plan
 
 1. Find the screen below. Build what its section lists, and nothing more.
-2. Check its "Server" line. If it names a gap (G1 to G13), build the version that works without it.
+2. Check its "Server" line. If it names a gap (G1 to G14), build the version that works without it.
 3. Use only parts from the design system.
 4. Run the [ready checklist](#ready-checklist).
 
@@ -41,8 +41,9 @@ The menu has four groups. Each item opens a page you can work on.
 - No two items do the same job. Deployments shows deploys. Activity shows everything else.
 - The whole menu fits on a screen 900 px high without scrolling.
 - It folds down to icons on desktop. The browser remembers the choice.
-- Below the menu: server health, the version, "Update available" (G13), the theme switcher and Sign out.
+- Below the menu: server health, the version, "Update available" (G13) and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
+- Until their pages exist: Settings is one item in the Server group, and Deployments has the place of Activity in the bottom bar.
 
 **Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, Sandboxes in Workspace, and Sign-in in Settings.
 
@@ -84,10 +85,10 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/domains` | 25 All domains | new |
 | `/deployments` | 26 All deployments | same |
 | `/backups` | 27 Backups | part of `/settings` |
-| `/health` | 28 Health | `/status` |
+| `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-`/settings` opens Address. `/docs` goes away, and General links to the documentation site.
+`/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
 
@@ -148,7 +149,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Must not:** show totals nobody acts on, such as "12 projects".
 
 **Empty:** one button to deploy the first app.
-**Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4).
+**Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4). A crashed app still shows as running until G14.
 
 ---
 
@@ -537,10 +538,11 @@ Three pages, each with its own menu item.
 ### Everywhere: menu, search and theme
 
 **Must have**
-- The menu from [The map](#the-map), with the server name on top.
+- The menu from [The map](#the-map), with the server IP under the logo.
+- A top bar with the server time in UTC, the search in the middle, the theme switcher and "New project".
 - A count on Deployments while something runs.
 - Search with `Ctrl K`: every project, service, database, setting, and the actions Deploy and Logs.
-- The theme switcher, and Sign out.
+- Sign out.
 - A clear message when the server does not answer, and when it is back.
 - Page not found, with a way back.
 
@@ -565,6 +567,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | One request for every database, every domain and every backup schedule | All databases, All domains, Backups |
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
+| **G14** | Whether an app container runs right now. HostForge saves its own starts and stops, but it does not notice a crash. Databases do have a health check | Overview, Service |
 
 G1 and G2 come first. They change what people see on day one.
 
@@ -573,7 +576,7 @@ G1 and G2 come first. They change what people see on day one.
 Each step is one pull request or a few small ones. The app works after every step.
 
 1. **Foundation (done).** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
-2. **Menu, search and Overview** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
+2. **Menu, search and Overview (done)** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
 3. **Deployment and service** (12 to 14, 26), with G2.
 4. **The other service tabs** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.

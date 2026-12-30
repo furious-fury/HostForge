@@ -1,0 +1,109 @@
+import type { api, DatabaseInstanceDTO, DeploymentDTO, DomainDTO } from "@/api"
+import type { Tone } from "@/components/status"
+import { isRunning } from "@/lib/deployments"
+
+export type ProjectDetail = Awaited<ReturnType<typeof api.application>>
+export type ServiceDetail = Awaited<ReturnType<typeof api.service>>
+
+/** What a service does now. "down" means it should run, but does not. */
+export type ServiceState = "running" | "changing" | "down" | "stopped" | "not deployed"
+
+/** One service in one environment. */
+export type ServiceRow = {
+  key: string
+  projectID: string
+  project: string
+  serviceID: string
+  service: string
+  environmentID: string
+  environment: string
+  /** Set for a database. */
+  instanceID?: string
+  state: ServiceState
+  status: { tone: Tone; label: string }
+  /** What the database health check says. */
+  message?: string
+  canDeploy: boolean
+  lastDeployment?: DeploymentDTO
+  liveDeploymentID?: string
+  /** The public address of an app. */
+  url?: string
+  /** Where apps in the same environment reach a database. */
+  internalAddress?: string
+  domains: DomainDTO[]
+  href: string
+  logsHref: string
+}
+
+const databaseStates: Record<DatabaseInstanceDTO["status"], { state: ServiceState; tone: Tone; label: string } | null> = {
+  healthy: { state: "running", tone: "good", label: "Running" },
+  provisioning: { state: "changing", tone: "running", label: "Setting up" },
+  starting: { state: "changing", tone: "running", label: "Starting" },
+  stopping: { state: "changing", tone: "running", label: "Stopping" },
+  stopped: { state: "stopped", tone: "off", label: "Stopped" },
+  unhealthy: { state: "down", tone: "bad", label: "Not healthy" },
+  failed: { state: "down", tone: "bad", label: "Failed" },
+  deleted: null,
+  purging: null,
+}
+
+export function newestFirst(deployments: readonly DeploymentDTO[]) {
+  return [...deployments].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+}
+
+/** `deployments` must be newest first. */
+export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: readonly ServiceDetail[], deployments: readonly DeploymentDTO[]): ServiceRow[] {
+  return projects.flatMap(({ application, environments, services, service_bindings, database_instances }) => services.flatMap((service) => {
+    const href = `/projects/${application.id}/services/${service.id}`
+    const shared = { projectID: application.id, project: application.name, serviceID: service.id, service: service.name, href }
+
+    return environments.flatMap((environment): ServiceRow[] => {
+      const place = { ...shared, key: `${service.id}/${environment.id}`, environmentID: environment.id, environment: environment.name }
+
+      if (service.service_type === "database") {
+        const instance = database_instances?.[service.id]?.find((item) => item.environment_id === environment.id)
+        const known = instance && databaseStates[instance.status]
+        if (!instance || !known) return []
+        const { state, ...status } = known.state === "stopped" && instance.desired_state === "running" ? { state: "down" as const, tone: "bad" as const, label: "Stopped" } : known
+        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message, canDeploy: false, domains: [], internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
+      }
+
+      const binding = service_bindings[service.id]?.find((item) => item.environment_id === environment.id)
+      if (!binding || (!binding.branch && !binding.active_deployment_id)) return []
+      const detail = serviceDetails.find((item) => item.service.id === service.id)?.environment_states.find((item) => item.environment_id === environment.id)
+      const now = appState(binding.active_deployment_id, binding.desired_state, detail?.current_container?.status)
+      return [{
+        ...place,
+        ...now,
+        canDeploy: Boolean(binding.branch),
+        lastDeployment: deployments.find((item) => item.service_id === service.id && item.environment_id === environment.id),
+        liveDeploymentID: binding.active_deployment_id || undefined,
+        url: detail?.public_url,
+        domains: detail?.domains ?? [],
+        logsHref: href + "/logs",
+      }]
+    })
+  }))
+}
+
+// The server knows what HostForge did to an app container, not whether the app
+// crashed since then (G14 in docs/ui-revamp-plan.md).
+function appState(liveDeploymentID: string, desired: "running" | "stopped", container = "RUNNING"): Pick<ServiceRow, "state" | "status"> {
+  if (!liveDeploymentID) return { state: "not deployed", status: { tone: "off", label: "Not deployed" } }
+  if (desired === "stopped") return { state: "stopped", status: { tone: "off", label: "Stopped" } }
+  if (container !== "RUNNING") return { state: "down", status: { tone: "bad", label: "Not running" } }
+  return { state: "running", status: { tone: "good", label: "Running" } }
+}
+
+/** "3 running, 1 failed, 1 stopped" */
+export function countServices(rows: readonly ServiceRow[]) {
+  const count = (state: ServiceState) => rows.filter((row) => row.state === state).length
+  return [[count("running"), "running"], [count("down"), "failed"], [count("stopped"), "stopped"]]
+    .filter(([number]) => number)
+    .map(([number, word]) => `${number} ${word}`)
+    .join(", ")
+}
+
+export function isDeploying(row: ServiceRow) {
+  return Boolean(row.lastDeployment && isRunning(row.lastDeployment))
+}

@@ -4,7 +4,7 @@ import {
   Calendar1, Chart2, ClipboardText, Clock, CloseCircle, Code, Code1, CodeCircle, Coin1, ColorSwatch, Copy, Cpu, Danger,
   Designtools, DocumentCode, DocumentDownload, DocumentUpload, Driver, Edit2, Element3, ExportSquare, Eye, Filter,
   Folder2, Global, Health, InfoCircle, Key, Layer, Lock1, Logout, MinusCirlce, Monitor, Moon, Pause, Play, Ram2,
-  Refresh, SearchNormal1, Send2, Setting2, Setting4, ShieldTick, Sun1, TextalignLeft, TickCircle, Trash, Wifi,
+  Refresh, SearchNormal1, Send2, Setting2, Setting4, ShieldTick, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash, Wifi,
 } from "iconsax-reactjs"
 import type { Icon as IconsaxIcon } from "iconsax-reactjs"
 
@@ -81,6 +81,8 @@ export const PencilSimpleIcon = iconsax(Edit2)
 export const PlayIcon = iconsax(Play)
 export const PlusIcon = iconsax(Add)
 export const ShieldCheckIcon = iconsax(ShieldTick)
+export const SidebarFoldIcon = iconsax(SidebarLeft)
+export const SidebarOpenIcon = iconsax(SidebarRight)
 export const SignOutIcon = iconsax(Logout)
 export const SlidersHorizontalIcon = iconsax(Setting4)
 export const SquaresFourIcon = iconsax(Element3)

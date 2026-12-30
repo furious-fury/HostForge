@@ -1,60 +1,20 @@
-import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import {
   ArrowClockwiseIcon,
-  ArrowSquareOutIcon,
-  BookOpenIcon,
   CheckCircleIcon,
-  CodeIcon,
-  CubeIcon,
   DatabaseIcon,
-  DeployIcon,
-  GlobeIcon,
   HardDrivesIcon,
-  MagnifyingGlassIcon,
   ShieldCheckIcon,
   StackIcon,
-  TerminalWindowIcon,
   WarningCircleIcon,
-  WrenchIcon,
 } from "@/components/icons"
 
 import { api, queryKeys } from "@/api"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-
-const guides = [
-  { title: "Install HostForge", description: "Provision the server, systemd service, data directory, and initial administrator.", category: "Getting started", time: "8 min", icon: TerminalWindowIcon, path: "site/src/content/docs/01-installation.md" },
-  { title: "Create a project", description: "Connect a GitHub repository, configure services, and prepare the first deployment.", category: "Projects", time: "6 min", icon: CubeIcon, path: "site/src/content/docs/02-quickstart.md" },
-  { title: "Deployment lifecycle", description: "Understand builds, health checks, Caddy cutover, rollback, and release history.", category: "Deployments", time: "10 min", icon: DeployIcon, path: "site/src/content/docs/11-deployments-and-cutover.md" },
-  { title: "Domains and HTTPS", description: "Configure DNS, platform hostnames, custom domains, and certificate validation.", category: "Networking", time: "7 min", icon: GlobeIcon, path: "site/src/content/docs/12-domains-and-caddy.md" },
-  { title: "Environment and secrets", description: "Manage project and service variables without exposing secret values.", category: "Configuration", time: "5 min", icon: DatabaseIcon, path: "site/src/content/docs/21-environment-variables.md" },
-  { title: "Operator troubleshooting", description: "Inspect systemd, Docker, Caddy, deployment logs, and common recovery paths.", category: "Operations", time: "12 min", icon: WrenchIcon, path: "docs/operator-guide.md" },
-  { title: "Local development", description: "Run the Go server and Vite UI, test webhooks, and validate your changes.", category: "Development", time: "9 min", icon: CodeIcon, path: "docs/development.md" },
-  { title: "Updating a VPS", description: "Safely install a new HostForge build while preserving server configuration.", category: "Operations", time: "6 min", icon: ArrowClockwiseIcon, path: "docs/vps-update.md" },
-]
 
 function PageHeader({ title, description, action }: { title: string; description: string; action?: React.ReactNode }) {
   return <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">{title}</h1><p className="mt-2 max-w-2xl text-sm text-muted-foreground">{description}</p></div>{action && <div className="sm:ml-auto">{action}</div>}</div>
-}
-
-export function DocumentationScreen() {
-  const [query, setQuery] = useState("")
-  const visible = guides.filter((guide) => `${guide.title} ${guide.description} ${guide.category}`.toLowerCase().includes(query.toLowerCase()))
-
-  return <main className="mx-auto w-full max-w-[1500px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <PageHeader title="Documentation" description="Guides for installing, operating, deploying, and troubleshooting HostForge." />
-    <section className="mb-5 overflow-hidden rounded-xl border bg-card">
-      <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:p-8">
-        <div><span className="grid size-10 place-items-center rounded-lg bg-primary text-primary-foreground"><BookOpenIcon size={20} /></span><h2 className="mt-5 text-xl font-semibold tracking-tight">What do you want to accomplish?</h2><p className="mt-2 max-w-xl text-xs leading-5 text-muted-foreground">Search the operator guides or start with the installation and first-deployment path.</p><label className="relative mt-5 block max-w-2xl"><MagnifyingGlassIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="h-11 w-full rounded-lg border bg-background pl-10 pr-4 text-xs outline-none focus:border-primary focus:ring-3 focus:ring-ring/20" placeholder="Search guides, operations, deployments..." /></label></div>
-        <div className="rounded-xl border bg-muted/55 p-5"><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">Recommended path</p><ol className="mt-4 space-y-3">{["Install the control plane", "Connect the GitHub App", "Create and deploy a service"].map((item, index) => <li key={item} className="flex items-center gap-3 text-xs font-medium"><span className="grid size-6 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">{index + 1}</span>{item}</li>)}</ol></div>
-      </div>
-    </section>
-    <div className="mb-3 flex items-center justify-between"><h2 className="text-sm font-semibold">Operator guides</h2><span className="text-[11px] text-muted-foreground">{visible.length} guides</span></div>
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{visible.map((guide) => { const GuideIcon = guide.icon; return <a key={guide.title} href={"https://github.com/furious-fury/HostForge/blob/main/" + guide.path} target="_blank" rel="noreferrer" className="group rounded-xl border bg-card p-5 shadow-[0_5px_18px_rgb(31_35_30_/_0.045)] transition hover:-translate-y-0.5 hover:border-primary"><div className="flex items-start justify-between"><span className="grid size-9 place-items-center rounded-lg border bg-muted"><GuideIcon size={17} /></span><span className="text-[10px] text-muted-foreground">{guide.time}</span></div><p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{guide.category}</p><h3 className="mt-2 text-sm font-semibold">{guide.title}</h3><p className="mt-2 text-[11px] leading-5 text-muted-foreground">{guide.description}</p><span className="mt-4 inline-flex items-center gap-1 text-[11px] font-semibold">Open operator reference <ArrowSquareOutIcon size={12} /></span></a> })}</div>
-    {!visible.length && <section className="rounded-xl border bg-card p-12 text-center"><MagnifyingGlassIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">No guides found</p><p className="mt-1 text-xs text-muted-foreground">Try a broader search term.</p></section>}
-  </main>
 }
 
 export function SystemStatusScreen() {
@@ -81,7 +41,7 @@ export function SystemStatusScreen() {
   ]
 
   return <main className="mx-auto w-full max-w-[1500px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <PageHeader title="System status" description="Read-only health and capacity diagnostics for this HostForge installation." action={<Button variant="outline" disabled={statusQuery.isFetching || hostQuery.isFetching} onClick={refresh}><ArrowClockwiseIcon className={statusQuery.isFetching ? "animate-spin" : ""} />Refresh status</Button>} />
+    <PageHeader title="Health" description="Read-only health and capacity diagnostics for this HostForge installation." action={<Button variant="outline" disabled={statusQuery.isFetching || hostQuery.isFetching} onClick={refresh}><ArrowClockwiseIcon className={statusQuery.isFetching ? "animate-spin" : ""} />Refresh status</Button>} />
     <section className={`mb-5 overflow-hidden rounded-xl border bg-card ${attention.length ? "border-amber-200" : "border-emerald-200"}`}>
       <header className={`flex gap-3 border-b px-5 py-4 ${attention.length ? "border-amber-200 bg-amber-50/80 dark:bg-amber-950/20" : "border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/20"}`}><span className={`grid size-9 place-items-center rounded-lg ${attention.length ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700"}`}>{attention.length ? <WarningCircleIcon size={19} /> : <CheckCircleIcon size={19} />}</span><div><h2 className="text-sm font-semibold">{attention.length ? `${attention.length} platform ${attention.length === 1 ? "check needs" : "checks need"} attention` : "All platform checks are healthy"}</h2><p className="mt-1 text-[11px] text-muted-foreground">{attention.length ? "Review the diagnostic details below. Runtime controls are intentionally not exposed here." : "Docker, ingress, and webhook routing responded successfully."}</p></div></header>
       <div className="grid grid-cols-2 divide-x divide-y lg:grid-cols-4 lg:divide-y-0">{values.map((item) => <div key={item.label} className="p-5"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p><p className="mt-3 text-2xl font-semibold tracking-tight">{item.value}</p><p className="mt-1 truncate text-[10px] text-muted-foreground">{item.detail}</p></div>)}</div>

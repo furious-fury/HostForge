@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -62,6 +62,7 @@ function mockShellAPI() {
   vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: false, error_code: "unsupported_host" })
   vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: false, error_code: "unsupported_host", samples: [] })
   vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v0.8.0", checks: [{ id: "docker", label: "Docker daemon", status: "RUNNING" }] })
+  vi.spyOn(api, "settings").mockRejectedValue(new Error("not asked here"))
   vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { bootstrap_complete: false, bootstrap_enabled: false, bootstrap_expires_at: "", bootstrap_https_port: 443, bootstrap_public_ip: "", completed_at: "0001-01-01T00:00:00Z", github_app_complete: false, permanent_ingress_complete: false, platform_domain: "" } })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [] })
   vi.spyOn(api, "service").mockResolvedValue({ service, bindings: [], environment_states: [] })
@@ -81,35 +82,68 @@ function renderApp(path: string) {
   )
 }
 
-afterEach(() => vi.restoreAllMocks())
+afterEach(() => {
+  vi.restoreAllMocks()
+  window.localStorage.clear()
+})
 
 describe("project shell with a newly created empty project", () => {
-  it("renders the overview", async () => {
-    const user = userEvent.setup()
+  it("offers the first deploy, the menu and unfinished setup", async () => {
     mockShellAPI()
     renderApp("/")
-    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument()
-    expect(screen.getByText("1")).toBeInTheDocument()
-    expect(api.application).not.toHaveBeenCalled()
-    await user.click(screen.getByPlaceholderText("Search HostForge..."))
-    await waitFor(() => expect(api.application).toHaveBeenCalledWith(application.id, expect.any(AbortSignal)))
-    expect(screen.queryByText("This screen could not be rendered")).not.toBeInTheDocument()
-    expect(screen.getByText("HostForge Admin")).toBeInTheDocument()
-    expect(screen.getByText("Secure control session")).toBeInTheDocument()
+
+    expect(await screen.findByRole("link", { name: "Deploy your first app" })).toHaveAttribute("href", `/projects/${application.id}/services/new`)
+    expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/onboarding")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+    const menu = screen.getByRole("navigation", { name: "Main" })
+    expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Deployments", "Observability", "Health", "Settings"])
+    expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page")
   })
 
-  it("renders Task Manager-style history charts for every host resource", async () => {
+  it("folds the menu to icons and remembers it", async () => {
+    const user = userEvent.setup()
     mockShellAPI()
-    const first = { at: "2026-07-17T08:00:00Z", cpu_pct: 12, per_core_pct: [10, 14], mem: { used_bytes: 2 * 1024 ** 3, total_bytes: 4 * 1024 ** 3, used_pct: 50 }, net: [{ iface: "eth0", rx_bps: 1024, tx_bps: 2048 }], disks: [{ mount: "/", used_bytes: 20 * 1024 ** 3, total_bytes: 40 * 1024 ** 3, used_pct: 50 }], uptime_seconds: 100, rates_ready: true }
-    const current = { ...first, at: "2026-07-17T08:00:05Z", cpu_pct: 18, mem: { ...first.mem, used_pct: 52 }, net: [{ iface: "eth0", rx_bps: 4096, tx_bps: 2048 }] }
-    vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: true, sample: current })
-    vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: true, samples: [first, current] })
+    const first = renderApp("/projects")
+    await user.click(await screen.findByRole("button", { name: "Fold the menu" }))
+    expect(screen.queryByText("Server healthy")).not.toBeInTheDocument()
+    first.unmount()
 
-    renderApp("/")
+    renderApp("/projects")
+    await user.click(await screen.findByRole("button", { name: "Open the menu" }))
+    expect(await screen.findByText("Server healthy")).toBeInTheDocument()
+  })
 
-    expect(await screen.findByRole("img", { name: "CPU host resource history" })).toBeInTheDocument()
-    for (const label of ["Memory", "Root disk", "Network"]) expect(screen.getByRole("img", { name: `${label} host resource history` })).toBeInTheDocument()
-    expect(api.hostHistory).toHaveBeenCalledWith(60, expect.any(AbortSignal))
+  it("opens the full menu from More on a phone and closes it after a choice", async () => {
+    const user = userEvent.setup()
+    mockShellAPI()
+    renderApp("/projects")
+    const bar = await screen.findByRole("navigation", { name: "Quick menu" })
+    await user.click(within(bar).getByRole("button", { name: "More" }))
+    const dialog = screen.getByRole("dialog", { name: "Menu" })
+    await user.click(within(dialog).getByRole("link", { name: "Overview" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: "Overview" })).toBeInTheDocument()
+  })
+
+  it("says when HostForge stops answering, and when it is back", async () => {
+    const user = userEvent.setup()
+    mockShellAPI()
+    vi.spyOn(api, "systemStatus").mockRejectedValueOnce(new Error("Failed to fetch"))
+    renderApp("/projects")
+
+    expect(await screen.findByText("HostForge does not answer")).toBeInTheDocument()
+    expect(screen.getByText("No answer")).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Try now" }))
+    expect(await screen.findByText("HostForge answers again.")).toBeInTheDocument()
+    expect(screen.queryByText("HostForge does not answer")).not.toBeInTheDocument()
+  })
+
+  it("gives a way back from an address that does not exist", async () => {
+    mockShellAPI()
+    renderApp("/nothing/here")
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Go to Overview" })).toHaveAttribute("href", "/")
   })
 
   it("uses database engine icons in the project overview service list", async () => {

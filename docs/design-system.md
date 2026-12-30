@@ -135,11 +135,12 @@ They are in `web/src/components`.
 | Part | Rules |
 |---|---|
 | **Page header** | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
-| **Menu** | Groups with a 13 px label, then items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
+| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. "New project" is the one main button that a page does not count. |
+| **Menu** | The logo with the server IP on top. Then groups with a 13 px label, and items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
 | **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
 | **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
-| **Status** | White pill with icon and word. One pill shows one fact. |
+| **Status** | Pill with icon and word. Good, warning and bad have a light tint of their own colour behind them. One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. |
 | **Steps** | A row of blocks for each step, with its name and time below. |
@@ -205,7 +206,7 @@ Every screen must work at 390 px with no sideways page scroll. Sideways scroll i
 
 - **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the projects list.
 - **Works on the phone:** everything else.
-- The bottom bar has four items: Overview, Projects, Activity and More. More opens the full menu.
+- The bottom bar has four items: Overview, Projects, Activity and More. More opens the full menu. Until Activity exists, Deployments has its place.
 
 ## 9. Access
 
