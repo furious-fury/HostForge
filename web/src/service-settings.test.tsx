@@ -70,7 +70,7 @@ describe("variables", () => {
     expect(rows[2]).not.toHaveTextContent("Not used")
     expect(rows[3]).toHaveTextContent(/NODE_ENV.*Ends in ment.*Shared.*Not used: this app sets it/)
     expect(within(rows[3]).queryByRole("button")).not.toBeInTheDocument()
-    expect(within(rows[3]).getByRole("link", { name: "Change NODE_ENV" })).toHaveAttribute("href", "/projects/shop/environment?environment=Production")
+    expect(within(rows[3]).getByRole("link", { name: "Change NODE_ENV" })).toHaveAttribute("href", "/projects/shop/production/variables")
     expect(screen.queryByText("Deploy to use the new variables")).not.toBeInTheDocument()
   })
 

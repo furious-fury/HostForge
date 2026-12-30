@@ -153,7 +153,7 @@ describe("project shell with a newly created empty project", () => {
     mockShellAPI()
     renderApp(path)
 
-    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Project settings" : "Domains" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Details" : "Domains" })).toBeInTheDocument()
     const tabs = screen.getByRole("navigation", { name: "Project navigation" })
     for (const label of ["Overview", "Domains", "Variables", "Activity", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()

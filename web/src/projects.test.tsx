@@ -184,7 +184,7 @@ describe("a project", () => {
     expect(app).toHaveTextContent("Not set up")
     expect(within(app).getByRole("link", { name: "Set up web in Staging" })).toHaveAttribute("href", "/projects/shop/staging/web/settings")
     const tabs = screen.getByRole("navigation", { name: "Project navigation" })
-    expect(within(tabs).getByRole("link", { name: "Variables" })).toHaveAttribute("href", "/projects/shop/environment?environment=Staging")
+    expect(within(tabs).getByRole("link", { name: "Variables" })).toHaveAttribute("href", "/projects/shop/staging/variables")
   })
 
   it("keeps a deleted database within reach while its data exists", async () => {

@@ -218,7 +218,8 @@ function Breadcrumbs() {
   const projectID = root === "projects" && id !== "new" ? id : undefined
   // The rebuilt pages have the environment in this place: /projects/:project/:env/:svc.
   const rebuilt = Boolean(projectID && rest[0] && !oldProjectPages.includes(rest[0]))
-  const serviceID = projectID && rest[1] && rest[1] !== "new" ? rest[1] : undefined
+  const projectTab = rebuilt && rest.length === 2 && ["domains", "variables"].includes(rest[1]) ? rest[1] : undefined
+  const serviceID = projectID && rest[1] && rest[1] !== "new" && !projectTab ? rest[1] : undefined
   const project = useQuery({ queryKey: queryKeys.application(projectID ?? ""), queryFn: ({ signal }) => api.application(projectID!, signal), enabled: Boolean(projectID) })
   const service = useQuery({ queryKey: queryKeys.service(serviceID ?? ""), queryFn: ({ signal }) => api.service(serviceID!, signal), enabled: Boolean(serviceID) })
   if (!id) return null
@@ -233,6 +234,7 @@ function Breadcrumbs() {
   if (id === "new") crumbs.push({ label: "New project" })
   if (projectID) crumbs.push({ label: project.data?.application.name ?? "Project", href: rebuilt ? `${projectHref}/${rest[0]}` : projectHref })
   if (projectID && rest[0] && !rebuilt && rest[1] !== "new") crumbs.push({ label: name(rest[0]), href: `${projectHref}/${rest[0]}` })
+  if (projectTab) crumbs.push({ label: name(projectTab) })
   if (rest[1] === "new") crumbs.push({ label: "Add a service" })
   if (serviceID) crumbs.push({ label: service.data?.service.name ?? "Service", href: `${projectHref}/${rest[0]}/${serviceID}` })
   if (serviceID && rest[2]) crumbs.push({ label: name(rest[2]), href: `${projectHref}/${rest[0]}/${serviceID}/${rest[2]}` })
