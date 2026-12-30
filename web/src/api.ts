@@ -362,6 +362,10 @@ export type ListedDatabaseDTO = {
   last_backup?: Pick<DatabaseBackupDTO, "status" | "created_at">
   /** Missing when no schedule is on. */
   backup_schedule?: string
+  backup_timezone?: string
+  /** The name of the storage. */
+  backup_destination?: string
+  next_backup_at?: string
   outside_access: boolean
 }
 

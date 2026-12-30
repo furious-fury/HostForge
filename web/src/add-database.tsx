@@ -259,7 +259,7 @@ export function AddDatabase({ from, cancelTo }: AddDatabaseProps) {
           : storage.isError
             ? <LoadError what="your backup storage" onRetry={() => void storage.refetch()} />
             : !place
-              ? <p className="p-3.5 text-body">You have no backup storage, so nothing can bring lost data back. You can add it in <Link to="/settings" className={textLink}>Settings</Link> now or later.</p>
+              ? <p className="p-3.5 text-body">You have no backup storage, so nothing can bring lost data back. You can <Link to="/backups/storage/new" className={textLink}>add it</Link> now or later.</p>
               : (
                 <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
                   <Field label="Back up every day" hint={wantsBackups ? "At 02:00 UTC. Each backup stays for 30 days. You can change this later." : "Nothing can bring lost data back."}>

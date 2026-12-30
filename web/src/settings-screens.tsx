@@ -6,21 +6,18 @@ import {
   CheckCircleIcon,
   GithubLogoIcon,
   GlobeIcon,
-  HardDrivesIcon,
   ShieldCheckIcon,
   TrashIcon,
   WarningCircleIcon,
   WrenchIcon,
 } from "@/components/icons"
 
-import { api, APIError, queryKeys, type BackupDestinationDTO } from "@/api"
+import { api, APIError, queryKeys } from "@/api"
 import { docsURL } from "@/lib/links"
-import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/toast-provider"
 
 function Loading() {
@@ -49,54 +46,6 @@ function Row({ label, value, mono = false }: { label: string; value: React.React
 
 function mutationMessage(error: unknown) {
   return error instanceof APIError ? error.message.replaceAll("_", " ") : "The server could not complete this action."
-}
-
-function BackupDestinationsSettings() {
-  const toast = useToast()
-  const queryClient = useQueryClient()
-  const query = useQuery({ queryKey: queryKeys.backupDestinations, queryFn: ({ signal }) => api.backupDestinations(signal) })
-  const [provider, setProvider] = useState<"r2" | "s3">("r2")
-  const [name, setName] = useState("")
-  const [accountID, setAccountID] = useState("")
-  const [endpoint, setEndpoint] = useState("")
-  const [region, setRegion] = useState("us-east-1")
-  const [bucket, setBucket] = useState("")
-  const [prefix, setPrefix] = useState("hostforge")
-  const [pathStyle, setPathStyle] = useState(false)
-  const [serverSideEncryption, setServerSideEncryption] = useState<"" | "AES256" | "aws:kms">("")
-  const [sseKMSKeyID, setSSEKMSKeyID] = useState("")
-  const [accessKey, setAccessKey] = useState("")
-  const [secretKey, setSecretKey] = useState("")
-  const [editingID, setEditingID] = useState("")
-  const clearForm = () => { setEditingID(""); setName(""); setAccountID(""); setEndpoint(""); setRegion("us-east-1"); setBucket(""); setPrefix("hostforge"); setPathStyle(false); setServerSideEncryption(""); setSSEKMSKeyID(""); setAccessKey(""); setSecretKey("") }
-  const beginEdit = (destination: BackupDestinationDTO) => {
-    setEditingID(destination.id); setProvider(destination.provider); setName(destination.name); setEndpoint(destination.endpoint); setRegion(destination.region); setBucket(destination.bucket); setPrefix(destination.object_prefix); setPathStyle(destination.path_style); setServerSideEncryption(destination.server_side_encryption || ""); setSSEKMSKeyID(destination.sse_kms_key_id || ""); setAccessKey(""); setSecretKey("")
-    if (destination.provider === "r2") setAccountID(new URL(destination.endpoint).hostname.split(".")[0] || "")
-  }
-  const save = useMutation({
-    mutationFn: () => editingID
-      ? api.updateBackupDestination(editingID, { name, provider, account_id: accountID, endpoint, region: provider === "r2" ? "auto" : region, bucket, object_prefix: prefix, path_style: pathStyle, server_side_encryption: provider === "s3" ? serverSideEncryption : "", sse_kms_key_id: provider === "s3" && serverSideEncryption === "aws:kms" ? sseKMSKeyID : "", ...(accessKey.trim() ? { access_key_id: accessKey } : {}), ...(secretKey.trim() ? { secret_access_key: secretKey } : {}) })
-      : api.createBackupDestination({ name, provider, account_id: accountID, endpoint, region: provider === "r2" ? "auto" : region, bucket, object_prefix: prefix, path_style: pathStyle, server_side_encryption: provider === "s3" ? serverSideEncryption : "", sse_kms_key_id: provider === "s3" && serverSideEncryption === "aws:kms" ? sseKMSKeyID : "", access_key_id: accessKey, secret_access_key: secretKey }),
-    onSuccess: async () => {
-      const edited = Boolean(editingID)
-      clearForm()
-      toast(edited ? "Backup destination updated and verified" : "Backup destination connected and verified")
-      await queryClient.invalidateQueries({ queryKey: queryKeys.backupDestinations })
-    },
-  })
-  const test = useMutation({ mutationFn: api.testBackupDestination, onSuccess: async () => { toast("Backup destination verified"); await queryClient.invalidateQueries({ queryKey: queryKeys.backupDestinations }) } })
-  const remove = useMutation({ mutationFn: api.deleteBackupDestination, onSuccess: async () => { toast("Backup destination removed"); await queryClient.invalidateQueries({ queryKey: queryKeys.backupDestinations }) } })
-  const valid = name.trim() && bucket.trim() && (editingID || (accessKey.trim() && secretKey.trim())) && (provider === "r2" ? accountID.trim() : endpoint.trim() && region.trim() && (serverSideEncryption !== "aws:kms" || sseKMSKeyID.trim()))
-  return <Section title="Database backup storage" description="Connect Cloudflare R2 in one guided step or use any HTTPS S3-compatible bucket. HostForge verifies write, read, and delete access before saving encrypted credentials.">
-    {query.isPending ? <div className="h-20 animate-pulse rounded-lg bg-muted" /> : query.isError ? <p className="text-xs text-destructive">Backup destinations could not be loaded.</p> : query.data.destinations.length > 0 && <div className="space-y-2">{query.data.destinations.map((destination) => <div key={destination.id} className="flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted"><HardDrivesIcon size={17} /></span><div className="min-w-0"><p className="text-xs font-semibold">{destination.name}</p><p className="mt-1 truncate font-mono text-[10px] text-muted-foreground">{destination.provider.toUpperCase()} · {destination.bucket}/{destination.object_prefix}{destination.server_side_encryption ? ` · ${destination.server_side_encryption}` : ""}</p></div><StatusBadge className="sm:ml-auto" tone={destination.last_test_status === "success" ? "success" : "warning"}>{destination.last_test_status === "success" ? "Verified" : "Check required"}</StatusBadge><Button size="sm" variant="outline" disabled={save.isPending} onClick={() => beginEdit(destination)}>Edit</Button><Button size="sm" variant="outline" disabled={test.isPending} onClick={() => test.mutate(destination.id)}>Test</Button><ConfirmationAction title={`Remove ${destination.name}?`} description="Existing backup policies must be moved to another destination before it can be removed. Stored backup objects are not deleted." confirmLabel="Remove destination" destructive onConfirm={() => remove.mutateAsync(destination.id)} trigger={<Button size="sm" variant="destructive" disabled={remove.isPending}>Remove</Button>} /></div>)}</div>}
-    <div className="rounded-lg border bg-muted/15 p-4 sm:p-5">
-      <div className="mb-5 flex flex-wrap items-center gap-2"><Button size="sm" variant={provider === "r2" ? "default" : "outline"} onClick={() => setProvider("r2")}>Cloudflare R2</Button><Button size="sm" variant={provider === "s3" ? "default" : "outline"} onClick={() => setProvider("s3")}>S3 compatible</Button>{editingID && <><span className="ml-auto text-[10px] font-semibold text-muted-foreground">Editing saved destination</span><Button size="sm" variant="quiet" onClick={clearForm}>Cancel</Button></>}</div>
-      <div className="grid gap-4 sm:grid-cols-2"><Field label="Connection name"><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Production backups" /></Field><Field label="Bucket"><Input value={bucket} onChange={(event) => setBucket(event.target.value)} placeholder="hostforge-backups" /></Field>{provider === "r2" ? <><Field label="Cloudflare account ID"><Input value={accountID} onChange={(event) => setAccountID(event.target.value.trim())} className="font-mono" /></Field><Field label="R2 endpoint override" hint="Optional. Use the jurisdiction-specific HTTPS endpoint from Cloudflare when data location restrictions apply."><Input value={endpoint} onChange={(event) => setEndpoint(event.target.value)} placeholder={`https://${accountID || "account-id"}.r2.cloudflarestorage.com`} className="font-mono" /></Field></> : <><Field label="HTTPS endpoint"><Input value={endpoint} onChange={(event) => setEndpoint(event.target.value)} placeholder="https://s3.example.com" className="font-mono" /></Field><Field label="Region"><Input value={region} onChange={(event) => setRegion(event.target.value)} className="font-mono" /></Field><Field label="Provider-side encryption"><AppSelect options={["Provider default", "SSE-S3 (AES256)", "SSE-KMS"]} value={serverSideEncryption === "AES256" ? "SSE-S3 (AES256)" : serverSideEncryption === "aws:kms" ? "SSE-KMS" : "Provider default"} onValueChange={(value) => { setServerSideEncryption(value === "SSE-KMS" ? "aws:kms" : value === "SSE-S3 (AES256)" ? "AES256" : ""); if (value !== "SSE-KMS") setSSEKMSKeyID("") }} className="h-10 bg-background text-xs" /></Field>{serverSideEncryption === "aws:kms" && <Field label="KMS key ID or ARN"><Input value={sseKMSKeyID} onChange={(event) => setSSEKMSKeyID(event.target.value)} className="font-mono" /></Field>}</>}<Field label="Object prefix"><Input value={prefix} onChange={(event) => setPrefix(event.target.value)} placeholder="hostforge" className="font-mono" /></Field><Field label="Access key ID" hint={editingID ? "Leave blank to retain the encrypted key." : undefined}><Input value={accessKey} onChange={(event) => setAccessKey(event.target.value)} autoComplete="off" className="font-mono" /></Field><Field label="Secret access key" hint={editingID ? "Leave blank to retain the encrypted secret." : undefined}><Input type="password" value={secretKey} onChange={(event) => setSecretKey(event.target.value)} autoComplete="new-password" className="font-mono" /></Field>{provider === "s3" && <label className="flex items-center justify-between gap-4 rounded-md border bg-background px-3 py-2.5"><span><span className="block text-xs font-semibold">Path-style requests</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Enable for providers that do not support virtual-hosted buckets.</span></span><Switch checked={pathStyle} onCheckedChange={setPathStyle} /></label>}</div>
-      {save.isError && <p role="alert" className="mt-4 text-xs text-destructive">{save.error instanceof APIError && save.error.code === "backup_destination_test_failed" ? "The bucket probe failed. Verify the endpoint, bucket, credentials, and Object Read & Write permissions." : mutationMessage(save.error)}</p>}
-      {(test.isError || remove.isError) && <p role="alert" className="mt-4 text-xs text-destructive">{mutationMessage(test.error || remove.error)}</p>}
-      <div className="mt-5 flex justify-end"><Button disabled={!valid || save.isPending} onClick={() => save.mutate()}>{save.isPending ? "Testing connection…" : editingID ? "Test and save changes" : "Test and connect"}</Button></div>
-    </div>
-  </Section>
 }
 
 export function GlobalSettings() {
@@ -202,8 +151,6 @@ export function GlobalSettings() {
       <Section title="Deployment runtime" description="Active port allocation and health-check defaults used during release cutover.">
         <div className="overflow-hidden rounded-lg border"><Row label="Host port range" value={`${settings.network.port_start}–${settings.network.port_end}`} mono /><Row label="Default container port" value={settings.network.container_port} mono /><Row label="Health-check path" value={settings.health.path} mono /><Row label="Health timeout" value={`${settings.health.timeout_ms} ms`} /><Row label="Retries" value={settings.health.retries} /><Row label="Expected response" value={`${settings.health.expected_min}–${settings.health.expected_max}`} mono /><Row label="Automatic route sync" value={settings.caddy.domain_sync_after_mutate ? "Enabled" : "Disabled"} /></div>
       </Section>
-
-      <div className="xl:col-span-2"><BackupDestinationsSettings /></div>
 
       <Section title="Security and delivery" description="Authentication, webhook, and session safeguards currently enforced by the server.">
         <div className="overflow-hidden rounded-lg border"><Row label="Session cookies" value={settings.session.cookie_secure ? "Secure HTTPS only" : "Secure flag disabled"} /><Row label="Session lifetime" value={`${settings.session.ttl_minutes} minutes`} /><Row label="Session secret" value={settings.session.session_secret_set ? "Configured" : "Missing"} /><Row label="API token" value={settings.session.api_token_set ? "Configured" : "Not configured"} /><Row label="Webhook secret" value={settings.webhooks.secret_set ? "Configured" : "Missing"} /><Row label="Webhook processing" value={settings.webhooks.async ? "Asynchronous" : "Synchronous"} /><Row label="Webhook rate limit" value={`${settings.webhooks.rate_limit_per_minute}/minute`} /></div>
