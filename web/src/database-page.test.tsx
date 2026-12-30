@@ -96,7 +96,7 @@ describe("overview", () => {
     expect(screen.getByText("Healthy")).toBeInTheDocument()
     // 25% of one core is half of the 0.5 core that this database can use.
     expect(await screen.findByText("50%")).toBeInTheDocument()
-    expect(screen.getByText(/It works for apps in Shop \/ Production/)).toBeInTheDocument()
+    expect(screen.getByText(/It works for every app on this server/)).toBeInTheDocument()
     expect(await screen.findByText("database system is ready")).toBeInTheDocument()
     expect(screen.getByRole("navigation", { name: "Database navigation" })).toHaveTextContent("OverviewBackupsSettings")
   })

@@ -116,7 +116,7 @@ export function LastDeploy({ row }: { row: ServiceRow }) {
 
 export function ServiceAddress({ row }: { row: ServiceRow }) {
   if (row.url) return <WebAddress url={row.url} className="md:max-w-36 2xl:max-w-80" />
-  return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
+  return row.internalAddress ? <span title="Apps on this server use this address">{row.internalAddress}</span> : "None"
 }
 
 export function RowActions({ row }: { row: ServiceRow }) {

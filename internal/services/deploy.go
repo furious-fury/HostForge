@@ -354,6 +354,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		ContainerPort: job.internalPort(cfg),
 		HostPort:      hostPortValue,
 		NetworkName:   environmentNetwork,
+		SharedNetwork: true,
 		Labels: map[string]string{
 			docker.ManagedLabel:       "true",
 			docker.ResourceTypeLabel:  "application-container",

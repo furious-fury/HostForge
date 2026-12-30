@@ -42,7 +42,9 @@ type RunOptions struct {
 	HostPort       int
 	NetworkName    string
 	NetworkAliases []string
-	Labels         map[string]string
+	// SharedNetwork also joins the network that all projects share.
+	SharedNetwork bool
+	Labels        map[string]string
 	// Env is extra KEY=value pairs (runtime). PORT is always set from ContainerPort and wins over any duplicate here.
 	Env []string
 	// MemoryLimitBytes, CPULimitMillis, and PidsLimit are fleet-wide resource
@@ -134,6 +136,12 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 	})
 	if err != nil {
 		return "", fmt.Errorf("create container: %w", err)
+	}
+	if opts.SharedNetwork {
+		if err := joinSharedNetwork(ctx, cli, resp.ID, opts.NetworkAliases); err != nil {
+			_, _ = cli.ContainerRemove(ctx, resp.ID, client.ContainerRemoveOptions{Force: true})
+			return "", err
+		}
 	}
 	if _, err := cli.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 		return "", fmt.Errorf("start container %s: %w", shortID(resp.ID), err)

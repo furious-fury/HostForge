@@ -152,7 +152,7 @@ func processDatabaseUpgrade(ctx context.Context, log *slog.Logger, store *reposi
 			ImageRef: imageRef, ContainerName: "hostforge-db-" + instance.ID[:12],
 			Env: containerSpec.Env, Command: containerSpec.Command,
 			Labels:      map[string]string{docker.ApplicationIDLabel: service.ApplicationID, docker.EnvironmentIDLabel: instance.EnvironmentID, docker.ServiceIDLabel: service.ID, docker.InstanceIDLabel: instance.ID},
-			NetworkName: docker.EnvironmentNetworkName(instance.EnvironmentID), NetworkAliases: []string{instance.NetworkAlias},
+			NetworkName: docker.EnvironmentNetworkName(instance.EnvironmentID), NetworkAliases: []string{instance.NetworkAlias}, SharedNetwork: true,
 			VolumeName: instance.VolumeName, VolumeTarget: engine.VolumeTarget,
 			CPULimitMillis: instance.CPULimitMillis, MemoryLimitBytes: instance.MemoryLimitBytes,
 		})
@@ -561,7 +561,7 @@ func processDatabaseOperation(ctx context.Context, log *slog.Logger, store *repo
 				docker.ApplicationIDLabel: service.ApplicationID, docker.EnvironmentIDLabel: instance.EnvironmentID,
 				docker.ServiceIDLabel: service.ID, docker.InstanceIDLabel: instance.ID,
 			},
-			NetworkName: networkName, NetworkAliases: []string{instance.NetworkAlias},
+			NetworkName: networkName, NetworkAliases: []string{instance.NetworkAlias}, SharedNetwork: true,
 			VolumeName: instance.VolumeName, VolumeTarget: engine.VolumeTarget,
 			CPULimitMillis: instance.CPULimitMillis, MemoryLimitBytes: instance.MemoryLimitBytes,
 		})

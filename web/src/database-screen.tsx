@@ -94,7 +94,7 @@ function Update({ place, instance, engine }: { place: ServicePlace; instance: Da
   )
 }
 
-function Connect({ project, environment, detail, instance, engine }: DatabasePageData) {
+function Connect({ detail, instance, engine }: DatabasePageData) {
   const credential = detail.database_credentials?.[instance.id]
   const facts = [
     { label: "Host", text: instance.network_alias },
@@ -120,7 +120,7 @@ function Connect({ project, environment, detail, instance, engine }: DatabasePag
           value: text ? <span className="inline-flex max-w-full items-center gap-1"><span className="min-w-0 wrap-anywhere">{text}</span><CopyButton text={text} label={`Copy: ${label}`} /></span> : "Known after the setup",
         }))}
       />
-      <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">To use it, copy the internal URL into the variables of an app, then deploy the app. It works for apps in {project.application.name} / {environment}.</p>
+      <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">To use it, copy the internal URL into the variables of an app, then deploy the app. It works for every app on this server.</p>
     </Tray>
   )
 }

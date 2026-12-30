@@ -159,12 +159,15 @@ else
 fi
 
 echo
-echo "Managed environment networks"
-mapfile -t networks < <(docker network ls -q \
-  --filter "label=${MANAGED_LABEL}" \
-  --filter "label=${RESOURCE_LABEL}=environment-network" | sort)
+echo "Managed private networks"
+# Docker needs every label filter of one call to match, so ask once per type.
+mapfile -t networks < <(for type in environment-network shared-network; do
+  docker network ls -q \
+    --filter "label=${MANAGED_LABEL}" \
+    --filter "label=${RESOURCE_LABEL}=${type}"
+done | sort)
 if (( ${#networks[@]} == 0 )); then
-  echo "No managed environment networks found."
+  echo "No managed private networks found."
 else
   for network_id in "${networks[@]}"; do
     docker network inspect --format '{{.Name}} containers={{len .Containers}}' "${network_id}"

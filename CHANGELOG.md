@@ -22,6 +22,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **A database's internal URL works in every project on the server.** Apps and
+  databases now also join one shared network, `hostforge-shared`. Running
+  containers join it after the update, without a restart. Before, only apps in
+  the same environment could reach a database. Now apps can reach the databases
+  and apps of other projects, and a database's password is what protects it.
 - **Generated addresses are named after the service and application.** A new
   one reads `web-shop.example.com` instead of three random words. Existing
   addresses keep their names.

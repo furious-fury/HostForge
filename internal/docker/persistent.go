@@ -191,13 +191,15 @@ func RemoveManagedDatabaseVolume(ctx context.Context, cli *client.Client, name, 
 }
 
 type ManagedContainerOptions struct {
-	ImageRef         string
-	ContainerName    string
-	Env              []string
-	Command          []string
-	Labels           map[string]string
-	NetworkName      string
-	NetworkAliases   []string
+	ImageRef       string
+	ContainerName  string
+	Env            []string
+	Command        []string
+	Labels         map[string]string
+	NetworkName    string
+	NetworkAliases []string
+	// SharedNetwork also joins the network that all projects share.
+	SharedNetwork    bool
 	VolumeName       string
 	VolumeTarget     string
 	CPULimitMillis   int
@@ -248,6 +250,12 @@ func RunManagedContainer(ctx context.Context, cli *client.Client, opts ManagedCo
 	})
 	if err != nil {
 		return "", fmt.Errorf("create managed container: %w", err)
+	}
+	if opts.SharedNetwork {
+		if err := joinSharedNetwork(ctx, cli, resp.ID, opts.NetworkAliases); err != nil {
+			_, _ = cli.ContainerRemove(ctx, resp.ID, client.ContainerRemoveOptions{Force: true})
+			return "", err
+		}
 	}
 	if _, err := cli.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
 		_, _ = cli.ContainerRemove(ctx, resp.ID, client.ContainerRemoveOptions{Force: true})

@@ -10,7 +10,7 @@ Database services belong to an application and have one isolated instance per en
 
 - The initial supported catalog is PostgreSQL, MySQL, MariaDB, MongoDB, Redis, and Valkey.
 - Every application environment receives a separate database instance.
-- Database instances are reachable only by HostForge services in the same environment.
+- Database instances are reachable by every HostForge service on the server, through one shared network. The password protects them. (Until December 2026, only services in the same environment could reach them.)
 - HostForge can inject a generated connection URL into selected application services.
 - Backup destinations support a streamlined Cloudflare R2 connection and generic S3-compatible storage.
 - Deleting a database stops it immediately and retains its data volume for seven days before permanent purge.
@@ -51,7 +51,7 @@ Database services belong to an application and have one isolated instance per en
 2. Application deployments may be replaced freely; a database volume may not.
 3. Container removal and volume removal must be separate operations.
 4. Database containers must not publish a host port in the first release.
-5. Only containers attached to the same HostForge environment network may resolve and reach the database.
+5. Only HostForge containers on the same server may resolve and reach the database.
 6. Credentials and backup-provider secrets must be encrypted at rest and must never appear in logs or normal API responses.
 7. Every destructive operation must be resumable or safely retryable.
 8. Engine images and supported versions must come from a server-side catalog, not arbitrary user-provided image names.
@@ -229,10 +229,11 @@ Create one user-defined Docker bridge network per application environment:
 
 User-defined bridge networks provide container-name and alias DNS resolution. Each database instance receives a stable alias derived from its service identity. Application containers are attached to the environment network in addition to retaining their existing loopback host-port binding for Caddy.
 
+Every app and database also joins one shared, internal network, `hostforge-shared`. The private URL of a database therefore works in every project on the server, and its password is what protects it. The environment network keeps the default route and the published port.
+
 Rules:
 
-- Production application containers attach only to the Production network.
-- Staging application containers attach only to the Staging network.
+- Of the environment networks, a container joins only the one of its own environment.
 - Database containers publish no host ports.
 - Database connection URLs use the stable network alias and engine port.
 - Docker network reconciliation runs on server startup and before provisioning.
@@ -547,7 +548,7 @@ For every engine:
 - persist data across restart and container recreation;
 - remain unreachable from the host's public interfaces;
 - connect from an application container in the same environment;
-- reject access from another environment network;
+- connect from an application container in another project;
 - rotate credentials and invalidate the old password;
 - create a backup and restore verified data;
 - survive HostForge server restart and reconciliation;

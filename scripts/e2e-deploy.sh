@@ -45,6 +45,9 @@ CADDY_SHA256="5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
 
 ROOT="$(mktemp -d "${TMPDIR:-/tmp}/hostforge-e2e.XXXXXXXX")"
 BUILDKIT_CONTAINER="$(basename "${ROOT}")-buildkitd"
+# A HostForge on this machine may use the shared network. Remove it only if
+# these tests created it.
+HAD_SHARED_NETWORK="$(docker network ls -q --filter name='^hostforge-shared$')"
 
 cleanup() {
   local status=$?
@@ -53,6 +56,9 @@ cleanup() {
     docker logs --tail 50 "${BUILDKIT_CONTAINER}" 2>&1 || true
   fi
   docker rm -fv "${BUILDKIT_CONTAINER}" >/dev/null 2>&1 || true
+  if [[ -z "${HAD_SHARED_NETWORK}" ]]; then
+    docker network rm hostforge-shared >/dev/null 2>&1 || true
+  fi
   rm -rf "${ROOT}"
   exit "${status}"
 }

@@ -556,7 +556,7 @@ Ordered by cost once §11 exists. The point of the table is that most of these s
 | **App volumes** | `volumes` table + attach | Volume plumbing exists for databases; generalise it |
 | **Volume backups to S3** | none | `backup_destinations` and the AWS transfer manager already exist |
 | **Notifications** (deploy failed, OOM, cert expiry) | notifier reconciler | Consumes `platform_events`, which already exists. Webhook / Discord / email sinks |
-| **Multi-service dependency ordering** | `service_dependencies` table | Per-environment networks already exist; only ordering is missing |
+| **Multi-service dependency ordering** | `service_dependencies` table | Per-environment and shared networks already exist; only ordering is missing |
 | **Autoscaling / replicas** | scheduler changes | Explicitly deferred — conflicts with single-host simplicity |
 
 ### 13.1 Preview environments
