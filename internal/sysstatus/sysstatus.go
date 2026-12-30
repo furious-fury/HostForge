@@ -88,7 +88,9 @@ func GatherCached(ctx context.Context, cfg *config.Config) Response {
 	}
 	gatherCacheMu.Unlock()
 
-	r := Gather(ctx, cfg)
+	// Other callers read this result too. A browser that leaves the page cancels its
+	// request, and that must not be saved as a failed check. Gather has its own time limits.
+	r := Gather(context.WithoutCancel(ctx), cfg)
 
 	gatherCacheMu.Lock()
 	gatherCache.resp = r
