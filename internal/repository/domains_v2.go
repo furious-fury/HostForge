@@ -275,7 +275,8 @@ func (s *Store) EnsurePlatformServiceDomain(ctx context.Context, sslipDomain, ap
 	for attempt := 0; attempt < 12; attempt++ {
 		label := baseLabel
 		// Two applications may share a name, and "app" names nothing.
-		if attempt > 0 || label == "app" {
+		// The dashboard itself lives at "hostforge" under sslip.io.
+		if attempt > 0 || label == "app" || label == "hostforge" {
 			suffix := make([]byte, 2)
 			if _, err := rand.Read(suffix); err != nil {
 				return ServiceDomain{}, false, err

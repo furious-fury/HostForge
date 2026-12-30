@@ -114,7 +114,7 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 	if n == 0 {
 		return sql.ErrNoRows
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE onboarding_state SET github_app_complete=0, updated_at=? WHERE id=1`, time.Now().UTC().Format(time.RFC3339)); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE onboarding_state SET github_app_complete=0, webhook_received_at='', updated_at=? WHERE id=1`, time.Now().UTC().Format(time.RFC3339)); err != nil {
 		return fmt.Errorf("reset github app onboarding state: %w", err)
 	}
 	if err := tx.Commit(); err != nil {

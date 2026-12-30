@@ -212,6 +212,9 @@ func TestWebhookPushFansOutToOneDeploymentPerMatchingServiceEnvironment(t *testi
 	if int(body["count"].(float64)) != len(boundServices) {
 		t.Fatalf("count = %v, want %d", body["count"], len(boundServices))
 	}
+	if state, err := s.store.GetOnboardingState(ctx); err != nil || state.WebhookReceivedAt.IsZero() {
+		t.Fatalf("the server forgot that GitHub reached it: %+v err=%v", state, err)
+	}
 
 	seen := map[string]bool{}
 	for _, raw := range deploymentIDs {

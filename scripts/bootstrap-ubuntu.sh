@@ -383,12 +383,12 @@ done
 
 cat <<EOF
 
-HostForge is available over bootstrap HTTPS:
+Open HostForge:
   https://${PUBLIC_IP}/
 
-This certificate is issued by Caddy's internal CA, because a raw IP address
-cannot get a publicly trusted one. Your browser will warn on first visit;
-that is expected here and goes away once a real domain is configured.
+Your browser shows a warning on this address, because a bare IP address cannot
+have a public certificate. That is expected. The setup gives HostForge an
+address without the warning in its first step.
 
-Sign in with the admin secret prompted during installation. Configure the GitHub App and permanent platform domain in onboarding. Once permanent HTTPS validates, HostForge atomically removes the IP bootstrap route.
+Sign in with the admin secret that you chose during this installation.
 EOF

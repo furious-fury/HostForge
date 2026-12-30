@@ -49,8 +49,14 @@ type OnboardingState struct {
 	PlatformDomain           string
 	PermanentIngressComplete bool
 	BootstrapComplete        bool
-	CompletedAt              time.Time
-	UpdatedAt                time.Time
+	// FreeAddress says that the dashboard also answers on its sslip.io address.
+	FreeAddress       bool
+	AddressChangedAt  time.Time
+	WebhookReceivedAt time.Time
+	// SetupFinishedAt is zero until the first app is live, or the setup ended.
+	SetupFinishedAt time.Time
+	CompletedAt     time.Time
+	UpdatedAt       time.Time
 }
 
 // GitHubAppSecrets is the sealed material used by the GitHub App client.

@@ -197,6 +197,9 @@ func runServer(log *slog.Logger, args []string) int {
 	} else if moved > 0 {
 		log.Info("moved sslip.io domains to the current address", "moved", moved)
 	}
+	if err := restoreFreeAddress(ctx, cfg, store); err != nil {
+		log.Warn("serve the dashboard on its free address failed", "error", err)
+	}
 	if created, err := store.EnsureActivePlatformServiceDomains(ctx, cfg.FreeDomain()); err != nil {
 		log.Warn("backfill platform share domains failed", "error", err)
 	} else if created > 0 {
@@ -565,6 +568,10 @@ func (s *server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 			"error":      "invalid_signature",
 		})
 		return
+	}
+
+	if err := s.store.RecordWebhook(r.Context()); err != nil {
+		log.Warn("record webhook time failed", "error", err)
 	}
 
 	switch eventType {
