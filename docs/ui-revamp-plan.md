@@ -145,16 +145,17 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 The title says "Welcome back" with your name, or "Overview" without one.
 
 **Must have, in this order**
-1. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
-2. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
-3. **Setup.** One line with the next step, until the first app is live.
-4. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. The title row counts them: running, failed, stopped.
-5. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
-6. **Server.** CPU, memory and disk now. Pick one to see its history.
+1. **Totals.** Projects, services, deploys in the last seven days, and how many services run, failed or are idle.
+2. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
+3. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
+4. **Setup.** One line with the next step, until the first app is live.
+5. **Recent services.** The five that you deployed or changed last: name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. "View all" opens Projects.
+6. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
+7. **Server.** CPU, memory and disk now. Pick one to see its history.
 
-**Must not:** show totals nobody acts on, such as "12 projects".
+**Must not:** hide a broken service because it is not a recent one. It shows under Problems.
 
-**Empty:** one button to deploy the first app.
+**Empty:** no totals, and one button to deploy the first app.
 **Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4). An app that crashes shows as a problem (G14).
 
 ---

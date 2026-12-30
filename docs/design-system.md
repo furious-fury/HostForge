@@ -43,7 +43,7 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 
 ### Status tokens
 
-Status colours never change with the theme. Always show an icon and a word with them.
+Status colours never change with the theme. Always show an icon and a word with them. The Status card on Overview uses a full dot in place of the icon, with its number and word beside it.
 
 Each has a second token, such as `good-soft`, for the fill of a pill behind its text.
 
