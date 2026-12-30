@@ -2,67 +2,139 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
-import { api, type DatabaseInstanceDTO, type DeletedDatabaseBackupDTO, type ServiceDTO } from "@/api"
+import { api, type BackupDestinationDTO, type DeletedDatabaseBackupDTO, type ListedDatabaseDTO, queryKeys } from "@/api"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { Field } from "@/components/field"
-import { TrashIcon } from "@/components/icons"
+import { PencilSimpleIcon, PlusIcon, TrashIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
+import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { When } from "@/components/when"
-import { LastBackup } from "@/database-parts"
-import { engineName } from "@/lib/databases"
-import { errorText, formatSize, knownTime } from "@/lib/format"
+import { BackupState } from "@/database-parts"
+import { scheduleText } from "@/lib/backup-schedule"
+import { backupPill, engineName } from "@/lib/databases"
+import { errorText, formatSize, knownTime, timeUntil } from "@/lib/format"
 import { databaseTabPath, servicePath, textLink } from "@/lib/links"
 import type { ProjectDetail } from "@/lib/services"
 import { useProjects, useRefreshServices } from "@/project-queries"
 import { useToast } from "@/toast-provider"
 
-/** docs/ui-revamp-plan.md, screen 27. The schedules and the storage places come later. */
+/** docs/ui-revamp-plan.md, screen 27. */
 export function BackupsScreen() {
-  const projects = useProjects({ live: true })
+  const databases = useQuery({ queryKey: queryKeys.databases, queryFn: ({ signal }) => api.databases(signal), refetchInterval: 15_000 })
+  const storage = useQuery({ queryKey: queryKeys.backupDestinations, queryFn: ({ signal }) => api.backupDestinations(signal) })
   const deleted = useQuery({ queryKey: ["database-backups", "deleted"], queryFn: ({ signal }) => api.deletedDatabaseBackups(signal) })
-  const databases = projects.projects.flatMap((project) => project.services.filter(({ service_type }) => service_type === "database").flatMap((service) =>
-    (project.database_instances?.[service.id] ?? []).filter(({ desired_state }) => desired_state !== "deleted").map((instance): Row => ({ project, service, instance }))))
+  // Only a deleted database asks where its copy goes.
+  const { projects } = useProjects({ enabled: Boolean(deleted.data?.backups.length) })
+  const rows = [...databases.data?.databases ?? []].sort((a, b) => urgency(a) - urgency(b))
+  const unsafe = rows.filter((row) => urgency(row) < 2).length
+  const places = storage.data?.destinations
+  const noStorage = places?.length === 0
 
   return (
     <Page>
-      <PageHeader title="Backups" actions={<Button asChild variant="outline"><Link to="/settings">Backup storage</Link></Button>} />
-      <Tray title="Databases">
-        {projects.isPending
+      <PageHeader title="Backups" actions={places && places.length > 0 && <Button asChild variant="outline"><Link to={newStorage}><PlusIcon />Add storage</Link></Button>} />
+      {noStorage && (
+        <Tray title="Storage">
+          <EmptyState action={<Button asChild><Link to={newStorage}><PlusIcon />Add backup storage</Link></Button>}>Backups need a place outside this server, so your data survives when the server breaks. Use a bucket from Cloudflare R2 or any S3 storage.</EmptyState>
+        </Tray>
+      )}
+      <Tray title="Databases" aside={rows.length > 0 && (unsafe ? `${unsafe} of ${rows.length} need attention` : rows.length)}>
+        {databases.isPending
           ? <LoadingRows label="Loading the databases" />
-          : databases.length > 0
-            ? <DataTable label="Databases" columns={columns} rows={databases} rowKey={({ instance }) => instance.id} />
-            : !projects.isError && <EmptyState>No database yet. Each database and its last backup show here.</EmptyState>}
-        {!projects.isPending && projects.isError && <LoadError what="every database" onRetry={projects.refetch} />}
+          : !databases.data
+            ? <LoadError what="your databases" onRetry={() => void databases.refetch()} />
+            : rows.length > 0
+              ? <DataTable label="Databases" columns={columns} rows={rows} rowKey={({ instance_id }) => instance_id} />
+              : <EmptyState>No database yet. Each database and its backups show here.</EmptyState>}
       </Tray>
+      {!noStorage && (
+        <Tray title="Storage">
+          {places
+            ? <DataTable label="Storage" columns={storageColumns} rows={places} rowKey={({ id }) => id} />
+            : storage.isError ? <LoadError what="your backup storage" onRetry={() => void storage.refetch()} /> : <LoadingRows label="Loading your backup storage" />}
+        </Tray>
+      )}
       {deleted.isError
         ? <Tray title="Deleted databases"><LoadError what="the backups of deleted databases" onRetry={() => void deleted.refetch()} /></Tray>
         : Boolean(deleted.data?.backups.length) && (
           <Tray title="Deleted databases" aside="only their backups are left">
-            <DataTable label="Deleted databases" columns={deletedColumns(projects.projects)} rows={deleted.data!.backups} rowKey={({ id }) => id} />
+            <DataTable label="Deleted databases" columns={deletedColumns(projects)} rows={deleted.data!.backups} rowKey={({ id }) => id} />
           </Tray>
         )}
     </Page>
   )
 }
 
-type Row = { project: ProjectDetail; service: ServiceDTO; instance: DatabaseInstanceDTO }
+const newStorage = "/backups/storage/new"
 
-const placeOf = ({ project, service, instance }: Row) => ({ projectID: project.application.id, environmentID: instance.environment_id, serviceID: service.id })
+/** A failed backup first, then a database that nothing backs up. */
+const urgency = ({ last_backup, backup_schedule }: ListedDatabaseDTO) => last_backup && backupPill(last_backup.status).tone === "bad" ? 0 : backup_schedule ? 2 : 1
+
+const placeOf = ({ application_id, environment_id, service_id }: ListedDatabaseDTO) => ({ projectID: application_id, environmentID: environment_id, serviceID: service_id })
+const backupsOf = (row: ListedDatabaseDTO) => databaseTabPath(placeOf(row), "backups")
 
 const columns = [
-  { label: "Database", render: (row: Row) => <span className="flex items-center gap-3"><DatabaseIdentity engine={row.service.stack_kind} label={row.service.stack_label} showLabel={false} /><Link to={servicePath(placeOf(row))} className={textLink}>{row.service.name}</Link></span> },
-  { label: "Project", render: ({ project }: Row) => project.application.name },
-  { label: "Environment", render: ({ project, instance }: Row) => project.environments.find(({ id }) => id === instance.environment_id)?.name ?? "Not known" },
-  { label: "Last backup", render: (row: Row) => <LastBackup instanceID={row.instance.id} href={databaseTabPath(placeOf(row), "backups")} /> },
+  { label: "Database", render: (row: ListedDatabaseDTO) => <span className="flex items-center gap-3"><DatabaseIdentity engine={row.engine} label={engineName(row.engine)} showLabel={false} /><Link to={backupsOf(row)} className={textLink}>{row.service_name}</Link></span> },
+  { label: "Project", render: (row: ListedDatabaseDTO) => <><span className="block max-w-48 truncate" title={row.application_name}>{row.application_name}</span><span className="block text-small">{row.environment_name}</span></> },
+  { label: "Last backup", render: (row: ListedDatabaseDTO) => <BackupState last={row.last_backup} href={backupsOf(row)} /> },
+  { label: "Next backup", render: (row: ListedDatabaseDTO) => <NextBackup {...row} /> },
+  { label: "Goes to", render: ({ backup_destination }: ListedDatabaseDTO) => backup_destination || "Not set" },
 ]
+
+function NextBackup(row: ListedDatabaseDTO) {
+  if (!row.backup_schedule) return <Link to={backupsOf(row)} aria-label={`Set a backup schedule for ${row.service_name}, ${row.environment_name}`} className="focus-ring inline-flex rounded-control"><Status tone="warning">No schedule</Status></Link>
+  return (
+    <>
+      <span className="block font-mono text-small whitespace-nowrap text-foreground">{row.next_backup_at ? <time dateTime={row.next_backup_at} title={new Date(row.next_backup_at).toLocaleString()}>{timeUntil(row.next_backup_at)}</time> : "Not planned"}</span>
+      <span className="block text-small">{scheduleText(row.backup_schedule)}{row.backup_timezone && ` (${row.backup_timezone})`}</span>
+    </>
+  )
+}
+
+const storageColumns = [
+  { label: "Name", render: ({ name }: BackupDestinationDTO) => name },
+  { label: "Kind", render: ({ provider }: BackupDestinationDTO) => provider === "r2" ? "Cloudflare R2" : "S3" },
+  { label: "Bucket", mono: true, render: ({ bucket, object_prefix }: BackupDestinationDTO) => [bucket, object_prefix].filter(Boolean).join("/") },
+  { label: "Last test", render: (place: BackupDestinationDTO) => (
+    <span className="inline-flex items-center gap-2 whitespace-nowrap">
+      {place.last_test_status === "success" ? <Status tone="good">Works</Status> : place.last_test_status === "failed" ? <Status tone="bad">Failed</Status> : "Not tested"}
+      {knownTime(place.last_tested_at) && <span className="font-mono text-small"><When at={place.last_tested_at!} /></span>}
+    </span>
+  ) },
+  { label: "Actions", render: (place: BackupDestinationDTO) => <StorageActions place={place} /> },
+]
+
+function StorageActions({ place }: { place: BackupDestinationDTO }) {
+  const toast = useToast()
+  const queryClient = useQueryClient()
+  // A failed test changes the list too.
+  const onSettled = () => queryClient.invalidateQueries({ queryKey: queryKeys.backupDestinations })
+  const failed = (what: string) => (error: Error) => toast(`${what} ${storageErrors[error.message] ?? errorText(error)}`, { tone: "error", duration: 8000 })
+  const test = useMutation({ mutationFn: () => api.testBackupDestination(place.id), onSuccess: () => toast(`${place.name} works.`), onError: failed(`${place.name} does not work.`), onSettled })
+  const remove = useMutation({ mutationFn: () => api.deleteBackupDestination(place.id), onSuccess: () => toast(`${place.name} removed.`), onError: failed(`Could not remove ${place.name}.`), onSettled })
+  const busy = test.isPending || remove.isPending
+
+  return (
+    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
+      <Button variant="ghost" busy={test.isPending} disabled={busy} onClick={() => test.mutate()} aria-label={`Test ${place.name}`} className="px-3">Test</Button>
+      <Button asChild variant="ghost" size="icon"><Link to={`/backups/storage/${place.id}`} title="Edit" aria-label={`Edit ${place.name}`}><PencilSimpleIcon /></Link></Button>
+      <ConfirmationAction destructive title={`Remove ${place.name}?`} description="HostForge forgets the bucket and its keys. It does not delete files in the bucket. This works only when no schedule and no backup uses it." confirmLabel="Remove" onConfirm={() => remove.mutate()} trigger={<Button variant="ghost" size="icon" title="Remove" aria-label={`Remove ${place.name}`} disabled={busy}><TrashIcon /></Button>} />
+    </span>
+  )
+}
+
+const storageErrors: Record<string, string> = {
+  backup_destination_test_failed: "HostForge could not write, read and delete a test file. Check the bucket and its keys.",
+  delete_backup_destination_failed: "A schedule or a backup still uses it. Move the schedules to other storage and delete those backups first.",
+}
 
 const deletedColumns = (projects: ProjectDetail[]) => [
   { label: "Database", render: (backup: DeletedDatabaseBackupDTO) => <span className="flex items-center gap-3"><DatabaseIdentity engine={backup.engine} label={engineName(backup.engine)} showLabel={false} /><span className="font-semibold">{backup.service_name || backup.database_name}</span></span> },
@@ -78,7 +150,7 @@ const knownErrors: Record<string, string> = {
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
   database_backup_delete_unavailable: "A new database was made from this backup, so it stays.",
-  database_backup_object_delete_failed: "The backup storage did not delete the file. Check its keys in Settings.",
+  database_backup_object_delete_failed: "The backup storage did not delete the file. Check its keys below.",
 }
 
 function DeletedActions({ backup, projects }: { backup: DeletedDatabaseBackupDTO; projects: ProjectDetail[] }) {

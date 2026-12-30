@@ -30,6 +30,9 @@ func TestListDatabasesShowsWhatEachDatabaseDoesNow(t *testing.T) {
 		}
 	}
 	setPolicy(busyID, true)
+	if _, err := store.db.Exec(`UPDATE database_backup_policies SET next_scheduled_at=?`, "2026-01-03T02:00:00Z"); err != nil {
+		t.Fatal(err)
+	}
 	setPolicy(quietID, false)
 	for _, item := range []struct{ status, created string }{{"success", "2026-01-01T02:00:00Z"}, {"failed", "2026-01-02T02:00:00Z"}} {
 		backup, _, err := store.QueueDatabaseBackup(ctx, busyID, destination.ID, "manual", "operator", 30, 60)
@@ -82,7 +85,10 @@ func TestListDatabasesShowsWhatEachDatabaseDoesNow(t *testing.T) {
 	if got.BackupSchedule != "0 2 * * *" {
 		t.Errorf("schedule = %q", got.BackupSchedule)
 	}
-	if got := list()[quietID]; got.LastBackup != nil || got.BackupSchedule != "" || got.CurrentOperation != "" || got.OutsideAccess {
+	if got.BackupTimezone != "UTC" || got.BackupDestination != "R2" || got.NextBackupAt == nil || got.NextBackupAt.Day() != 3 {
+		t.Errorf("wrong next backup: %+v", got)
+	}
+	if got := list()[quietID]; got.LastBackup != nil || got.BackupSchedule != "" || got.BackupDestination != "" || got.NextBackupAt != nil || got.CurrentOperation != "" || got.OutsideAccess {
 		t.Errorf("a quiet database has extras: %+v", got)
 	}
 

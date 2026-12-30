@@ -184,7 +184,7 @@ describe("backups", () => {
   it("asks for a storage place first", async () => {
     mockServer({ destinations: [], policy: null })
     open("/backups")
-    expect(await screen.findByRole("link", { name: "Add backup storage" })).toHaveAttribute("href", "/settings")
+    expect(await screen.findByRole("link", { name: "Add backup storage" })).toHaveAttribute("href", "/backups/storage/new")
     expect(screen.queryByRole("button", { name: "Back up now" })).not.toBeInTheDocument()
   })
 

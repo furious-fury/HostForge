@@ -7,6 +7,14 @@ export function relativeTime(value: string, now = Date.now()) {
   return `${Math.floor(seconds / 86_400)}d ago`
 }
 
+/** "in 5h", for something planned. */
+export function timeUntil(value: string, now = Date.now()) {
+  const minutes = Math.ceil((Date.parse(value) - now) / 60_000)
+  if (minutes < 1) return "now"
+  if (minutes < 60) return `in ${minutes}m`
+  return minutes < 48 * 60 ? `in ${Math.round(minutes / 60)}h` : `in ${Math.round(minutes / 1440)}d`
+}
+
 /** The server sends the year 1 for a time that is not set. */
 export function knownTime(value?: string) {
   return value && Date.parse(value) > 0 ? value : undefined
