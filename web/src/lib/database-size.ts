@@ -37,6 +37,18 @@ export function customSteps(engine: DatabaseEngineDTO, room: Room, count: number
   }
 }
 
+/**
+ * What the limit of one app can be: up to all of the server, then 0 for no limit.
+ * The value of today is always a step, also when the config file set an odd one.
+ */
+export function appLimitSteps(server: Room, now: Size) {
+  const steps = (from: readonly number[], most: number, current: number) => [...[...new Set([...from.filter((step) => step <= most), ...(current ? [current] : [])])].sort((one, other) => one - other), 0]
+  return {
+    cpu: steps(cpuSteps, server?.cpu ?? Infinity, now.cpu),
+    memory: steps([0.125, 0.25].map((size) => size * gigabyte).concat(memorySteps), server?.memory ?? Infinity, now.memory),
+  }
+}
+
 /** The highest step that is not above the wish, or the lowest step. */
 export function nearestStep(steps: readonly number[], wish: number) {
   return steps.filter((step) => step <= wish).at(-1) ?? steps[0]

@@ -14,7 +14,7 @@ const application = { id: "shop", name: "Shop", description: "", archived: false
 const environments = (["Production", "Staging"] as const).map((name) => ({ id: name.toLowerCase(), application_id: "shop", name, slug: name.toLowerCase(), kind: name.toLowerCase() as "production" | "staging", ...times }))
 const service = (name: string) => ({ id: name, application_id: "shop", service_type: "application", name, repo_url: "https://github.com/acme/store.git", github_installation_id: 7, internal_port: 3000, ...times }) as ServiceDTO
 const deployment = { id: "first", status: "QUEUED", service_id: "store", environment_id: "staging", ...times } as DeploymentDTO
-const acme = { installation_id: 7, account_login: "acme", suspended: false }
+const acme: GitHubInstallationDTO = { installation_id: 7, account_login: "acme", account_type: "Organization", repo_selection: "all", suspended: false }
 
 type Setup = { configured?: boolean; installations?: GitHubInstallationDTO[]; services?: ServiceDTO[] }
 
@@ -105,7 +105,7 @@ describe("GitHub", () => {
   })
 
   it("shows the account only when there is a choice, and starts again after a change", async () => {
-    mockServer({ installations: [acme, { installation_id: 8, account_login: "home", suspended: false }] })
+    mockServer({ installations: [acme, { ...acme, installation_id: 8, account_login: "home" }] })
     const user = open()
     await chooseStore(user)
     await pick(user, "GitHub account", "home")

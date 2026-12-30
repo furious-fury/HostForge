@@ -157,7 +157,7 @@ describe("service", () => {
   })
 
   it.each([
-    [{ public_url: "http://web.203-0-113-7.sslip.io" }, "The address has no HTTPS yet", "Use your own domain", "/settings"],
+    [{ public_url: "http://web.203-0-113-7.sslip.io" }, "The address has no HTTPS yet", "Use your own domain", "/settings/address"],
     [{ public_url: undefined, public_url_status: "platform_domain_required" }, "does not know this server's public IP address", "Set up an address", "/onboarding"],
     [{ public_url: undefined, public_url_status: undefined }, "No public address", "Add a domain", `${servicePage}/domains`],
   ] as const)("says what to do about the address %o", async (state, text, button, href) => {
@@ -234,7 +234,7 @@ describe("deployment", () => {
 
   it.each([
     ["health_check_failed", "Check the health path", `${servicePage}/settings`],
-    ["clone_failed", "Check GitHub", "/settings"],
+    ["clone_failed", "Check GitHub", "/settings/git"],
     ["database_binding_variable_conflict", "Edit variables", `${servicePage}/variables`],
     ["low_disk_space", "See server storage", "/health"],
   ])("offers the fix for %s", async (code, label, href) => {

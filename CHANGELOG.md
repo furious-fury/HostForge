@@ -26,6 +26,11 @@ changes, since the API has not yet reached 1.0 stability.
 - **A Databases page.** It lists every database in every project with its state,
   storage, last backup and outside access, and warns when a database has no
   backup schedule.
+- **A new Settings page with tabs.** General changes the memory and CPU limit of
+  apps, the number of deploys at the same time, and how long you stay signed in.
+  The environment file gives the first values. A saved value wins and needs no
+  restart. Address checks the DNS records of a new domain before you change to
+  it. Git providers shows which GitHub accounts HostForge can read.
 - **A Domains page.** It lists every address on the server, with the broken ones
   first and a link to the fix.
 - **Free addresses while you develop.** `scripts/dev-server-wsl.sh` now gives

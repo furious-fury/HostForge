@@ -49,6 +49,7 @@ const plain: Record<string, string> = {
   "Platform domain generated": "Free address added",
   "Caddy routes synchronized": "Routes synced",
   "Onboarding completed": "Setup finished",
+  "Server settings updated": "Server settings changed",
   "GitHub App configured": "GitHub connected",
   "GitHub App credentials removed": "GitHub disconnected",
   "GitHub installations synchronized": "GitHub access refreshed",
@@ -114,7 +115,9 @@ export function activityReason(event: PlatformEventDTO) {
 export function activityHref(event: PlatformEventDTO) {
   const { event_type: type, message, application_id: projectID, environment_id: environmentID, service_id: serviceID } = event
   if (type === "database_backup_storage") return "/backups"
-  if (type === "integration" || message === "Platform domain changed" || message === "Onboarding completed") return "/settings"
+  if (type === "integration") return "/settings/git"
+  if (message === "Platform domain changed" || message === "Onboarding completed") return "/settings/address"
+  if (message === "Server settings updated") return "/settings"
   if (message === "Caddy routes synchronized") return "/health"
   if (!projectID || event.application_deleted) return undefined
 

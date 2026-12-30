@@ -156,7 +156,7 @@ function likelyFix(deployment: DeploymentDTO) {
   const tab = (name: "settings" | "variables") => serviceTabPath({ projectID: deployment.application_id ?? "", serviceID: deployment.service_id, environmentID: deployment.environment_id }, name)
   switch (deployment.error_message) {
     case "clone_failed":
-    case "git_auth_prepare_failed": return { label: "Check GitHub", href: "/settings" }
+    case "git_auth_prepare_failed": return { label: "Check GitHub", href: "/settings/git" }
     case "health_check_failed": return { label: "Check the health path", href: tab("settings") }
     case "database_binding_variable_conflict": return { label: "Edit variables", href: tab("variables") }
     case "low_disk_space": return { label: "See server storage", href: "/health" }

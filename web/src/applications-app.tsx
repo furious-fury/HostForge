@@ -69,7 +69,7 @@ const BackupStorageScreen = lazy(() => loadBackupStorage().then((module) => ({ d
 const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => ({ default: module.DatabaseBackupsScreen })))
 const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
 const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
-const GlobalSettings = lazy(() => loadSettings().then((module) => ({ default: module.GlobalSettings })))
+const SettingsScreen = lazy(() => loadSettings().then((module) => ({ default: module.SettingsScreen })))
 
 function ScreenLoading() {
   return <main className="mx-auto w-full max-w-[1600px] animate-pulse px-4 py-7 sm:px-6 lg:px-8 lg:py-9" aria-busy="true" aria-label="Loading page"><div className="mb-7 h-8 w-52 rounded-md bg-muted" /><div className="h-72 rounded-xl border bg-card" /></main>
@@ -94,7 +94,7 @@ function ServiceOrDatabase({ place, settings = false }: { place: ServicePlace; s
 }
 
 /** The screens that follow docs/design-system.md. */
-function newScreen(path: string) {
+function screenAt(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
   if (path === "/databases/new") return <AddDatabaseScreen />
@@ -102,6 +102,9 @@ function newScreen(path: string) {
   if (path === "/observability/deploys") return <ObservabilityScreen tab="Deploys" />
   if (path === "/observability/requests") return <ObservabilityScreen tab="Requests" />
   if (path === "/activity") return <ActivityScreen />
+  if (path === "/settings") return <SettingsScreen tab="General" />
+  if (path === "/settings/address") return <SettingsScreen tab="Address" />
+  if (path === "/settings/git") return <SettingsScreen tab="Git providers" />
   if (path === "/health") return <HealthScreen />
   if (path === "/domains") return <DomainsScreen />
   if (path === "/backups") return <BackupsScreen />
@@ -158,16 +161,11 @@ export default function ApplicationsApp() {
     const id = globalThis.setTimeout(warmRoutes, 250)
     return () => globalThis.clearTimeout(id)
   }, [])
-  const globalSettings = path === "/settings"
-
-  // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
-  const oldScreen = globalSettings ? <GlobalSettings />
-    : undefined
 
   return (
     <AppShell>
       <Suspense fallback={<ScreenLoading />}>
-        {newScreen(path) ?? (oldScreen ? <div className="hf-old-screens">{oldScreen}</div> : <NotFoundScreen />)}
+        {screenAt(path) ?? <NotFoundScreen />}
       </Suspense>
     </AppShell>
   )

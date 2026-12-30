@@ -226,8 +226,8 @@ function Breadcrumbs() {
   const serviceID = projectID && rest[1] && rest[1] !== "new" && !projectTab ? rest[1] : undefined
   const project = useQuery({ queryKey: queryKeys.application(projectID ?? ""), queryFn: ({ signal }) => api.application(projectID!, signal), enabled: Boolean(projectID) })
   const service = useQuery({ queryKey: queryKeys.service(serviceID ?? ""), queryFn: ({ signal }) => api.service(serviceID!, signal), enabled: Boolean(serviceID) })
-  // The tabs of Observability are one page.
-  if (!id || root === "observability") return null
+  // The tabs of Observability, and those of Settings, are one page.
+  if (!id || root === "observability" || root === "settings") return null
 
   const projectHref = `/projects/${projectID}`
   const name = (page: string) => page === "environment" ? "Variables" : capitalize(page)
