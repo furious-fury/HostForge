@@ -220,7 +220,7 @@ Every screen must work at 390 px with no sideways page scroll. Sideways scroll i
 
 - **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the projects list.
 - **Works on the phone:** everything else.
-- The bottom bar has four items: Overview, Projects, Activity and More. More opens the full menu. Until Activity exists, Deployments has its place.
+- The bottom bar has four items: Overview, Projects, Activity and More. More opens the full menu.
 
 ## 9. Access
 

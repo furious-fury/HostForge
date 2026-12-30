@@ -62,6 +62,13 @@ describe("the tabs of a project", () => {
     await waitFor(() => expect(address()).toBe(target))
   })
 
+  it("opens the activity of a project from its old address", async () => {
+    mockServer()
+    vi.spyOn(api, "events").mockResolvedValue({ events: [], next_cursor: "" })
+    open("activity?environment=staging")
+    await waitFor(() => expect(address()).toBe("/activity?project=shop"))
+  })
+
   it("keeps the environment between the tabs, also through Settings", async () => {
     mockServer()
     const user = open("staging/domains")

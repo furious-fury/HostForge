@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { api, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { BottomBar } from "@/components/bottom-bar"
-import { ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
+import { ActivityIcon, ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
 import { type MenuGroup, type MenuItem, SideMenu } from "@/components/side-menu"
 import { Status } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -51,10 +51,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const databases: MenuItem = { label: "Databases", href: "/databases", icon: DatabaseIcon }
   const domains: MenuItem = { label: "Domains", href: "/domains", icon: GlobeIcon }
   const deployments: MenuItem = { label: "Deployments", href: "/deployments", icon: DeployIcon, count: running.length }
+  const activity: MenuItem = { label: "Activity", href: "/activity", icon: ActivityIcon }
   // An item joins when its page works. The full list is in the plan.
   const menu: MenuGroup[] = [
     { label: "Workspace", items: [overview, projects, databases, domains] },
-    { label: "History", items: [deployments] },
+    { label: "History", items: [deployments, activity] },
     { label: "Server", items: [
       { label: "Observability", href: "/observability", icon: ChartBarIcon },
       { label: "Backups", href: "/backups", icon: ArchiveIcon },
@@ -107,7 +108,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-40 lg:hidden">
-        <BottomBar items={[overview, projects, deployments]} active={active} onMore={() => setMoreOpen(true)} />
+        <BottomBar items={[overview, projects, activity]} active={active} onMore={() => setMoreOpen(true)} />
       </div>
       <Dialog open={moreOpen} onOpenChange={setMoreOpen}>
         <DialogContent aria-describedby={undefined} className="top-auto bottom-0 max-h-[90svh] w-full max-w-none translate-y-0 overflow-y-auto rounded-b-none p-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
