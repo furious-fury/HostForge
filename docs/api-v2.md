@@ -124,6 +124,7 @@ The authenticated live-log WebSocket defaults to JSON frames. Its `hello` frame 
 
 ## Domains and variables
 
+- `GET /api/domains` lists every domain in every project and environment in one request, with `service_name`, `application_name` and `environment_name`.
 - Domain CRUD: `/api/applications/:applicationID/environments/:environmentID/domains[/:domainID]`
 - Variable CRUD: `/api/applications/:applicationID/environments/:environmentID/variables[/:variableID]`
 

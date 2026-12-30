@@ -89,7 +89,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 20, 24 and 26 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
+Screens 4 to 20 and 24 to 26 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -510,7 +510,7 @@ Three pages, each with its own menu item.
 - Search, and a filter for free addresses and your own.
 - A row opens the domain in its service. Adding a domain happens there too.
 
-**Phone:** works. **Server:** works with many requests. G12 makes it one.
+**Phone:** works. **Server:** one request, `GET /api/domains`.
 
 ### 26. All deployments
 
@@ -582,7 +582,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G9** | One list of events, backups and database work | Activity |
 | **G10** | Short names for projects and services in addresses | All addresses |
 | **G11** | The last answer of a failed health check, as data | Deployment |
-| **G12** | One request for every domain. The one for every database, with its last backup and schedule, is done: `GET /api/databases` | All domains |
+| **G12** | Done: one request for every database (`GET /api/databases`) and one for every domain (`GET /api/domains`) | All databases, All domains |
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
 | **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
 
@@ -598,7 +598,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
-7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11) and All databases (24) are done. All domains (25) and the rest of Backups (27) come next.
+7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. The rest of Backups (27) comes next.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
