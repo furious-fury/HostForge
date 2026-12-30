@@ -80,7 +80,7 @@ func (d *composeDeploy) load(ctx context.Context, variables map[string]string) e
 	}
 	defer repo.Close()
 	readFile := func(name string) ([]byte, error) { return readRepositoryFile(repo, name) }
-	name, content, err := FindComposeFile(readFile, d.job.Target.Service.RootDirectory)
+	name, content, err := FindComposeFile(readFile, d.job.Target.Service.RootDirectory, d.job.Target.Service.ComposeFile)
 	if err != nil {
 		return err
 	}
@@ -131,17 +131,22 @@ func readRepositoryFile(repo *os.Root, name string) ([]byte, error) {
 // ErrNoComposeFile says that the folder has no file that Docker Compose reads.
 var ErrNoComposeFile = errors.New("no_compose_file")
 
-// FindComposeFile reads the Compose file in a folder of a repository.
-func FindComposeFile(readFile func(string) ([]byte, error), rootDirectory string) (name string, content []byte, err error) {
+// FindComposeFile reads the Compose file in a folder of a repository. Without a
+// file, it looks for the names that Docker Compose knows.
+func FindComposeFile(readFile func(string) ([]byte, error), rootDirectory, file string) (name string, content []byte, err error) {
 	folder := path.Clean(filepath.ToSlash(strings.TrimSpace(rootDirectory)))
-	for _, candidate := range compose.FileNames {
+	names := compose.FileNames
+	if file != "" {
+		names = []string{file}
+	}
+	for _, candidate := range names {
 		name = path.Join(folder, candidate)
 		content, err = readFile(name)
 		if !errors.Is(err, fs.ErrNotExist) {
 			return name, content, err
 		}
 	}
-	return "", nil, fmt.Errorf("%w: looked for %s", ErrNoComposeFile, strings.Join(compose.FileNames, ", "))
+	return "", nil, fmt.Errorf("%w: looked for %s", ErrNoComposeFile, strings.Join(names, ", "))
 }
 
 // build makes the images of the parts from the code, and pulls the others.

@@ -26,10 +26,17 @@ func TestFindComposeFile(t *testing.T) {
 		"compose.yaml":        {Data: []byte("new")},
 		"apps/shop/other.yml": {Data: []byte("x")},
 	}
-	if name, content, err := FindComposeFile(files.ReadFile, ""); err != nil || name != "compose.yaml" || string(content) != "new" {
+	if name, content, err := FindComposeFile(files.ReadFile, "", ""); err != nil || name != "compose.yaml" || string(content) != "new" {
 		t.Errorf("found %s %q, %v", name, content, err)
 	}
-	if _, _, err := FindComposeFile(files.ReadFile, "apps/shop"); !errors.Is(err, ErrNoComposeFile) {
+	if name, _, err := FindComposeFile(files.ReadFile, "apps/shop", "other.yml"); err != nil || name != "apps/shop/other.yml" {
+		t.Errorf("found %s, %v", name, err)
+	}
+	// A chosen file that is not there is never replaced by another one.
+	if _, _, err := FindComposeFile(files.ReadFile, "", "prod.yml"); !errors.Is(err, ErrNoComposeFile) {
+		t.Errorf("error = %v", err)
+	}
+	if _, _, err := FindComposeFile(files.ReadFile, "apps/shop", ""); !errors.Is(err, ErrNoComposeFile) {
 		t.Errorf("error = %v", err)
 	}
 }

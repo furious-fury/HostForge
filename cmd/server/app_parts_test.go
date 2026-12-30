@@ -34,7 +34,8 @@ services:
   cache: {image: "redis:7"}
 volumes: {files: }
 `)},
-		"bad/compose.yaml": {Data: []byte("services:\n  web:\n    image: a\n    privileged: true\n")},
+		"docs/ops/shop.prod.yml": {Data: []byte("services:\n  web:\n    image: a\n")},
+		"bad/compose.yaml":       {Data: []byte("services:\n  web:\n    image: a\n    privileged: true\n")},
 	}}
 	get := func(change url.Values) (int, string) {
 		query := url.Values{"repo_url": {"https://github.com/acme/shop.git"}, "installation_id": {"42"}, "branch": {"main"}}
@@ -57,6 +58,11 @@ volumes: {files: }
 			`"public_part":"web","needs":["SECRET"],"problems":[]}}`},
 		{url.Values{"root_directory": {"docs"}}, 200, `{"compose":{"file":"","parts":[],"public_part":"","needs":[],"problems":[]}}`},
 		{url.Values{"root_directory": {"bad"}}, 200, `"problems":[{"line":4,"part":"web",`},
+		{url.Values{"root_directory": {"docs"}, "compose_file": {"./ops/shop.prod.yml"}}, 200, `{"compose":{"file":"docs/ops/shop.prod.yml","parts":[{"name":"web","image":"a"`},
+		{url.Values{"compose_file": {"compose.yaml"}}, 200, `"file":"",`},
+		{url.Values{"compose_file": {"../compose.yaml"}}, 400, "invalid_compose_file"},
+		{url.Values{"compose_file": {"/etc/compose.yaml"}}, 400, "invalid_compose_file"},
+		{url.Values{"compose_file": {".env"}}, 400, "invalid_compose_file"},
 		{url.Values{"root_directory": {"../other"}}, 400, "invalid_root_directory"},
 		{url.Values{"branch": {""}}, 400, "missing_branch"},
 		{url.Values{"installation_id": {"7"}}, 422, "github_installation_not_found"},
@@ -221,6 +227,10 @@ func TestServiceKeepsTheChosenPart(t *testing.T) {
 		{http.MethodPatch, "", `{"internal_port":4000}`, `"public_part":"web"`},
 		{http.MethodPatch, "", `{"public_part":"api"}`, `"public_part":"api"`},
 		{http.MethodPatch, "", `{"public_part":"no such/part"}`, "invalid_public_part"},
+		{http.MethodPatch, "", `{"compose_file":" ./ops/prod.yml "}`, `"compose_file":"ops/prod.yml"`},
+		{http.MethodPatch, "", `{"internal_port":4000}`, `"compose_file":"ops/prod.yml"`},
+		{http.MethodPatch, "", `{"compose_file":"../prod.yml"}`, "invalid_compose_file"},
+		{http.MethodPatch, "", `{"compose_file":""}`, `"compose_file":""`},
 		{http.MethodPost, "/storage", `{"path":"/data"}`, "storage_in_compose_file"},
 	} {
 		recorder := httptest.NewRecorder()

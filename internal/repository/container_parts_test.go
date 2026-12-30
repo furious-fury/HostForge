@@ -19,8 +19,8 @@ func TestPartsOfAnApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	service, err := store.CreateService(ctx, CreateServiceInput{ApplicationID: project.ID, Name: "shop", RepoURL: "https://github.com/acme/shop.git", DeployRuntime: "compose", PublicPart: "web"})
-	if err != nil || service.PublicPart != "web" {
+	service, err := store.CreateService(ctx, CreateServiceInput{ApplicationID: project.ID, Name: "shop", RepoURL: "https://github.com/acme/shop.git", DeployRuntime: "compose", PublicPart: "web", ComposeFile: "ops/shop.yml"})
+	if err != nil || service.PublicPart != "web" || service.ComposeFile != "ops/shop.yml" {
 		t.Fatalf("service = %+v, %v", service, err)
 	}
 	serviceID, environmentID := service.ID, environments[0].ID
