@@ -19,6 +19,15 @@ func dockerStorageRoot(ctx context.Context, dockerClient *mobyclient.Client) (st
 	return strings.TrimSpace(info.Info.DockerRootDir), nil
 }
 
+// buildDiskPaths lists every place that a deploy writes to.
+func buildDiskPaths(cfg *config.Config, dockerRoot, logsDir string) []string {
+	paths := []string{cfg.DataDir, logsDir}
+	if dockerRoot != "" {
+		paths = append(paths, dockerRoot)
+	}
+	return paths
+}
+
 // requireBuildDiskReserve rejects a deploy when any filesystem it writes to is
 // below the configured reserve (ADR-0001). BuildKit's state is a Docker
 // volume, so Docker's storage root covers it as well as the images. Space that
@@ -29,11 +38,7 @@ func requireBuildDiskReserve(ctx context.Context, dockerClient *mobyclient.Clien
 	if err != nil {
 		return ErrCode("disk_space_check_failed", err)
 	}
-	paths := []string{cfg.DataDir, logsDir}
-	if dockerRoot != "" {
-		paths = append(paths, dockerRoot)
-	}
-	for _, path := range paths {
+	for _, path := range buildDiskPaths(cfg, dockerRoot, logsDir) {
 		available, err := availableFilesystemBytes(path)
 		if err != nil {
 			return ErrCode("disk_space_check_failed", fmt.Errorf("measure free disk space at %s: %w", path, err))

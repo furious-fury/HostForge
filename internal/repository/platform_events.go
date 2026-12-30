@@ -2,6 +2,8 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -90,8 +92,8 @@ type PlatformEventFilter struct {
 const backupOperation = "(e.event_type='database_operation' AND (e.message LIKE 'Database backup %' OR e.message LIKE 'Database restore %') AND e.message NOT LIKE 'Database restore deleted %')"
 
 var eventGroups = map[string]string{
-	"projects":  "e.event_type IN ('application','service','runtime')",
-	"settings":  "e.event_type IN ('configuration','integration','access')",
+	"projects":  "e.event_type IN ('application','service','runtime','app_health')",
+	"settings":  "e.event_type IN ('configuration','integration','access','server_disk')",
 	"domains":   "e.event_type='domain'",
 	"databases": "(e.event_type IN ('database','database_binding','database_external_access') OR (e.event_type='database_operation' AND NOT " + backupOperation + "))",
 	"backups":   "(e.event_type IN ('database_backup','database_backup_policy','database_backup_storage','database_restore') OR " + backupOperation + ")",
@@ -105,12 +107,7 @@ func IsEventGroup(group string) bool {
 
 const failedEvent = "lower(e.status) IN ('failed','error','warning')"
 
-func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]ListedPlatformEvent, int64, error) {
-	limit := filter.Limit
-	if limit <= 0 || limit > 500 {
-		limit = 100
-	}
-	query := `
+const listedEventSelect = `
 		SELECT e.id,e.application_id,e.service_id,e.environment_id,e.deployment_id,e.event_type,e.status,e.actor,e.message,e.detail,e.created_at,
 		       COALESCE(a.name,(SELECT old.detail FROM platform_events old WHERE old.application_id=e.application_id AND old.message IN ('Project created','Application created') LIMIT 1),''),
 		       COALESCE(env.name,''),
@@ -123,8 +120,14 @@ func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformE
 		LEFT JOIN environments env ON env.id=e.environment_id
 		LEFT JOIN services svc ON svc.id=e.service_id
 		LEFT JOIN database_operations op ON e.event_type='database_operation' AND op.id=e.detail
-		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail
-		WHERE 1=1`
+		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail`
+
+func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]ListedPlatformEvent, int64, error) {
+	limit := filter.Limit
+	if limit <= 0 || limit > 500 {
+		limit = 100
+	}
+	query := listedEventSelect + ` WHERE 1=1`
 	args := make([]any, 0, 7)
 	add := func(clause string, value any) { query += " AND " + clause; args = append(args, value) }
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
@@ -159,21 +162,8 @@ func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformE
 	}
 	query += " ORDER BY e.id DESC LIMIT ?"
 	args = append(args, limit+1)
-	rows, err := s.db.QueryContext(ctx, query, args...)
+	out, err := s.queryListedEvents(ctx, query, args...)
 	if err != nil {
-		return nil, 0, fmt.Errorf("list platform events: %w", err)
-	}
-	defer rows.Close()
-	out := make([]ListedPlatformEvent, 0, limit+1)
-	for rows.Next() {
-		var item ListedPlatformEvent
-		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceID, &item.EnvironmentID, &item.DeploymentID, &item.EventType, &item.Status, &item.Actor, &item.Message, &item.Detail, &item.CreatedAt,
-			&item.ApplicationName, &item.EnvironmentName, &item.ServiceName, &item.ServiceType, &item.ApplicationDeleted, &item.ErrorCode); err != nil {
-			return nil, 0, err
-		}
-		out = append(out, item)
-	}
-	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
 	next := int64(0)
@@ -182,6 +172,50 @@ func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformE
 		out = out[:limit]
 	}
 	return out, next, nil
+}
+
+func (s *Store) queryListedEvents(ctx context.Context, query string, args ...any) ([]ListedPlatformEvent, error) {
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, fmt.Errorf("list platform events: %w", err)
+	}
+	defer rows.Close()
+	out := []ListedPlatformEvent{}
+	for rows.Next() {
+		var item ListedPlatformEvent
+		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceID, &item.EnvironmentID, &item.DeploymentID, &item.EventType, &item.Status, &item.Actor, &item.Message, &item.Detail, &item.CreatedAt,
+			&item.ApplicationName, &item.EnvironmentName, &item.ServiceName, &item.ServiceType, &item.ApplicationDeleted, &item.ErrorCode); err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+// EventResult is how something ended the last time: a backup of a database, or
+// a check of an app.
+type EventResult struct {
+	Failed bool
+	At     time.Time
+}
+
+// LastEventResult returns the newest result of the same kind for the same
+// service and environment, before the event with id before. Zero looks at all
+// events. The kind is an event type, and what its message starts with. The
+// result is empty when it never happened.
+func (s *Store) LastEventResult(ctx context.Context, eventType, messageStart, serviceID, environmentID string, before int64) (EventResult, error) {
+	var status, at string
+	err := s.db.QueryRowContext(ctx, `
+		SELECT status,created_at FROM platform_events
+		WHERE event_type=? AND message LIKE ?||'%' AND service_id=? AND environment_id=? AND status IN ('failed','success') AND (?=0 OR id<?)
+		ORDER BY id DESC LIMIT 1`, eventType, messageStart, serviceID, environmentID, before, before).Scan(&status, &at)
+	if errors.Is(err, sql.ErrNoRows) {
+		return EventResult{}, nil
+	}
+	if err != nil {
+		return EventResult{}, fmt.Errorf("read last event result: %w", err)
+	}
+	return EventResult{Failed: status == "failed", At: parseTime(at)}, nil
 }
 
 func (s *Store) RecordDeploymentEvent(ctx context.Context, deploymentID, status, detail string) error {

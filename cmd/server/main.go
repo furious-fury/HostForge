@@ -352,6 +352,7 @@ func runServer(log *slog.Logger, args []string) int {
 	services.StartDatabaseBackupScheduleLoop(shutdownCtx, log, store, cfg.DatabaseTransferMaxPerHour)
 	services.StartDatabaseBackupRetentionLoop(shutdownCtx, log, store, envSealer)
 	gatewayWG := services.StartDatabaseGatewayOperationLoop(shutdownCtx, log, cfg, store, envSealer, dockerClient, caddyReconciler)
+	services.StartProblemWatch(shutdownCtx, log, cfg, store, dockerClient)
 	services.StartControlPlaneSnapshotLoop(shutdownCtx, log, cfg, store, envSealer)
 	services.StartImageGarbageCollectionLoop(shutdownCtx, log, store, dockerClient, cfg.ImageRetentionPerBinding, time.Duration(cfg.ImageGCIntervalSeconds)*time.Second)
 
