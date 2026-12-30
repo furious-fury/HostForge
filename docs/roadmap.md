@@ -4,8 +4,8 @@ What comes after 0.10.0, in the order we plan to build it. This is a plan, not a
 
 ## Next
 
-1. **Notifications.** Get a message in Slack, Discord or email when a deploy fails or an app crashes.
-2. **Website.** Give the landing page and the docs the look of the app, with a new logo for both.
+1. **Website.** Give the landing page and the docs the look of the app, with a new logo for both. This comes before any new feature.
+2. **Notifications.** Get a message in Slack, Discord or email when a deploy fails or an app crashes.
 3. **Storage for apps.** Files that an app saves stay after a deploy. Today only databases keep their data.
 
 ## Then
