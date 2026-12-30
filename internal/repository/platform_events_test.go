@@ -86,3 +86,73 @@ func keysOf(m map[string]bool) []string {
 	}
 	return out
 }
+
+// The activity list leaves out deploys and work that only waits, and it still
+// names a project and a service after they are deleted.
+func TestActivityEventsHaveNamesGroupsAndResults(t *testing.T) {
+	store := newTestStore(t)
+	ctx := context.Background()
+	instance := createGatewayTestInstance(t, store)
+	service, err := store.GetService(ctx, instance.ServiceID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operation, err := store.QueueDatabaseInstanceOperation(ctx, instance.ID, "restart", "operator")
+	if err != nil {
+		// The first job must end before another one can start.
+		jobs, listErr := store.ListDatabaseOperations(ctx, service.ID, 1)
+		if listErr != nil || len(jobs) != 1 {
+			t.Fatalf("jobs=%+v err=%v (queue: %v)", jobs, listErr, err)
+		}
+		operation = jobs[0]
+	}
+	if _, err := store.UpdateDatabaseOperation(ctx, operation.ID, "failed", "failed", 10, "database_disk_pressure", "no space"); err != nil {
+		t.Fatal(err)
+	}
+	for _, event := range []PlatformEventInput{
+		{ApplicationID: "gone", EventType: "application", Status: "created", Message: "Project created", Detail: "Old shop"},
+		{ApplicationID: "gone", ServiceID: "gone-db", EventType: "database", Status: "deleted", Message: "Database deleted", Detail: "old-db"},
+		{ApplicationID: service.ApplicationID, ServiceID: service.ID, EventType: "deployment", Status: "FAILED", Message: "Deployment failed"},
+		{ApplicationID: service.ApplicationID, ServiceID: service.ID, EventType: "database", Status: "queued", Message: "Database restart queued"},
+		{ApplicationID: service.ApplicationID, ServiceID: service.ID, EnvironmentID: instance.EnvironmentID, EventType: "database_operation", Status: "failed", Message: "Database restart failed", Detail: operation.ID},
+		{ApplicationID: service.ApplicationID, ServiceID: service.ID, EnvironmentID: instance.EnvironmentID, EventType: "database_operation", Status: "success", Message: "Database backup success"},
+		{ApplicationID: service.ApplicationID, ServiceID: service.ID, EventType: "database_operation", Status: "success", Message: "Database restore deleted success"},
+	} {
+		if err := store.RecordPlatformEvent(ctx, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := func(filter PlatformEventFilter) []ListedPlatformEvent {
+		t.Helper()
+		filter.ActivityOnly = true
+		events, _, err := store.ListPlatformEventsFiltered(ctx, filter)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return events
+	}
+
+	all := list(PlatformEventFilter{})
+	if len(all) != 5 {
+		t.Fatalf("events=%+v", all)
+	}
+	if deleted := all[3]; deleted.ApplicationName != "Old shop" || deleted.ServiceName != "old-db" || deleted.ServiceType != "" || !deleted.ApplicationDeleted {
+		t.Fatalf("deleted=%+v", deleted)
+	}
+	failed := list(PlatformEventFilter{Result: "failed"})
+	if len(failed) != 1 || failed[0].ErrorCode != "database_disk_pressure" || failed[0].ServiceName != "postgres" || failed[0].ServiceType != "database" || failed[0].EnvironmentName == "" || failed[0].ApplicationDeleted {
+		t.Fatalf("failed=%+v", failed)
+	}
+	if ok := list(PlatformEventFilter{Result: "ok"}); len(ok) != 4 {
+		t.Fatalf("ok=%+v", ok)
+	}
+	if backups := list(PlatformEventFilter{Group: "backups"}); len(backups) != 1 || backups[0].Message != "Database backup success" {
+		t.Fatalf("backups=%+v", backups)
+	}
+	if databases := list(PlatformEventFilter{Group: "databases"}); len(databases) != 3 {
+		t.Fatalf("databases=%+v", databases)
+	}
+	if projects := list(PlatformEventFilter{Group: "projects"}); len(projects) != 1 {
+		t.Fatalf("projects=%+v", projects)
+	}
+}

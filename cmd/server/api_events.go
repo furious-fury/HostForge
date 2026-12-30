@@ -31,9 +31,19 @@ func (s *server) handlePlatformEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		cursor = value
 	}
+	group, result := r.URL.Query().Get("group"), r.URL.Query().Get("result")
+	if group != "" && !repository.IsEventGroup(group) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_group"})
+		return
+	}
+	if result != "" && result != "ok" && result != "failed" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_result"})
+		return
+	}
 	items, next, err := s.store.ListPlatformEventsFiltered(r.Context(), repository.PlatformEventFilter{
 		ApplicationID: r.URL.Query().Get("application_id"), ServiceID: r.URL.Query().Get("service_id"), EventType: r.URL.Query().Get("type"),
 		DateFrom: r.URL.Query().Get("date_from"), DateTo: r.URL.Query().Get("date_to"), Cursor: cursor, Limit: limit,
+		ActivityOnly: r.URL.Query().Get("feed") == "activity", Group: group, Result: result,
 	})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "list_events_failed"})

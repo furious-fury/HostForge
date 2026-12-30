@@ -50,7 +50,21 @@ func (s *Store) RecordPlatformEvent(ctx context.Context, input PlatformEventInpu
 	return nil
 }
 
-func (s *Store) ListPlatformEvents(ctx context.Context, applicationID, serviceID, eventType string, limit int) ([]PlatformEvent, error) {
+// ListedPlatformEvent is an event with the names that a list of events shows.
+type ListedPlatformEvent struct {
+	PlatformEvent
+	ApplicationName string `json:"application_name,omitempty"`
+	EnvironmentName string `json:"environment_name,omitempty"`
+	ServiceName     string `json:"service_name,omitempty"`
+	// ServiceType is empty when the service does not exist any more.
+	ServiceType string `json:"service_type,omitempty"`
+	// ApplicationDeleted says that there is no page to open.
+	ApplicationDeleted bool `json:"application_deleted,omitempty"`
+	// ErrorCode says why database work failed.
+	ErrorCode string `json:"error_code,omitempty"`
+}
+
+func (s *Store) ListPlatformEvents(ctx context.Context, applicationID, serviceID, eventType string, limit int) ([]ListedPlatformEvent, error) {
 	items, _, err := s.ListPlatformEventsFiltered(ctx, PlatformEventFilter{ApplicationID: applicationID, ServiceID: serviceID, EventType: eventType, Limit: limit})
 	return items, err
 }
@@ -59,52 +73,102 @@ type PlatformEventFilter struct {
 	ApplicationID string
 	ServiceID     string
 	EventType     string
-	DateFrom      string
-	DateTo        string
-	Cursor        int64
-	Limit         int
+	// ActivityOnly leaves out deployments, which have their own list, and work
+	// that only waits. The end of that work is an event of its own.
+	ActivityOnly bool
+	// Group is one of the keys of eventGroups.
+	Group string
+	// Result is "failed" or "ok". Empty means both.
+	Result   string
+	DateFrom string
+	DateTo   string
+	Cursor   int64
+	Limit    int
 }
 
-func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]PlatformEvent, int64, error) {
+// "Restore deleted" brings back a database. It uses no backup.
+const backupOperation = "(e.event_type='database_operation' AND (e.message LIKE 'Database backup %' OR e.message LIKE 'Database restore %') AND e.message NOT LIKE 'Database restore deleted %')"
+
+var eventGroups = map[string]string{
+	"projects":  "e.event_type IN ('application','service','runtime')",
+	"settings":  "e.event_type IN ('configuration','integration')",
+	"domains":   "e.event_type='domain'",
+	"databases": "(e.event_type IN ('database','database_binding','database_external_access') OR (e.event_type='database_operation' AND NOT " + backupOperation + "))",
+	"backups":   "(e.event_type IN ('database_backup','database_backup_policy','database_backup_storage','database_restore') OR " + backupOperation + ")",
+}
+
+// IsEventGroup reports whether an event list can be filtered by group.
+func IsEventGroup(group string) bool {
+	_, ok := eventGroups[group]
+	return ok
+}
+
+const failedEvent = "lower(e.status) IN ('failed','error','warning')"
+
+func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]ListedPlatformEvent, int64, error) {
 	limit := filter.Limit
 	if limit <= 0 || limit > 500 {
 		limit = 100
 	}
 	query := `
-		SELECT id,application_id,service_id,environment_id,deployment_id,event_type,status,actor,message,detail,created_at
-		FROM platform_events
+		SELECT e.id,e.application_id,e.service_id,e.environment_id,e.deployment_id,e.event_type,e.status,e.actor,e.message,e.detail,e.created_at,
+		       COALESCE(a.name,(SELECT old.detail FROM platform_events old WHERE old.application_id=e.application_id AND old.message IN ('Project created','Application created') LIMIT 1),''),
+		       COALESCE(env.name,''),
+		       COALESCE(svc.name,(SELECT old.detail FROM platform_events old WHERE old.service_id=e.service_id AND old.message IN ('Service created','Database deleted') LIMIT 1),''),
+		       COALESCE(svc.service_type,''),
+		       e.application_id<>'' AND a.id IS NULL,
+		       COALESCE(op.error_code,gateway.error_code,'')
+		FROM platform_events e
+		LEFT JOIN applications a ON a.id=e.application_id
+		LEFT JOIN environments env ON env.id=e.environment_id
+		LEFT JOIN services svc ON svc.id=e.service_id
+		LEFT JOIN database_operations op ON e.event_type='database_operation' AND op.id=e.detail
+		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail
 		WHERE 1=1`
 	args := make([]any, 0, 7)
 	add := func(clause string, value any) { query += " AND " + clause; args = append(args, value) }
 	if value := strings.TrimSpace(filter.ApplicationID); value != "" {
-		add("application_id=?", value)
+		add("e.application_id=?", value)
 	}
 	if value := strings.TrimSpace(filter.ServiceID); value != "" {
-		add("service_id=?", value)
+		add("e.service_id=?", value)
 	}
 	if value := strings.TrimSpace(filter.EventType); value != "" {
-		add("event_type=?", value)
+		add("e.event_type=?", value)
 	}
 	if value := strings.TrimSpace(filter.DateFrom); value != "" {
-		add("created_at>=?", value)
+		add("e.created_at>=?", value)
 	}
 	if value := strings.TrimSpace(filter.DateTo); value != "" {
-		add("created_at<=?", value)
+		add("e.created_at<=?", value)
+	}
+	if filter.ActivityOnly {
+		query += " AND e.event_type<>'deployment' AND NOT (e.status='queued' AND e.event_type LIKE 'database%')"
+	}
+	if clause, ok := eventGroups[filter.Group]; ok {
+		query += " AND " + clause
+	}
+	switch filter.Result {
+	case "failed":
+		query += " AND " + failedEvent
+	case "ok":
+		query += " AND NOT " + failedEvent
 	}
 	if filter.Cursor > 0 {
-		add("id<?", filter.Cursor)
+		add("e.id<?", filter.Cursor)
 	}
-	query += " ORDER BY id DESC LIMIT ?"
+	query += " ORDER BY e.id DESC LIMIT ?"
 	args = append(args, limit+1)
 	rows, err := s.db.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, 0, fmt.Errorf("list platform events: %w", err)
 	}
 	defer rows.Close()
-	out := make([]PlatformEvent, 0, limit+1)
+	out := make([]ListedPlatformEvent, 0, limit+1)
 	for rows.Next() {
-		var item PlatformEvent
-		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceID, &item.EnvironmentID, &item.DeploymentID, &item.EventType, &item.Status, &item.Actor, &item.Message, &item.Detail, &item.CreatedAt); err != nil {
+		var item ListedPlatformEvent
+		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceID, &item.EnvironmentID, &item.DeploymentID, &item.EventType, &item.Status, &item.Actor, &item.Message, &item.Detail, &item.CreatedAt,
+			&item.ApplicationName, &item.EnvironmentName, &item.ServiceName, &item.ServiceType, &item.ApplicationDeleted, &item.ErrorCode); err != nil {
 			return nil, 0, err
 		}
 		out = append(out, item)

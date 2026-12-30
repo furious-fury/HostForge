@@ -134,7 +134,7 @@ Domain collection responses include DNS record guidance and optional certificate
 
 ## Events, observability, and metrics
 
-- `GET /api/events`
+- `GET /api/events` lists what happened, newest first. Filters: `application_id`, `service_id`, `type`, `date_from`, `date_to`, `group` (`projects`, `domains`, `databases`, `backups` or `settings`) and `result` (`ok` or `failed`). `feed=activity` leaves out deployments and database work that only waits. `cursor` opens the next page.
 - `GET /api/observability/summary`
 - `GET /api/observability/requests`
 - `GET /api/observability/deploy-steps`
