@@ -88,7 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 12 to 16 and 26 are at their new addresses. The other service tabs keep the old ones until step 4. The new tabs link to them with `?environment=Production`, so the environment stays the same. A database also keeps its old address until step 7.
+Screens 12 to 19 and 26 are at their new addresses. A database keeps its old address until step 7.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -585,7 +585,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 1. **Foundation (done).** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
 2. **Menu, search and Overview (done)** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
-4. **The other service tabs** (15 to 19). Logs and Metrics are done.
+4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects** (4 to 10).
 7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.

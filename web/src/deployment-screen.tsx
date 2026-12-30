@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button"
 import { WebAddress } from "@/components/web-address"
 import { CancelAction, DeploymentStatus, ReleaseAction, RunningDeployment } from "@/deployment-parts"
 import { deploymentFailure, deploymentSteps, deploymentTime, errorExcerpt, failureTitle, isRunning, logLines, shortHash, startedBy } from "@/lib/deployments"
-import { deploymentPath, oldTabPath, textLink } from "@/lib/links"
+import { deploymentPath, serviceTabPath, textLink } from "@/lib/links"
 import { appState, type ServiceDetail } from "@/lib/services"
 import { useRefreshAfterDeploys } from "@/project-queries"
 import { useDeploymentLogStream } from "@/use-deployment-log-stream"
@@ -70,7 +70,7 @@ function Deployment({ deployment }: { deployment: DeploymentDTO }) {
         {deployment.commit_message && <span className="font-semibold text-foreground">{deployment.commit_message} </span>}
         {place}
       </p>
-      {deployment.application_id && <ServiceTabs active="Deployments" serviceID={deployment.service_id} applicationID={deployment.application_id} environment={{ id: deployment.environment_id, name: deployment.environment_name ?? "" }} />}
+      {deployment.application_id && <ServiceTabs active="Deployments" place={{ projectID: deployment.application_id, environmentID: deployment.environment_id, serviceID: deployment.service_id }} />}
 
       {deployment.status === "FAILED" && <Failure deployment={deployment} service={service.data} />}
       {deployment.status === "CANCELLED" && <p className="text-body">You cancelled this deploy. {whatIsLive(deployment, service.data)}</p>}
@@ -153,12 +153,12 @@ function Failure({ deployment, service }: { deployment: DeploymentDTO; service?:
 
 /** The button for the reason. "Deploy again" is always in the header. */
 function likelyFix(deployment: DeploymentDTO) {
-  const tab = (name: "settings" | "environment") => oldTabPath({ projectID: deployment.application_id ?? "", serviceID: deployment.service_id, environment: deployment.environment_name ?? "" }, name)
+  const tab = (name: "settings" | "variables") => serviceTabPath({ projectID: deployment.application_id ?? "", serviceID: deployment.service_id, environmentID: deployment.environment_id }, name)
   switch (deployment.error_message) {
     case "clone_failed":
     case "git_auth_prepare_failed": return { label: "Check GitHub", href: "/settings" }
     case "health_check_failed": return { label: "Check the health path", href: tab("settings") }
-    case "database_binding_variable_conflict": return { label: "Edit variables", href: tab("environment") }
+    case "database_binding_variable_conflict": return { label: "Edit variables", href: tab("variables") }
     case "low_disk_space": return { label: "See server storage", href: "/health" }
     case "disk_space_check_failed":
     case "interrupted":

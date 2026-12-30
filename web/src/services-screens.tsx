@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef, useState } from "react"
+import { lazy, useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, APIError, queryKeys, type DatabaseEngineDTO, type DatabaseMetricDTO, type DatabaseResourcePresetDTO, type EnvironmentDTO, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { servicePath } from "@/lib/links"
+import { servicePath, type ServiceTab, serviceTabPath } from "@/lib/links"
 import { useToast } from "@/toast-provider"
 import "@/services.css"
 
@@ -416,8 +416,10 @@ function PlannedServiceType({ icon: Icon, title, description }: { icon: React.Co
   </article>
 }
 
+const DatabaseSettings = lazy(() => import("@/settings-screens").then((module) => ({ default: module.DatabaseSettings })))
+
 /** One database, and the old address of an app. An app opens in the environment you mean. */
-export function ServiceOverview({ applicationID, service: serviceID, page = "" }: { applicationID: string; service: string; page?: "" | "/deployments" | "/logs" | "/metrics" }) {
+export function ServiceOverview({ applicationID, service: serviceID, page }: { applicationID: string; service: string; page?: ServiceTab }) {
   const { search, hash } = useLocation()
   const serviceQuery = useQuery({
     queryKey: queryKeys.service(serviceID),
@@ -431,12 +433,14 @@ export function ServiceOverview({ applicationID, service: serviceID, page = "" }
 
   const { service, bindings } = serviceQuery.data
   const { environments } = applicationQuery.data
+  if (service.service_type === "database" && page === "settings") return <DatabaseSettings applicationID={applicationID} serviceID={serviceID} />
   if (service.service_type === "database") return <DatabaseServiceOverview service={service} data={serviceQuery.data} environments={environments} />
 
   const wanted = new URLSearchParams(search).get("environment")?.toLowerCase()
   const bound = (test: (binding: ServiceEnvironmentDTO) => unknown) => environments.find(({ id }) => bindings.some((binding) => binding.environment_id === id && test(binding)))
   const environment = environments.find(({ name }) => name.toLowerCase() === wanted) ?? bound((binding) => binding.active_deployment_id) ?? bound((binding) => binding.branch) ?? environments[0]
-  return <Navigate replace to={servicePath({ projectID: applicationID, environmentID: environment.id, serviceID }) + page + hash} />
+  const place = { projectID: applicationID, environmentID: environment.id, serviceID }
+  return <Navigate replace to={(page ? serviceTabPath(place, page) : servicePath(place)) + hash} />
 }
 
 function databaseStatusLabel(status: string) {

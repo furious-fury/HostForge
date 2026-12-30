@@ -9,6 +9,17 @@ export type EnvFileResult = { entries: EnvFileEntry[]; errors: EnvFileError[] }
 
 const encoder = new TextEncoder()
 
+/** The server saves names like this. */
+export function envKey(raw: string) {
+  return raw.trim().replaceAll("-", "_").toUpperCase()
+}
+
+export function envKeyError(key: string) {
+  if (!/^[A-Z][A-Z0-9_]*$/.test(key)) return "key must start with a letter and contain only letters, numbers, or underscores"
+  if (encoder.encode(key).byteLength > MAX_ENV_KEY_BYTES) return `key exceeds ${MAX_ENV_KEY_BYTES} bytes`
+  if (key === "PORT") return "PORT is managed by HostForge"
+}
+
 export function parseEnvFile(source: string): EnvFileResult {
   if (encoder.encode(source).byteLength > MAX_ENV_FILE_BYTES) {
     return { entries: [], errors: [{ line: 0, message: "file exceeds 1 MiB" }] }
@@ -30,18 +41,10 @@ export function parseEnvFile(source: string): EnvFileResult {
       return
     }
 
-    const key = normalized.slice(0, separator).trim().replaceAll("-", "_").toUpperCase()
-    const keyBytes = encoder.encode(key).byteLength
-    if (!/^[A-Z][A-Z0-9_]*$/.test(key)) {
-      errors.push({ line: lineNumber, message: "key must start with a letter and contain only letters, numbers, or underscores" })
-      return
-    }
-    if (keyBytes > MAX_ENV_KEY_BYTES) {
-      errors.push({ line: lineNumber, message: `key exceeds ${MAX_ENV_KEY_BYTES} bytes` })
-      return
-    }
-    if (key === "PORT") {
-      errors.push({ line: lineNumber, message: "PORT is managed by HostForge" })
+    const key = envKey(normalized.slice(0, separator))
+    const keyError = envKeyError(key)
+    if (keyError) {
+      errors.push({ line: lineNumber, message: keyError })
       return
     }
     if (seen.has(key)) {

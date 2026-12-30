@@ -69,7 +69,7 @@ function renderScreen(node: React.ReactNode) {
 afterEach(() => vi.restoreAllMocks())
 
 describe("operations screens", () => {
-  it("renders an empty variable scope and creates an encrypted service override", async () => {
+  it("renders an empty variable scope and saves a shared variable", async () => {
     const user = userEvent.setup()
     mockApplication()
     vi.spyOn(api, "environmentVariables").mockResolvedValue({ variables: [] })
@@ -86,7 +86,7 @@ describe("operations screens", () => {
       },
     })
 
-    renderScreen(<EnvironmentScreen scope="service" applicationID={application.id} service={service.id} />)
+    renderScreen(<EnvironmentScreen applicationID={application.id} />)
     expect(await screen.findByText("No variables in this scope")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Add variable" }))
@@ -97,7 +97,6 @@ describe("operations screens", () => {
     expect(upsert).toHaveBeenCalledWith(application.id, environment.id, {
       key: "DATABASE_URL",
       value: "postgres://prod",
-      service_id: service.id,
     })
     expect(await screen.findByText("DATABASE_URL saved.")).toBeInTheDocument()
   })
@@ -106,7 +105,7 @@ describe("operations screens", () => {
     mockApplication()
     vi.spyOn(api, "domains").mockRejectedValue(new Error("offline"))
 
-    renderScreen(<DomainsScreen scope="application" applicationID={application.id} />)
+    renderScreen(<DomainsScreen applicationID={application.id} />)
 
     expect(await screen.findByText("Domains could not be loaded")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument()
@@ -135,7 +134,7 @@ describe("operations screens", () => {
       },
     })
 
-    renderScreen(<DomainsScreen scope="service" applicationID={application.id} service={service.id} />)
+    renderScreen(<DomainsScreen applicationID={application.id} />)
     expect(await screen.findByText("No domains configured")).toBeInTheDocument()
 
     await user.click(screen.getByRole("button", { name: "Add domain" }))
@@ -172,7 +171,7 @@ describe("operations screens", () => {
       },
     })
 
-    renderScreen(<DomainsScreen scope="application" applicationID={application.id} />)
+    renderScreen(<DomainsScreen applicationID={application.id} />)
 
     expect(await screen.findByText("clear-river.hostforge.example.com")).toBeInTheDocument()
     expect(screen.queryByText("DNS and routing guidance")).not.toBeInTheDocument()
