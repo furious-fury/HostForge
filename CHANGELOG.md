@@ -19,9 +19,17 @@ changes, since the API has not yet reached 1.0 stability.
   and the service page says why. Registering a platform domain moves the
   addresses under it. Servers installed before this release must open the HTTP
   port first: `sudo ufw allow 80/tcp`.
+- **Outside access to a PostgreSQL database turns on from its page.** Pick the
+  port and who can connect. It needs no config file and no domain: without one
+  it uses the free `sslip.io` address of the server.
 
 ### Changed
 
+- **A new PostgreSQL database is always private.** With
+  `HOSTFORGE_DATABASE_GATEWAYS_ENABLED=true` it used to get a public address by
+  itself. That setting no longer has an effect.
+- **Turning off the last public address closes the port.** Before, the gateway
+  kept running. A public address that could not start can now be turned off too.
 - **A database's internal URL works in every project on the server.** Apps and
   databases now also join one shared network, `hostforge-shared`. Running
   containers join it after the update, without a restart. Before, only apps in

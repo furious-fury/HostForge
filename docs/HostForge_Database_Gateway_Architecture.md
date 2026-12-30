@@ -2,7 +2,7 @@
 
 Status: implementation contract
 Version: PostgreSQL v1 on a multi-engine control-plane foundation
-Default feature state: disabled (`HOSTFORGE_DATABASE_GATEWAYS_ENABLED=false`)
+Default state: every database is private. The operator turns on outside access for one database at a time, on its page.
 
 ## 1. Scope and locked decisions
 
@@ -11,9 +11,9 @@ HostForge exposes explicitly selected database instances to external clients wit
 The following decisions are part of the v1 contract:
 
 - Public access is configured per `database_instance`, preserving Production/Staging isolation.
-- One HostForge-managed PostgreSQL gateway is provisioned lazily at `postgres.<platform-domain>:5432`.
+- One HostForge-managed PostgreSQL gateway is provisioned with the first open database and removed with the last one. It listens at `postgres.<platform-domain>`, or `postgres.<server-ip>.sslip.io` while there is no platform domain. The operator picks the port, 5432 by default. All open databases share it, so it is fixed until the last one is turned off.
 - SQLite is the source of truth. PgBouncer containers, networks, roles, and generated files are derived state.
-- The gateway feature flag is off by default. When enabled, PostgreSQL database creation automatically queues one isolated read/write external connection per selected environment, restricted to the creator's exact public IP; all access still requires TLS, SCRAM credentials, at least one CIDR, a fixed permission profile, and connection limits.
+- Nothing opens by itself: creating a database never makes it public. All access requires TLS, SCRAM credentials, at least one CIDR, a fixed permission profile, and connection limits. `HOSTFORGE_DATABASE_GATEWAYS_ENABLED` no longer has an effect.
 - Credential secrets are encrypted at rest and may be deliberately re-displayed through a no-store endpoint.
 - Rotation creates a new credential generation before retiring the old one. The default grace period is 24 hours and the allowed range is 0–168 hours.
 - PgBouncer uses session pooling. HA, transaction pooling, custom public hostnames, arbitrary grants, client certificates, and non-PostgreSQL public adapters are outside v1.
@@ -24,7 +24,7 @@ The following decisions are part of the v1 contract:
 External PostgreSQL client
         | TLS 1.2+, SCRAM, source CIDR
         v
-postgres.<platform-domain>:5432
+postgres.<platform-domain>:<port>
         |
         v
 HostForge PgBouncer gateway
@@ -247,11 +247,11 @@ The global client capacity is 200 and each credential has a client capacity of 2
 
 ## 9. TLS, DNS, and firewall lifecycle
 
-The reserved hostname is `postgres.<platform-domain>`. Provisioning verifies that its public A/AAAA answers match configured/detected VPS addresses. A missing platform domain or mismatch fails closed with actionable DNS guidance.
+The reserved hostname is `postgres.<platform-domain>`. Provisioning verifies that its public A/AAAA answers match configured/detected VPS addresses. Without a platform domain the free `sslip.io` name of the server is used. An unknown public address or a mismatch fails closed with actionable DNS guidance.
 
 HostForge adds the reserved hostname to managed Caddy certificate configuration without making Caddy a PostgreSQL proxy. It locates only the matching SAN certificate/key pair, validates the key pair and hostname, copies it atomically into the generation TLS directory, and records fingerprint/expiry. Renewal polling synchronizes a changed pair and reloads PgBouncer. Rate-limited warnings monitor an applied certificate approaching expiry, and expired or otherwise invalid material blocks activation.
 
-Privileged install/update scripts reserve inbound UFW TCP/5432 while no listener exists until gateway activation. Installations without UFW receive manual firewall guidance. Gateway setup checks the host port immediately before container creation and fails with `database_gateway_port_occupied` if another listener owns it.
+Docker opens the chosen port on the host itself, ahead of UFW. A firewall at the hosting provider needs its own rule. Gateway setup checks that the host port is free before anything else and fails with `database_gateway_port_occupied` if another listener owns it.
 
 Platform-domain changes are rejected while any gateway has active external connections. The operator must revoke connections and tear down gateways first.
 
@@ -285,7 +285,7 @@ Lifecycle contracts:
 - **Disable/expire:** remove HBA access; reload; terminate only matching PgBouncer clients and PostgreSQL sessions; set roles `NOLOGIN`; mark disabled/expired.
 - **Enable:** reconcile role attributes, grants, network, and generation; probe before marking active.
 - **Rotate:** create N+1 first and probe it; move N to grace for 0–168 hours (default 24); after the deadline remove N from HBA, terminate only N sessions, revoke grants, drop the old role, and clear ciphertext. A failure leaves N active.
-- **Revoke:** terminally deny new traffic, reload, terminate only roles owned by the connection, revoke grants/default privileges, drop roles, clear ciphertext, and retain non-secret audit metadata.
+- **Revoke:** (the page calls it "turn off") terminally deny new traffic, reload, terminate only roles owned by the connection, revoke grants/default privileges, drop roles, clear ciphertext, and retain non-secret audit metadata. The last one also removes the gateway, its files and its port. That path needs no DNS name or certificate, so a connection that could never start can still be turned off.
 - **Stop database:** disable its route and terminate route sessions before stopping. Start re-enables only after database health succeeds.
 - **Restart/upgrade:** pause the alias, replace/reconnect the database container, verify health, and resume.
 - **Delete database:** revoke every external connection and remove the route/link before retained deletion. Restoring retained storage does not restore public access.
@@ -297,13 +297,11 @@ An expiry claimant periodically queues `expire_connection` for active connection
 
 All endpoints require existing HostForge management authentication.
 
-- `GET /api/database-gateways/{engine}` returns feature/adapter availability, endpoint/TLS/config state, DNS guidance, and sanitized errors.
-- `POST /api/applications/{id}/database-services` automatically queues initial PostgreSQL external connections when the gateway feature is enabled and returns their durable operations without secret material.
-- `POST /api/database-gateways/{engine}` lazily provisions the gateway and returns `202` with an operation.
+- `GET /api/database-gateways/{engine}` returns adapter availability, endpoint/TLS/config state, DNS guidance, and sanitized errors.
 - `DELETE /api/database-gateways/{engine}` requires typed confirmation, rejects active connections, and returns `202`.
 - `GET /api/database-gateway-operations/{id}` returns durable progress.
 - `GET /api/database-instances/{id}/external-access` returns its environment-scoped route, gateway summary, connections, and non-secret credential generations.
-- `POST /api/database-instances/{id}/external-connections` accepts `name`, `profile`, `cidrs`, optional RFC3339 `expires_at`, and `confirm_open_access`; returns `202`.
+- `POST /api/database-instances/{id}/external-connections` accepts `name`, `profile`, `cidrs`, optional `port`, optional RFC3339 `expires_at`, and `confirm_open_access`; returns `202`.
 - `PATCH /api/database-external-connections/{id}` updates name/profile/CIDRs/expiry and returns `202`.
 - `POST /api/database-external-connections/{id}/disable`, `/enable`, `/rotate`, or `/revoke` returns `202`; rotate accepts `grace_period_hours`.
 - `POST /api/database-external-connections/{id}/credentials` returns the current username, password, alias, endpoint, and percent-encoded URL with `200` and `Cache-Control: no-store`.
@@ -312,11 +310,12 @@ CIDRs are parsed and masked using `net/netip`, duplicate canonical prefixes are 
 
 Stable errors include:
 
-- `database_gateways_disabled`
 - `external_access_engine_unsupported`
 - `database_gateway_platform_domain_required`
 - `database_gateway_dns_mismatch`
 - `database_gateway_port_occupied`
+- `invalid_database_gateway_port` (below 1024, above 65535, or in the range that HostForge gives to apps)
+- `database_gateway_port_fixed` (another open database uses a different port)
 - `database_gateway_tls_unavailable`
 - `invalid_external_access_cidr`
 - `invalid_external_access_profile`
@@ -354,11 +353,9 @@ Errors crossing repository/service/API boundaries are mapped to stable codes and
 
 ## 14. Rollout
 
-1. Ship schema, APIs, adapter, UI, installer changes, and tests with `HOSTFORGE_DATABASE_GATEWAYS_ENABLED=false`.
-2. Configure a digest-pinned PgBouncer >=1.25.2 image and enable the flag on a staging VPS.
-3. Verify DNS/TLS/firewall setup and run repository, adapter, Docker/Caddy, API/UI, update, smoke, and VPS acceptance suites.
-4. Audit that only the owned gateway publishes 5432 and database containers publish nothing.
-5. Change the default to true only in a later reviewed change after the full matrix passes. This document does not authorize silently changing the initial default.
+The first releases kept the feature behind `HOSTFORGE_DATABASE_GATEWAYS_ENABLED` for a staging rollout. That switch is gone: the operator decides for each database, and a server without an open database has no gateway container and no listening port. The API still reports the old value as `feature_enabled`, because the update script of v0.9.8 and older checks it.
+
+`TestDatabaseGatewayEndToEnd` runs the shipped image in CI: it opens a database on a chosen port, signs in with a verified certificate, and checks that turning it off frees the port. A public certificate and real DNS still need the staging acceptance runbook.
 
 ## 15. Test and acceptance contract
 

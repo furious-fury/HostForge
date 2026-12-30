@@ -80,9 +80,9 @@ json_first_service_by_type() {
 json_database_catalog() {
   local file="$1"
   if [[ "${json_tool}" == "jq" ]]; then
-    jq -e '([.engines[]?.id] | sort) == (["mariadb","mongodb","mysql","postgresql","redis","valkey"] | sort) and (.resource_presets | type == "array") and (.networking.public_access_available == false)' "${file}" >/dev/null
+    jq -e '([.engines[]?.id] | sort) == (["mariadb","mongodb","mysql","postgresql","redis","valkey"] | sort) and (.resource_presets | type == "array")' "${file}" >/dev/null
   else
-    python3 -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); engines={row.get("id") for row in data.get("engines") or []}; ok=engines=={"postgresql","mysql","mariadb","mongodb","redis","valkey"} and isinstance(data.get("resource_presets"),list) and (data.get("networking") or {}).get("public_access_available") is False; raise SystemExit(0 if ok else 1)' "${file}"
+    python3 -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); engines={row.get("id") for row in data.get("engines") or []}; ok=engines=={"postgresql","mysql","mariadb","mongodb","redis","valkey"} and isinstance(data.get("resource_presets"),list); raise SystemExit(0 if ok else 1)' "${file}"
   fi
 }
 

@@ -38,9 +38,8 @@ The helper:
 3. Downloads that release's tree beside `/opt/hostforge` and swaps it in only once it is complete, so a failed download leaves the working install untouched.
 4. Installs the prebuilt binary and UI, verifying the published SHA-256 before anything is moved into place.
 5. Reads the management token from `/etc/hostforge/hostforge.env` without printing it and waits for the local authenticated API.
-6. Verifies the authenticated PostgreSQL gateway status reports the same enabled state configured in `/etc/hostforge/hostforge.env`; an omitted flag is checked as the disabled default.
-7. Uses the platform domain saved during onboarding unless `HF_SERVER_URL` explicitly overrides it, then waits for the public HTTPS origin.
-8. Runs the authenticated v2 API smoke, including array contracts, legacy-route absence, logout, and post-logout `401`.
+6. Uses the platform domain saved during onboarding unless `HF_SERVER_URL` explicitly overrides it, then waits for the public HTTPS origin.
+7. Runs the authenticated v2 API smoke, including array contracts, legacy-route absence, logout, and post-logout `401`.
 
 `install.sh` keeps the existing `/etc/hostforge/hostforge.env` file. Do not run `bootstrap-ubuntu.sh` for routine updates; it is only for first-time VPS provisioning.
 
