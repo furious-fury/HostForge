@@ -226,6 +226,16 @@ describe("settings", () => {
     expect(await screen.findByText("Deploy to use the new settings")).toBeInTheDocument()
   })
 
+  it("saves the command before each deploy", async () => {
+    const update = vi.spyOn(api, "updateService").mockResolvedValue({ service: web })
+    const user = open("settings")
+    const command = await screen.findByRole("textbox", { name: "Command before each deploy" })
+    expect(command).toHaveValue("")
+    await user.type(command, " npm run migrate ")
+    await user.click(within(command.closest("form")!).getByRole("button", { name: "Save" }))
+    expect(update).toHaveBeenCalledWith("web", { pre_deploy_command: "npm run migrate" })
+  })
+
   it("does not ask for a deploy after a new name", async () => {
     vi.spyOn(api, "updateService").mockResolvedValue({ service: web })
     const user = open("settings")
@@ -283,6 +293,7 @@ describe("settings", () => {
     const user = open("settings")
     expect(await screen.findByRole("combobox", { name: "Build type" })).toHaveTextContent("Docker Compose")
     expect(screen.queryByRole("textbox", { name: "Start command" })).not.toBeInTheDocument()
+    expect(screen.queryByRole("textbox", { name: "Command before each deploy" })).not.toBeInTheDocument()
     // The Compose file decides which files stay.
     expect(screen.queryByRole("button", { name: "Add folder" })).not.toBeInTheDocument()
     await waitFor(() => expect(compose).toHaveBeenCalledWith({ repoURL: web.repo_url, installationID: 7, branch: "main", folder: "", file: "" }, expect.anything()))

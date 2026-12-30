@@ -83,6 +83,8 @@ export type ServiceDTO = {
   install_cmd: string
   build_cmd: string
   start_cmd: string
+  /** Runs once in each new version, before it goes live. */
+  pre_deploy_command: string
   internal_port: number
   health_check_path: string
   /** The part of a Compose app that gets the address. Empty means that HostForge picks it. */
@@ -461,6 +463,8 @@ export type DeploymentDTO = {
   public_url?: string
   urls?: string[]
   branch?: string
+  /** Empty when this deploy runs no command before it goes live. */
+  pre_deploy_command?: string
   status: "QUEUED" | "BUILDING" | "SUCCESS" | "FAILED" | "CANCELLED"
   commit_hash: string
   /** The first line of the message. Empty until the server has the code. */

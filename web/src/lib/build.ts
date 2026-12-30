@@ -1,9 +1,9 @@
 import type { ServiceDTO } from "@/api"
 
 /** Text, so a field can be empty while you type. */
-export type BuildText = Record<keyof Pick<ServiceDTO, "root_directory" | "runtime" | "internal_port" | "install_cmd" | "build_cmd" | "start_cmd" | "health_check_path" | "public_part" | "compose_file">, string>
+export type BuildText = Record<keyof Pick<ServiceDTO, "root_directory" | "runtime" | "internal_port" | "install_cmd" | "build_cmd" | "start_cmd" | "pre_deploy_command" | "health_check_path" | "public_part" | "compose_file">, string>
 
-export const newBuild: BuildText = { root_directory: "", runtime: "auto", internal_port: "", install_cmd: "", build_cmd: "", start_cmd: "", health_check_path: "", public_part: "", compose_file: "" }
+export const newBuild: BuildText = { root_directory: "", runtime: "auto", internal_port: "", install_cmd: "", build_cmd: "", start_cmd: "", pre_deploy_command: "", health_check_path: "", public_part: "", compose_file: "" }
 
 /** What the server gets for an empty field. */
 export const buildDefaults: Partial<BuildText> = { internal_port: "3000", health_check_path: "/" }

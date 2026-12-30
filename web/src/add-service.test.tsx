@@ -216,7 +216,7 @@ describe("the first deploy", () => {
     await user.click(screen.getByRole("button", { name: "Deploy to Staging" }))
 
     await waitFor(() => expect(address()).toBe("/projects/shop/staging/store/deployments/first"))
-    expect(create).toHaveBeenCalledWith("shop", { name: "store", repo_url: "https://github.com/acme/store.git", github_installation_id: 7, environment_id: "staging", branch: "main", auto_deploy: true, root_directory: "", runtime: "auto", internal_port: 3000, install_cmd: "", build_cmd: "", start_cmd: "", health_check_path: "/", public_part: "", compose_file: "" })
+    expect(create).toHaveBeenCalledWith("shop", { name: "store", repo_url: "https://github.com/acme/store.git", github_installation_id: 7, environment_id: "staging", branch: "main", auto_deploy: true, root_directory: "", runtime: "auto", internal_port: 3000, install_cmd: "", build_cmd: "", start_cmd: "", pre_deploy_command: "", health_check_path: "/", public_part: "", compose_file: "" })
     expect(variable).toHaveBeenCalledWith("shop", "staging", { key: "API_KEY", value: "secret", service_id: "store" })
     expect(variable.mock.invocationCallOrder[0]).toBeLessThan(deploy.mock.invocationCallOrder[0])
     expect(deploy).toHaveBeenCalledWith("store", "staging")

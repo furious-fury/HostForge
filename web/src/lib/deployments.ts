@@ -24,6 +24,7 @@ const failures = new Map([
   ["git_auth_prepare_failed", "HostForge could not get the code from GitHub."],
   ["railpack_build_failed", "The build stopped."],
   ["health_check_failed", "The app started but did not answer on its health path."],
+  ["pre_deploy_failed", "The command before the deploy failed."],
   ["run_container_failed", "The app did not start."],
   ["compose_file_refused", "HostForge cannot run the Compose file."],
   ["compose_build_failed", "A part of the app was not built."],
@@ -45,20 +46,26 @@ export function deploymentFailure(deployment: DeploymentDTO) {
 const stepsOnScreen = [
   { label: "Get code", records: ["clone", "checkout"], end: "clone" },
   { label: "Build", records: ["disk_check", "railpack_build"], end: "railpack_build" },
+  { label: "Command", records: ["pre_deploy"], end: "pre_deploy" },
   { label: "Start", records: ["container_start"], end: "container_start" },
   { label: "Health check", records: ["health_check"], end: "health_check" },
   { label: "Go live", records: ["platform_domain", "cutover"], end: "cutover" },
 ]
 
-function stepOf(record: DeploymentStepDTO) {
-  return stepsOnScreen.findIndex(({ records }) => records.includes(record.step))
+/** Only a deploy with a command has the step for it. */
+function stepsOf(deployment: DeploymentDTO) {
+  return stepsOnScreen.filter(({ label }) => label !== "Command" || deployment.pre_deploy_command)
 }
 
-/** The place in the five steps where a deploy is, or where it stopped. */
-function currentStep(records: readonly DeploymentStepDTO[]) {
-  const failed = records.find((record) => record.status === "failed" && stepOf(record) >= 0)
-  if (failed) return stepOf(failed)
-  return stepsOnScreen.reduce((next, { end }, index) => records.some((record) => record.step === end && record.status === "ok") ? index + 1 : next, 0)
+function stepOf(record: DeploymentStepDTO, steps = stepsOnScreen) {
+  return steps.findIndex(({ records }) => records.includes(record.step))
+}
+
+/** The place in the steps where a deploy is, or where it stopped. */
+function currentStep(records: readonly DeploymentStepDTO[], steps: typeof stepsOnScreen) {
+  const failed = records.find((record) => record.status === "failed" && stepOf(record, steps) >= 0)
+  if (failed) return stepOf(failed, steps)
+  return steps.reduce((next, { end }, index) => records.some((record) => record.step === end && record.status === "ok") ? index + 1 : next, 0)
 }
 
 /** The records of the server, in the steps on screen. A step that never ran has no row. */
@@ -72,18 +79,21 @@ export function stepStats(records: readonly DeployStepStatsDTO[]) {
 }
 
 /**
- * The five steps of a deploy. The server saves a step only when it ends, so the
+ * The steps of a deploy. The server saves a step only when it ends, so the
  * running step is the first one without a result. It never saves the last one:
  * a deploy that worked went live.
  */
 export function deploymentSteps(deployment: DeploymentDTO, records: readonly DeploymentStepDTO[]): Step[] {
-  const current = deployment.status === "SUCCESS" ? stepsOnScreen.length : currentStep(records)
+  const steps = stepsOf(deployment)
+  const current = deployment.status === "SUCCESS" ? steps.length : currentStep(records, steps)
   const ended = !isRunning(deployment)
 
-  return stepsOnScreen.map(({ label, records: names }, index) => {
+  return steps.map(({ label, records: names }, index) => {
     const time = records.filter((record) => names.includes(record.step)).reduce((sum, record) => sum + record.duration_ms, 0)
     const shown = time ? elapsedTime(time) : undefined
-    if (index < current) return { label, state: "done", time: shown }
+    // The storage of the app comes before the command, and can stop the deploy.
+    const skipped = label === "Command" && deployment.status === "FAILED" && !records.some((record) => names.includes(record.step))
+    if (index < current && !skipped) return { label, state: "done", time: shown }
     if (index === current && deployment.status === "BUILDING") return { label, state: "running" }
     if (index === current && deployment.status === "FAILED") return { label, state: "failed", time: shown }
     return { label, state: ended ? "skipped" : "waiting" }
@@ -93,7 +103,8 @@ export function deploymentSteps(deployment: DeploymentDTO, records: readonly Dep
 /** "Build failed". Without a saved step, nobody can say which one it was. */
 export function failureTitle(deployment: DeploymentDTO, records: readonly DeploymentStepDTO[]) {
   const known = deployment.error_message === "git_auth_prepare_failed" || records.some((record) => stepOf(record) >= 0)
-  return `${known ? stepsOnScreen[Math.min(currentStep(records), stepsOnScreen.length - 1)].label : "Deploy"} failed`
+  const steps = stepsOf(deployment)
+  return `${known ? steps[Math.min(currentStep(records, steps), steps.length - 1)].label : "Deploy"} failed`
 }
 
 const triggers: Record<string, string> = { manual: "You", webhook: "Push", redeploy: "Redeploy", rollback: "Rollback" }

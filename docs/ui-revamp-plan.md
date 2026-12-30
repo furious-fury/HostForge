@@ -240,7 +240,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - Automatic deploy on push, on or off.
 - Variables, or paste a `.env` file.
 - **Build type:** Automatic, Bun or Docker Compose, with one line that says what it does. It is always there and starts on Automatic. People choose Docker Compose themselves; HostForge never switches to it because it found a file. Only then does it read the file, and it says so when the folder has none. "Root folder" and "Compose file" are beside the choice. An empty file field means that HostForge looks for the usual names. "What will run" lists each part, where it comes from and which files it keeps, before anything runs. People choose the part with the address and its port. A database in the file gets a note that it has no backups. A file that HostForge refuses shows each line to change, with "Check again".
-- **Build settings, folded away:** root folder, port, install, build and start commands, health check path. Empty means "work it out".
+- **Build settings, folded away:** root folder, port, install, build and start commands, command before each deploy, health check path. Empty means "work it out".
 - "Deploy" creates the service and opens the deployment.
 - Clear help when GitHub is not connected, or a repository is missing from the list.
 
@@ -331,6 +331,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 |---|---|
 | Get code | `clone`, `checkout` |
 | Build | `disk_check`, `railpack_build` |
+| Command | `pre_deploy`. Only for a deploy with a command |
 | Start | `container_start` |
 | Health check | `health_check` |
 | Go live | `platform_domain`, `cutover` |
@@ -344,6 +345,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 | `clone_failed`, `git_auth_prepare_failed` | HostForge could not get the code from GitHub. | Check GitHub |
 | `railpack_build_failed` | The build stopped. The error is below. | Open the log |
 | `health_check_failed` | The app started but did not answer on its health path. | Check the health path |
+| `pre_deploy_failed` | The command before the deploy failed. It can have changed your database before it stopped. | Open the log |
 | `run_container_failed` | The app did not start. | Open the log |
 | `compose_file_refused` | HostForge cannot run the Compose file. | Open the log |
 | `compose_build_failed` | A part of the app was not built. | Open the log |

@@ -146,7 +146,7 @@ function Failure({ deployment, service }: { deployment: DeploymentDTO; service?:
   const fix = likelyFix(deployment)
   return (
     <Alert title={deploymentFailure(deployment)} action={fix && <Button asChild variant="outline">{fix.href.startsWith("#") ? <a href={fix.href}>{fix.label}</a> : <Link to={fix.href}>{fix.label}</Link>}</Button>}>
-      {whatIsLive(deployment, service)} HostForge does not try again by itself.
+      {whatIsLive(deployment, service)} {deployment.error_message === "pre_deploy_failed" && "The command can have changed your database before it stopped. "}HostForge does not try again by itself.
     </Alert>
   )
 }
