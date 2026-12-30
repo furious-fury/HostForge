@@ -15,13 +15,14 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { DeploymentStatus, RunningDeployment } from "@/deployment-parts"
+import { useAccess } from "@/github-account"
 import { errorText, percentText, relativeTime } from "@/lib/format"
 import { deploymentPath, textLink } from "@/lib/links"
 import { knownName, welcome } from "@/lib/owner-name"
-import { useAccess } from "@/github-account"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
-import { countServices, type ServiceRow } from "@/lib/services"
+import { recentServices, type ServiceRow } from "@/lib/services"
 import { hasRepositories, setupSteps } from "@/lib/setup"
+import { OverviewTotals } from "@/overview-totals"
 import { useRefreshAfterDeploys, useServiceRows, useSystemStatus } from "@/project-queries"
 import { LastDeploy, RestartAction, RowActions, ServiceAddress } from "@/service-parts"
 import { useToast } from "@/toast-provider"
@@ -50,17 +51,18 @@ export function OverviewScreen() {
   return (
     <Page>
       <PageHeader title={welcome(name) || "Overview"} />
+      {(loading || failed || rows.length > 0) && <OverviewTotals projects={projects} rows={rows} deployments={deployments} ready={!loading && !failed} />}
       {problems.map((problem) => <Alert key={problem.id} tone={problem.tone} title={problem.title} action={<ProblemAction action={problem.action} />}>{problem.detail}</Alert>)}
       {running.map((deployment) => <RunningDeployment key={deployment.id} deployment={deployment} />)}
 
       {setup && settingUp && <SetupLine setup={setup} />}
       {setup?.finished && <OwnerLine />}
 
-      <Tray title="Services" aside={!loading && countServices(rows)}>
+      <Tray title="Recent services" aside={rows.length > 0 && <Link to="/projects" className={textLink}>View all</Link>}>
         {loading && !failed
           ? <LoadingRows label="Loading services" />
           : <>
-              {rows.length > 0 && <DataTable label="Services" columns={serviceColumns} rows={rows} rowKey={(row) => row.key} />}
+              {rows.length > 0 && <DataTable label="Recent services" columns={serviceColumns} rows={recentServices(rows, 5)} rowKey={(row) => row.key} />}
               {failed && <LoadError what={rows.length ? "every service" : "your services"} onRetry={retryServices} />}
               {!rows.length && !failed && (settingUp ? <EmptyState>Nothing runs here yet. Your first app shows here.</EmptyState> : <NoServices projectID={projects[0]?.application.id} />)}
             </>}

@@ -27,6 +27,8 @@ export type ServiceRow = {
   /** The container is gone, so a restart cannot work. */
   needsDeploy?: boolean
   canDeploy: boolean
+  /** When its settings changed last. */
+  changedAt: string
   lastDeployment?: DeploymentDTO
   liveDeploymentID?: string
   /** The public address of an app. */
@@ -57,7 +59,7 @@ export function newestFirst(deployments: readonly DeploymentDTO[]) {
 /** `deployments` must be newest first. */
 export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: readonly ServiceDetail[], deployments: readonly DeploymentDTO[]): ServiceRow[] {
   return projects.flatMap(({ application, environments, services, service_bindings, database_instances }) => services.flatMap((service) => {
-    const shared = { projectID: application.id, project: application.name, serviceID: service.id, service: service.name }
+    const shared = { projectID: application.id, project: application.name, serviceID: service.id, service: service.name, changedAt: service.updated_at }
 
     return environments.flatMap((environment): ServiceRow[] => {
       const place = { ...shared, key: `${service.id}/${environment.id}`, environmentID: environment.id, environment: environment.name }
@@ -108,13 +110,11 @@ function crashMessage({ restarts, exit_code, out_of_memory }: Partial<AppRuntime
   return `${reason} Docker started it again ${restarts === 1 ? "once" : `${restarts} times`}. Its logs can say why.`
 }
 
-/** "3 running, 1 failed, 1 stopped" */
-export function countServices(rows: readonly ServiceRow[]) {
-  const count = (state: ServiceState) => rows.filter((row) => row.state === state).length
-  return [[count("running"), "running"], [count("down"), "failed"], [count("stopped"), "stopped"]]
-    .filter(([number]) => number)
-    .map(([number, word]) => `${number} ${word}`)
-    .join(", ")
+/** The last change is the last deploy, or the last change of its settings. */
+const lastChange = ({ lastDeployment, changedAt }: ServiceRow) => Math.max(Date.parse(changedAt), lastDeployment ? Date.parse(lastDeployment.created_at) : 0)
+
+export function recentServices(rows: readonly ServiceRow[], count: number) {
+  return [...rows].sort((a, b) => lastChange(b) - lastChange(a)).slice(0, count)
 }
 
 export function isDeploying(row: ServiceRow) {

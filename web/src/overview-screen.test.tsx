@@ -55,8 +55,10 @@ function Address() {
 function renderOverview() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   render(<MemoryRouter><QueryClientProvider client={client}><ThemeProvider><ToastProvider><ApplicationsApp /><Address /></ToastProvider></ThemeProvider></QueryClientProvider></MemoryRouter>)
-  return screen.findByRole("table", { name: "Services" })
+  return screen.findByRole("table", { name: "Recent services" })
 }
+
+const totals = () => within(screen.getByRole("region", { name: "Status" })).getAllByRole("listitem").map((item) => item.textContent)
 
 beforeEach(() => mockServer())
 afterEach(() => { vi.restoreAllMocks(); window.localStorage.clear() })
@@ -70,11 +72,18 @@ describe("Overview", () => {
     expect(rows[0]).toMatch(/Shop \/ web.*Production.*Running.*Live.*shop\.example\.com/)
     expect(rows[1]).toMatch(/Shop \/ web.*Staging.*Not deployed.*None yet/)
     expect(rows[2]).toMatch(/Shop \/ orders-db.*Production.*Running.*orders-db:5432/)
-    expect(screen.getByText("2 running")).toBeInTheDocument()
+    expect(totals()).toEqual(["2 running", "0 failed", "1 idle"])
+    expect(screen.getByRole("region", { name: "Services" })).toHaveTextContent("2 apps, 1 database")
     expect(await screen.findByRole("img", { name: /^CPU use since/ })).toBeInTheDocument()
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     expect(await screen.findByText("203.0.113.7")).toBeInTheDocument()
     expect(api.application).toHaveBeenCalledTimes(1)
+  })
+
+  it("shows no totals while a part is missing, because they would be wrong", async () => {
+    vi.mocked(api.service).mockRejectedValue(new Error("down"))
+    await renderOverview()
+    expect(totals()).toEqual(["– running", "– failed", "– idle"])
   })
 
   it("greets you by name", async () => {
@@ -150,7 +159,7 @@ describe("Overview", () => {
     expect(alert).toHaveTextContent(title)
     expect(alert).toHaveTextContent(detail)
     expect(within(alert).getByRole("button", { name: "Restart" })).toBeInTheDocument()
-    expect(screen.getByText("1 running, 1 failed")).toBeInTheDocument()
+    expect(totals()).toEqual(["1 running", "1 failed", "1 idle"])
   })
 
   it("sends you to the service when the container is gone, because a restart cannot work", async () => {
