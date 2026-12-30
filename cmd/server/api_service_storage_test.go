@@ -59,7 +59,24 @@ func TestServiceStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An empty volume has a size too.
-	call(http.MethodGet, "", "", http.StatusOK, `"volumes":[{"environment_id":"`+environments[0].ID+`","size_bytes":0}]`)
+	call(http.MethodGet, "", "", http.StatusOK, `"volumes":[{"environment_id":"`+environments[0].ID+`","environment_name":"Production","size_bytes":0}]`)
+	other, err := s.store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: "api", RepoURL: "https://github.com/acme/api"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.AddAppStorage(ctx, other.ID, "/uploads"); err != nil {
+		t.Fatal(err)
+	}
+	recorder := httptest.NewRecorder()
+	s.handleStorage(recorder, httptest.NewRequest(http.MethodGet, "/api/storage", nil))
+	all := decodeResponse(t, recorder)["folders"].([]any)
+	if len(all) != 2 {
+		t.Fatalf("every folder = %v, want two", all)
+	}
+	first, second := all[0].(map[string]any), all[1].(map[string]any)
+	if first["path"] != "/uploads" || first["service_name"] != "api" || first["application_name"] != "Shop" || first["environment_id"] != environments[0].ID || len(first["volumes"].([]any)) != 0 || second["path"] != "/data" {
+		t.Fatalf("unexpected list: %v", all)
+	}
 	call(http.MethodDelete, "/unknown", "", http.StatusNotFound, "storage_not_found")
 	if len(deleted) != 0 {
 		t.Fatalf("deleted %v too early", deleted)

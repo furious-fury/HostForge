@@ -31,7 +31,8 @@ The dashboard calls an application a **project**, and a service of type `applica
 - `GET|POST /api/applications/:applicationID/services`
 - `GET|PATCH|DELETE /api/services/:serviceID`
 - `GET|PATCH /api/services/:serviceID/environments/:environmentID`
-- `GET|POST /api/services/:serviceID/storage` (`folders`, each with `path` and `volumes`: the environments that have it, with `size_bytes` when Docker knows it; POST takes `path`, and can return `invalid_storage_path` or `duplicate_storage_path`. A new folder works from the next deploy.)
+- `GET /api/storage` (`folders` of every app, in the same form as below)
+- `GET|POST /api/services/:serviceID/storage` (`folders`, each with `path`, the names of its app and project, and `volumes`: the environments that have it, with `size_bytes` when Docker knows it; POST takes `path`, and can return `invalid_storage_path` or `duplicate_storage_path`. A new folder works from the next deploy.)
 - `DELETE /api/services/:serviceID/storage/:folderID` (the files are deleted for good as soon as no container has them, which is after the next deploy)
 - `GET /api/repositories/branches?repo_url=...&installation_id=...`
 

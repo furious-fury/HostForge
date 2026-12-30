@@ -257,7 +257,7 @@ describe("settings", () => {
   })
 
   it("adds a storage folder, then asks for a deploy", async () => {
-    const add = vi.spyOn(api, "addServiceStorage").mockRejectedValueOnce(new APIError(422, "invalid_storage_path")).mockImplementation(async (_, path) => ({ folder: { id: "f", path, volumes: [], ...times } }))
+    const add = vi.spyOn(api, "addServiceStorage").mockRejectedValueOnce(new APIError(422, "invalid_storage_path")).mockImplementation(async (_, path) => ({ folder: { id: "f", path } }))
     const user = open("settings")
     const field = await screen.findByLabelText("Folder to keep")
     expect(screen.getByRole("button", { name: "Add folder" })).toBeDisabled()
@@ -274,9 +274,10 @@ describe("settings", () => {
   })
 
   it("says how much each folder has, and asks for its name before the files go", async () => {
+    const place = { service_id: "web", service_name: "web", application_id: "shop", application_name: "Shop", environment_id: "production", created_at: times.created_at }
     mockServer({ folders: [
-      { id: "a", path: "/data", created_at: times.created_at, volumes: [{ environment_id: "production", size_bytes: 1536 }, { environment_id: "staging" }] },
-      { id: "b", path: "/uploads", created_at: times.created_at, volumes: [] },
+      { ...place, id: "a", path: "/data", volumes: [{ environment_id: "production", environment_name: "Production", size_bytes: 1536 }, { environment_id: "staging", environment_name: "Staging" }] },
+      { ...place, id: "b", path: "/uploads", volumes: [] },
     ] })
     const remove = vi.spyOn(api, "deleteServiceStorage").mockResolvedValue({ status: "deleted" })
     const user = open("settings")
@@ -284,7 +285,7 @@ describe("settings", () => {
     expect(rows[0]).toHaveTextContent("/dataProduction: 1.5 KB, Staging: size not known")
     expect(rows[1]).toHaveTextContent("/uploadsProduction: from the next deploy")
 
-    await user.click(screen.getByRole("button", { name: "Remove /data" }))
+    await user.click(screen.getByRole("button", { name: "Remove /data from web" }))
     const dialog = await screen.findByRole("alertdialog")
     expect(dialog).toHaveTextContent("deletes its files in Production and Staging")
     expect(within(dialog).getByRole("button", { name: "Remove folder" })).toBeDisabled()
@@ -292,7 +293,7 @@ describe("settings", () => {
     await confirm(user, "Remove folder")
     expect(remove).toHaveBeenCalledWith("web", "a")
 
-    await user.click(await screen.findByRole("button", { name: "Remove /uploads" }))
+    await user.click(await screen.findByRole("button", { name: "Remove /uploads from web" }))
     expect(await screen.findByRole("alertdialog")).toHaveTextContent("no files are lost")
     await confirm(user, "Remove folder")
     expect(remove).toHaveBeenLastCalledWith("web", "b")

@@ -2,7 +2,7 @@ import type { ComponentType, ReactNode, SVGProps } from "react"
 import {
   Activity, Add, ArrowDown, ArrowDown2, ArrowRight2, ArrowUp2, Book1, Box, Box1,
   Category, Chart2, Clock, CloseCircle, Code1, Coin1, ColorSwatch, Copy, Danger,
-  DocumentCode, DocumentDownload, DocumentUpload, Edit2, Element3, ExportSquare, Filter,
+  DocumentCode, DocumentDownload, DocumentUpload, Driver, Edit2, Element3, ExportSquare, Filter,
   Folder2, Global, Health, Logout, MinusCirlce, Monitor, Moon, Pause, Play,
   Refresh, RowVertical, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
 } from "iconsax-reactjs"
@@ -87,6 +87,7 @@ export const SidebarFoldIcon = iconsax(SidebarLeft)
 export const SidebarOpenIcon = iconsax(SidebarRight)
 export const SignOutIcon = iconsax(Logout)
 export const SquaresFourIcon = iconsax(Element3)
+export const StorageIcon = iconsax(Driver)
 export const SunIcon = iconsax(Sun1)
 export const TextAlignLeftIcon = iconsax(TextalignLeft)
 export const TrashIcon = iconsax(Trash)

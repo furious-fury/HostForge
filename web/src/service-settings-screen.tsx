@@ -39,7 +39,7 @@ function Settings({ project, place, environment, service, row }: Omit<ServicePag
       {row && savedAfter !== undefined && savedAfter === row.lastDeployment?.id && <DeployToUse row={row} what="settings" />}
       <Branch key={place.environmentID} service={service} environment={environment} environmentID={place.environmentID} binding={binding} onSaved={saved} />
       <BuildAndRun service={service} onSaved={saved} />
-      <ServiceStorage service={service} environments={project.environments} environmentID={place.environmentID} onSaved={saved} />
+      <ServiceStorage service={service} environment={environment} environmentID={place.environmentID} onSaved={saved} />
       <Databases project={project} place={place} environment={environment} />
       <DeleteService service={service} projectID={place.projectID} environments={project.environments.map(({ name }) => name)} />
     </>
