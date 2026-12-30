@@ -58,7 +58,7 @@ const modes = [
   { mode: "dark", base: tokensOf("\n.dark"), accentSelector: (id: string) => `.dark[data-accent="${id}"], .dark [data-accent="${id}"]` },
 ]
 
-describe.each(modes)("$mode colours", ({ base, accentSelector }) => {
+describe.each(modes)("$mode colours", ({ mode, base, accentSelector }) => {
   it.each(accents)("$label is readable and does not look like a status", ({ id }) => {
     const accent = tokensOf(accentSelector(id))
 
@@ -74,6 +74,11 @@ describe.each(modes)("$mode colours", ({ base, accentSelector }) => {
   it.each(["background", "sidebar", "tray", "card"])("text is readable on %s", (surface) => {
     expect(contrast(base.foreground, base[surface])).toBeGreaterThanOrEqual(4.5)
     expect(contrast(base["muted-foreground"], base[surface])).toBeGreaterThanOrEqual(4.5)
+  })
+
+  // A light button is as white as the page, so its line is the only shape it has.
+  it.runIf(mode === "light")("the second choice button stands out from the page", () => {
+    for (const surface of ["background", "tray", "card"]) expect(contrast(base["button-border"], base[surface]), surface).toBeGreaterThanOrEqual(3)
   })
 
   it("status and button text is readable", () => {
