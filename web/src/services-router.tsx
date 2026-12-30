@@ -6,7 +6,6 @@ import type { ServiceTab } from "@/lib/links"
 
 const AddService = lazy(() => import("@/services-screens").then((module) => ({ default: module.AddService })))
 const ServiceOverview = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServiceOverview })))
-const ServicesList = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServicesList })))
 
 const oldTabs: Record<string, ServiceTab> = { deployments: "deployments", logs: "logs", metrics: "metrics", environment: "variables", domains: "domains", settings: "settings" }
 
@@ -31,8 +30,9 @@ export function ServicesRouter({ path }: { path: string }) {
   }
 
   if (/^\/projects\/[^/]+\/services\/?$/.test(path)) {
-    return <ServicesList applicationID={path.split("/")[2]} />
+    // The project page lists the services now.
+    return <Navigate replace to={"/projects/" + path.split("/")[2]} />
   }
 
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><h1 className="text-lg font-semibold">Service page not found</h1><p className="mt-2 text-xs text-muted-foreground">This service route is not available.</p><Button asChild className="mt-5"><Link to={"/projects/" + path.split("/")[2] + "/services"}>Return to services</Link></Button></section></main>
+  return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><h1 className="text-lg font-semibold">Service page not found</h1><p className="mt-2 text-xs text-muted-foreground">This service route is not available.</p><Button asChild className="mt-5"><Link to={"/projects/" + path.split("/")[2]}>Return to the project</Link></Button></section></main>
 }

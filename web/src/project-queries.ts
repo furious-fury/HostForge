@@ -3,7 +3,7 @@ import { useEffect, useRef } from "react"
 
 import { api, queryKeys } from "@/api"
 import { isRunning } from "@/lib/deployments"
-import { newestFirst, type ProjectDetail } from "@/lib/services"
+import { newestFirst, type ProjectDetail, serviceRows } from "@/lib/services"
 
 /** Projects that are not archived, with their environments and services. */
 export function useProjects({ enabled = true, live = false } = {}) {
@@ -35,6 +35,26 @@ export function useDeployments() {
   const deployments = newestFirst(query.data?.deployments ?? [])
 
   return { ...query, deployments, running: deployments.filter(isRunning) }
+}
+
+/** Every service of every project, with what it does now. Overview and Projects share this. */
+export function useServiceRows() {
+  const { projects, ...projectsQuery } = useProjects({ live: true })
+  const deploymentsQuery = useDeployments()
+  const apps = projects.flatMap(({ services }) => services.filter((service) => service.service_type === "application"))
+  const serviceQueries = useQueries({ queries: apps.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal), refetchInterval: 15_000 })) })
+
+  return {
+    projects,
+    rows: serviceRows(projects, serviceQueries.flatMap(({ data }) => data ?? []), deploymentsQuery.deployments),
+    deploymentsQuery,
+    isPending: projectsQuery.isPending || deploymentsQuery.isPending || serviceQueries.some((query) => query.isPending),
+    isError: projectsQuery.isError || serviceQueries.some((query) => query.isError),
+    refetch: () => {
+      projectsQuery.refetch()
+      serviceQueries.forEach((query) => void query.refetch())
+    },
+  }
 }
 
 /** The public IPv4 address. The server measures its folders for this answer, so ask once. */

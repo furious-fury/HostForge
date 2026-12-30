@@ -15,7 +15,7 @@ import {
 } from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
-import { ApplicationTabs } from "@/components/application-tabs"
+import { ProjectTabs } from "@/components/project-tabs"
 import { StatusBadge } from "@/components/status-badge"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Button } from "@/components/ui/button"
@@ -117,14 +117,14 @@ export function EnvironmentScreen({ applicationID }: { applicationID: string }) 
     setImportMessage(`${result.entries.length} validated variables are ready to import.`)
   }
   return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <PageHeader title="Environment" description="Manage encrypted variables inherited by services." back={{ label: "Back to overview", href: base }}>
+    <PageHeader title="Variables" description="Manage encrypted variables inherited by services." back={{ label: "Back to overview", href: base }}>
       <AppSelect options={environments.map((item) => item.name)} value={environment?.name || environmentName} onValueChange={changeEnvironment} className="h-9 min-w-36 bg-card text-xs" />
       <Button variant="outline" disabled={!variables.length} onClick={exportNames}><DownloadSimpleIcon />Export names</Button>
       <input ref={fileInput} className="hidden" type="file" accept=".env,text/plain" onChange={(event) => { void readEnvFile(event.target.files?.[0]); event.currentTarget.value = "" }} />
       <Button variant="outline" disabled={!environment || importMutation.isPending} onClick={() => fileInput.current?.click()}><UploadSimpleIcon />Import .env</Button>
       <Button onClick={() => setAdding((current) => !current)}><PlusIcon />Add variable</Button>
     </PageHeader>
-    <ApplicationTabs active="Environment" applicationID={applicationID} />
+    <ProjectTabs active="Variables" projectID={applicationID} />
     {importMessage && <div className={`mb-5 rounded-xl border p-4 text-xs ${importMutation.isError || importMessage.startsWith("Import rejected") ? "border-destructive/30 bg-destructive/5 text-destructive" : "bg-card text-muted-foreground"}`}>{importMutation.isError ? importMutation.error.message : importMessage}{importEntries.length > 0 && <ConfirmationAction title={`Import ${importEntries.length} encrypted variables?`} description="Existing keys will be replaced. Secret values will be encrypted and never returned by the server." confirmLabel="Import variables" onConfirm={() => importMutation.mutateAsync()} trigger={<Button className="ml-4" size="sm" disabled={importMutation.isPending}>{importMutation.isPending ? "Importing..." : "Confirm import"}</Button>} />}</div>}
     {adding && environment && <Panel title="Add or replace variable" subtitle="Values are encrypted and never returned by the API"><form className="grid gap-4 p-5 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (!replacing) upsertMutation.mutate() }}><Field label="Key"><Input value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} placeholder="DATABASE_URL" autoComplete="off" /></Field><Field label="Secret value"><Input type="password" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Enter a new value" autoComplete="new-password" /></Field>{replacing ? <ConfirmationAction title={`Replace ${key}?`} description="The previous secret cannot be recovered. Running containers keep it until the next deployment." confirmLabel="Replace secret" onConfirm={() => upsertMutation.mutateAsync()} trigger={<Button type="button" disabled={!value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Replace variable"}</Button>} /> : <Button type="submit" disabled={!key.trim() || !value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Save variable"}</Button>}</form>{upsertMutation.isError && <p className="border-t px-5 py-3 text-xs text-destructive">{upsertMutation.error.message}</p>}</Panel>}
     <section className={`overflow-hidden rounded-xl border bg-card ${adding ? "mt-5" : ""}`}><header className="flex items-center gap-3 border-b bg-muted/70 px-5 py-4"><BracketsCurlyIcon size={17} /><div><h2 className="text-sm font-semibold">Shared variables</h2><p className="mt-0.5 text-xs text-muted-foreground">Only masked secret metadata is visible.</p></div><span className="ml-auto text-xs text-muted-foreground">{variables.length} variables</span></header>
@@ -201,7 +201,7 @@ export function DomainsScreen({ applicationID }: { applicationID: string }) {
       <Button variant="outline" disabled={!customDomains.length || dnsCheckMutation.isPending} onClick={() => dnsCheckMutation.mutate()}><GlobeIcon />{dnsCheckMutation.isPending ? "Checking DNS..." : "Check custom DNS"}</Button>
       <Button disabled={!services.length} onClick={() => setAdding((current) => !current)}><PlusIcon />Add domain</Button>
     </PageHeader>
-    <ApplicationTabs active="Domains" applicationID={applicationID} />
+    <ProjectTabs active="Domains" projectID={applicationID} />
     {domainNotice && <div role="status" className="mb-5 rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground">{domainNotice}</div>}
     {mutationError && <div role="alert" className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-xs text-destructive">{domainMutationError(mutationError)}</div>}
     {customDomains.length > 0 && guidance && <DNSGuidance guidance={guidance} />}

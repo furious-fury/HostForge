@@ -5,35 +5,27 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 import {
   CalendarDotsIcon,
   CodeIcon,
-  CubeIcon,
   DatabaseIcon,
   DeployIcon,
   GithubLogoIcon,
   GlobeIcon,
   HardDrivesIcon,
-  MagnifyingGlassIcon,
-  PlusIcon,
   TrashIcon,
 } from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
-import { ApplicationTabs } from "@/components/application-tabs"
 import { DatabaseServiceTabs } from "@/components/database-service-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { InitialDatabaseCredentials } from "@/initial-database-credentials"
 import { initialDatabaseCredentialProgress, type InitialDatabaseCredentialProgress } from "@/initial-database-credential-progress"
-import { StackIdentity } from "@/components/stack-identity"
 import { StatusBadge } from "@/components/status-badge"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Button } from "@/components/ui/button"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { servicePath, type ServiceTab, serviceTabPath } from "@/lib/links"
 import { useToast } from "@/toast-provider"
-import "@/services.css"
 
 function initialCredentialStorageKey(serviceID: string) {
   return `hostforge:initial-database-credentials:${serviceID}`
@@ -81,71 +73,6 @@ class InitialServiceDeploymentError extends Error {
     super("The service and branch were saved, but the first deployment could not be started.")
     this.name = "InitialServiceDeploymentError"
   }
-}
-
-export function ServicesList({ applicationID }: { applicationID: string }) {
-  const navigate = useNavigate()
-  const [query, setQuery] = useState("")
-  const [category, setCategory] = useState<"active" | "failed" | "deleted">("active")
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  if (applicationQuery.isPending) return <main className="mx-auto w-full max-w-[1600px] animate-pulse px-4 py-8 sm:px-6 lg:px-8"><div className="h-8 w-48 rounded bg-muted" /><div className="mt-6 h-80 rounded-xl border bg-card" /></main>
-  if (applicationQuery.isError) return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-8 text-center"><h1 className="text-sm font-semibold">Services could not be loaded</h1><Button className="mt-4" variant="outline" onClick={() => applicationQuery.refetch()}>Retry</Button></section></main>
-  const { application, environments, services, service_bindings: bindings } = applicationQuery.data
-  const databaseInstances = applicationQuery.data.database_instances || {}
-  const serviceStates = new Map(services.map((service) => [service.id, service.service_type === "database" ? databaseServiceListState(databaseInstances[service.id] || [], environments) : serviceListState(bindings[service.id] || [], environments)]))
-  const deletedServiceIDs = new Set(services.filter((service) => { const instances = databaseInstances[service.id] || []; return service.service_type === "database" && instances.length > 0 && instances.every((instance) => instance.status === "deleted") }).map((service) => service.id))
-  const failedServiceIDs = new Set(services.filter((service) => !deletedServiceIDs.has(service.id) && serviceStates.get(service.id)?.status === "Failed").map((service) => service.id))
-  const activeServices = services.filter((service) => !deletedServiceIDs.has(service.id) && !failedServiceIDs.has(service.id))
-  const categoryServices = category === "deleted" ? services.filter((service) => deletedServiceIDs.has(service.id)) : category === "failed" ? services.filter((service) => failedServiceIDs.has(service.id)) : activeServices
-  const visibleRows = categoryServices.filter((service) => [service.name, service.repo_url, service.runtime].join(" ").toLowerCase().includes(query.toLowerCase()))
-  const states = activeServices.map((service) => service.service_type === "database" ? databaseServiceListState(databaseInstances[service.id] || [], environments) : serviceListState(bindings[service.id] || [], environments))
-  const running = states.filter((state) => state.status === "Running" || state.status === "Healthy").length
-  const stopped = states.filter((state) => state.status === "Stopped").length
-  const awaiting = states.filter((state) => state.status === "Awaiting deployment").length
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">Services</h1><p className="mt-2 text-sm text-muted-foreground">Deployable components of {application.name} across every environment.</p></div><Button className="sm:ml-auto" onClick={() => navigate("/projects/" + applicationID + "/services/new")}><PlusIcon />Add service</Button></div>
-    <ApplicationTabs active="Services" applicationID={applicationID} />
-    <section className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">{[{ label: "Active services", value: activeServices.length }, { label: "Running", value: running }, { label: "Stopped", value: stopped }, { label: "Awaiting deploy", value: awaiting }].map((item) => <article key={item.label} className="hf-service-summary"><p className="text-xs text-muted-foreground">{item.label}</p><p className="mt-4 text-2xl font-semibold tracking-tight">{item.value}</p><p className="mt-1 text-[11px] text-muted-foreground">Across all environments</p></article>)}</section>
-    <section className="overflow-hidden rounded-xl border bg-card"><header className="flex flex-col gap-3 border-b bg-muted/70 p-4 sm:flex-row sm:items-center"><div><h2 className="text-sm font-semibold">{category === "deleted" ? "Deleted databases" : category === "failed" ? "Failed services" : "Active services"}</h2><p className="mt-0.5 text-xs text-muted-foreground">{category === "deleted" ? "Recoverable database volumes within their retention window" : category === "failed" ? "Services requiring provisioning or runtime attention" : "Source and release bindings"}</p></div><label className="relative sm:ml-auto sm:w-72"><MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={15} /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="h-9 w-full bg-card pl-9 text-xs" placeholder={category === "deleted" ? "Search deleted databases" : category === "failed" ? "Search failed services" : "Search active services"} /></label></header>
-      <div className="border-b px-4 py-3"><Tabs value={category} onValueChange={(value) => { setCategory(value as "active" | "failed" | "deleted"); setQuery("") }}><TabsList aria-label="Service categories" className="h-9"><TabsTrigger value="active" className="text-xs">Active <span className="ml-1.5 text-[10px] opacity-70">{activeServices.length}</span></TabsTrigger><TabsTrigger value="failed" className="text-xs">Failed <span className="ml-1.5 text-[10px] opacity-70">{failedServiceIDs.size}</span></TabsTrigger><TabsTrigger value="deleted" className="text-xs">Deleted <span className="ml-1.5 text-[10px] opacity-70">{deletedServiceIDs.size}</span></TabsTrigger></TabsList></Tabs></div>
-      {visibleRows.length ? <div className="p-4"><div className="overflow-x-auto rounded-lg border"><Table className="w-full min-w-[880px]"><TableHeader><TableRow><TableHead>Service</TableHead><TableHead>Source</TableHead><TableHead>Stack</TableHead><TableHead>Binding</TableHead><TableHead>Status</TableHead><TableHead>Active resource</TableHead><TableHead>Port</TableHead></TableRow></TableHeader><TableBody>{visibleRows.map((service) => { const databaseState = service.service_type === "database" ? databaseServiceListState(databaseInstances[service.id] || [], environments) : undefined; const state = databaseState || serviceListState(bindings[service.id] || [], environments); return <TableRow key={service.id}><TableCell><Link to={"/projects/" + applicationID + "/services/" + service.id} className="flex items-center gap-3 text-xs font-semibold hover:underline">{service.service_type === "database" ? <DatabaseIdentity engine={service.stack_kind} label={service.stack_label} showLabel={false} iconClassName="size-8" imageClassName="size-5" /> : <StackIdentity kind={service.stack_kind} label={service.stack_label} showLabel={false} />}{service.name}</Link></TableCell><TableCell className="max-w-64 truncate text-xs text-muted-foreground">{service.service_type === "database" ? "HostForge managed database" : service.repo_url}</TableCell><TableCell>{service.service_type === "database" ? <DatabaseIdentity engine={service.stack_kind} label={service.stack_label} iconClassName="size-7 rounded-md" imageClassName="size-5" /> : <StackIdentity kind={service.stack_kind} label={service.stack_label} iconClassName="size-7 rounded-md" />}</TableCell><TableCell><span className="font-mono text-xs">{databaseState ? `${databaseState.instanceCount} isolated env${databaseState.instanceCount === 1 ? "" : "s"}` : state.binding?.branch || "Not set"}</span>{state.environment && <span className="mt-1 block text-[10px] text-muted-foreground">{state.environment.name}</span>}</TableCell><TableCell><StatusPill status={state.status} />{state.environment && <span className="mt-1 block text-[10px] text-muted-foreground">{state.environment.name}</span>}</TableCell><TableCell className="font-mono text-xs text-muted-foreground">{databaseState ? databaseState.instance?.volume_name || "Reserved" : state.binding?.active_deployment_id || "None"}</TableCell><TableCell className="font-mono text-xs">:{service.internal_port}</TableCell></TableRow> })}</TableBody></Table></div></div> : <div className="px-6 py-14 text-center"><CubeIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">{query ? "No matching services" : category === "deleted" ? "No deleted databases" : category === "failed" ? "No failed services" : "No active services"}</p><p className="mt-1 text-xs text-muted-foreground">{query ? "Try a different search term." : category === "deleted" ? "Databases in their seven-day recovery window will appear here." : category === "failed" ? "Services with failed provisioning or runtime state will appear here." : "Add an app or database to get started."}</p>{category === "active" && !query && <Button className="mt-4" onClick={() => navigate("/projects/" + applicationID + "/services/new")}><PlusIcon />Add service</Button>}</div>}
-      <footer className="border-t bg-muted/30 px-5 py-3 text-[11px] text-muted-foreground">{visibleRows.length} {category === "deleted" ? "deleted databases" : category === "failed" ? "failed services" : "active services"}</footer>
-    </section>
-  </main>
-}
-
-function serviceListState(bindings: ServiceEnvironmentDTO[], environments: EnvironmentDTO[]) {
-  const binding = bindings.find((item) => item.active_deployment_id && item.desired_state === "running")
-    || bindings.find((item) => item.active_deployment_id)
-    || bindings.find((item) => item.branch)
-    || bindings[0]
-  const environment = environments.find((item) => item.id === binding?.environment_id)
-  const status = binding?.desired_state === "stopped" && binding.active_deployment_id
-    ? "Stopped"
-    : binding?.active_deployment_id
-      ? "Running"
-      : binding?.branch
-        ? "Awaiting deployment"
-        : "Configuration required"
-  return { binding, environment, status }
-}
-
-function databaseServiceListState(instances: import("@/api").DatabaseInstanceDTO[], environments: EnvironmentDTO[]) {
-  const instance = instances.find((item) => item.status === "healthy")
-    || instances.find((item) => item.status === "starting" || item.status === "provisioning")
-    || instances.find((item) => item.status === "failed")
-    || instances[0]
-  const environment = environments.find((item) => item.id === instance?.environment_id)
-  const status = instances.some((item) => item.status === "healthy")
-    ? "Healthy"
-    : instances.some((item) => item.status === "starting" || item.status === "provisioning")
-      ? "Provisioning"
-      : instances.some((item) => item.status === "failed")
-        ? "Failed"
-        : instances.some((item) => item.status === "deleted")
-          ? "Deleted"
-          : "Stopped"
-  return { instance, instanceCount: instances.length, binding: undefined, environment, status }
 }
 
 export function AddService({ applicationID }: { applicationID: string }) {
@@ -230,7 +157,7 @@ export function AddService({ applicationID }: { applicationID: string }) {
       <Panel title="Build and runtime" subtitle="Railpack detects framework defaults during the first deployment"><div className="grid gap-5 p-6 sm:grid-cols-2"><Field label="Service name"><Input value={serviceName} onChange={(event) => setName(event.target.value)} placeholder="api" /></Field><Field label="Runtime"><AppSelect options={["auto", "bun"]} value={runtime} onValueChange={setRuntime} className="h-10 w-full bg-background text-xs" /></Field><Field label="Root directory"><Input value={rootDirectory} onChange={(event) => setRootDirectory(event.target.value)} placeholder="Repository root" /></Field><Field label="Internal port"><Input type="number" min="1" max="65535" value={internalPort} onChange={(event) => setInternalPort(event.target.value)} /></Field><Field label="Install command"><Input value={installCmd} onChange={(event) => setInstallCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Build command"><Input value={buildCmd} onChange={(event) => setBuildCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Start command"><Input value={startCmd} onChange={(event) => setStartCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Health-check path"><Input value={healthPath} onChange={(event) => setHealthPath(event.target.value)} placeholder="/" /><span className="mt-1.5 block text-[10px] leading-4 text-muted-foreground">Use `/` for zero-config framework apps. Set a dedicated endpoint only when the app provides one.</span></Field></div></Panel>
       <Panel title="Release behavior" subtitle="The first deployment starts immediately after the service is created"><div className="p-6"><label className="flex items-center justify-between gap-5 rounded-lg border bg-muted/25 p-4"><span><span className="block text-xs font-semibold">Deploy future pushes automatically</span><span className="mt-1 block text-[11px] leading-5 text-muted-foreground">When enabled, pushes to {selectedBranch || "the selected branch"} will create new deployments for {environment?.name || "this environment"}.</span></span><Switch checked={autoDeploy} onCheckedChange={setAutoDeploy} aria-label="Deploy future pushes automatically" /></label><p className="mt-4 text-[11px] leading-5 text-muted-foreground">Railpack detects the app stack, build method, and runtime commands during the first deployment. You will be taken to live deployment details to watch detection and build progress.</p></div></Panel>
       {createMutation.isError && !(createMutation.error instanceof InitialServiceDeploymentError) && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{serviceSourceError(createMutation.error)}</div>}
-      <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={() => setServiceType(null)}>Change service type</Button><Button type="button" variant="outline" onClick={() => navigate("/projects/" + applicationID + "/services")}>Cancel</Button><Button type="submit" disabled={!serviceName.trim() || !installation || !repository || !selectedBranch || createMutation.isPending}><DeployIcon />{createMutation.isPending ? "Creating and starting deployment..." : "Create and deploy"}</Button></div>
+      <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={() => setServiceType(null)}>Change service type</Button><Button type="button" variant="outline" onClick={() => navigate("/projects/" + applicationID)}>Cancel</Button><Button type="submit" disabled={!serviceName.trim() || !installation || !repository || !selectedBranch || createMutation.isPending}><DeployIcon />{createMutation.isPending ? "Creating and starting deployment..." : "Create and deploy"}</Button></div>
     </form>
     }
   </main>

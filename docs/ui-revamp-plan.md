@@ -88,7 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 12 to 19 and 26 are at their new addresses. A database keeps its old address until step 7.
+Screens 4 to 6, 12 to 19 and 26 are at their new addresses. The tabs Domains, Variables and Settings of a project open the old screens until 7 to 9 are built. A database keeps its old address until step 7.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -161,7 +161,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** find a project and see if it is healthy.
 
 **Must have**
-- Name, health for each environment, last deploy, number of services and domains.
+- Name, health for each environment, last deploy, number of services and domains. Health comes from the services themselves, because the counts of the server miss a crash. An archived project has only the counts.
 - Search. A filter for archived projects.
 - "New project".
 
@@ -187,7 +187,9 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 - Services: what each does now, last deploy, address.
 - Databases: what each does now, last backup, which services use it.
 - "Add service", with two choices: app or database.
-- Tabs: Overview, Domains, Variables, Settings.
+- Tabs: Overview, Domains, Variables, Settings. Activity stays here until its own page exists (21).
+- An app that is not set up in this environment stays in the list, with "Set up".
+- Deleted databases, with the date until which their data is kept. Hidden when there are none.
 
 **Empty:** one button to add the first service.
 **Phone:** made for. **Server:** ready.
@@ -587,7 +589,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
-6. **Projects** (4 to 10).
+6. **Projects.** The list, New project and the project page (4 to 6) are done. Domains, variables, settings and Add a service (7 to 10) are next.
 7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.

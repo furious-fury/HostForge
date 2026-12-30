@@ -6,30 +6,25 @@ import { api, type DeploymentDTO, type HostSampleDTO, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { History, Meter } from "@/components/blocks"
 import { DataTable } from "@/components/data-table"
-import { ArrowClockwiseIcon, DeployIcon, PlayIcon, TextAlignLeftIcon } from "@/components/icons"
+import { ArrowClockwiseIcon, DeployIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
-import { WebAddress } from "@/components/web-address"
 import { When } from "@/components/when"
 import { DeploymentStatus, RunningDeployment } from "@/deployment-parts"
 import { percentText, relativeTime } from "@/lib/format"
 import { deploymentPath, textLink } from "@/lib/links"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
-import { countServices, isDeploying, type ServiceRow, serviceRows } from "@/lib/services"
-import { useDeployments, useProjects, useRefreshAfterDeploys, useSystemStatus } from "@/project-queries"
-import { DeployAction, RestartAction } from "@/service-parts"
+import { countServices, type ServiceRow } from "@/lib/services"
+import { useRefreshAfterDeploys, useServiceRows, useSystemStatus } from "@/project-queries"
+import { LastDeploy, RestartAction, RowActions, ServiceAddress } from "@/service-parts"
 
 export function OverviewScreen() {
-  const { projects, ...projectsQuery } = useProjects({ live: true })
-  const deploymentsQuery = useDeployments()
+  const { projects, rows, deploymentsQuery, isPending: loading, isError: failed, refetch: retryServices } = useServiceRows()
   const { deployments, running } = deploymentsQuery
-  const apps = projects.flatMap(({ services }) => services.filter((service) => service.service_type === "application"))
-  const serviceQueries = useQueries({ queries: apps.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal), refetchInterval: 15_000 })) })
-  const rows = serviceRows(projects, serviceQueries.flatMap(({ data }) => data ?? []), deployments)
 
   const instanceIDs = rows.flatMap(({ instanceID }) => instanceID ?? [])
   const backupQueries = useQueries({ queries: instanceIDs.map((id) => ({ queryKey: ["database-backups", id], queryFn: ({ signal }: { signal: AbortSignal }) => api.databaseBackups(id, signal), refetchInterval: 60_000 })) })
@@ -45,13 +40,6 @@ export function OverviewScreen() {
   })
 
   useRefreshAfterDeploys()
-
-  const loading = projectsQuery.isPending || deploymentsQuery.isPending || serviceQueries.some((query) => query.isPending)
-  const failed = projectsQuery.isError || serviceQueries.some((query) => query.isError)
-  const retryServices = () => {
-    projectsQuery.refetch()
-    serviceQueries.forEach((query) => void query.refetch())
-  }
 
   return (
     <Page>
@@ -112,38 +100,9 @@ const serviceColumns = [
   { label: "Environment", render: (row: ServiceRow) => row.environment },
   { label: "Now", render: (row: ServiceRow) => <Status tone={row.status.tone}>{row.status.label}</Status> },
   { label: "Last deploy", render: (row: ServiceRow) => <LastDeploy row={row} /> },
-  { label: "Address", render: (row: ServiceRow) => <Address row={row} />, mono: true },
+  { label: "Address", render: (row: ServiceRow) => <ServiceAddress row={row} />, mono: true },
   { label: "Actions", render: (row: ServiceRow) => <RowActions row={row} /> },
 ]
-
-function LastDeploy({ row }: { row: ServiceRow }) {
-  if (row.instanceID) return "None"
-  if (!row.lastDeployment) return row.liveDeploymentID ? <Link to={`/deployments/${row.liveDeploymentID}`} className={textLink}>Open</Link> : "None yet"
-  return (
-    <Link to={deploymentPath(row.lastDeployment)} className={`${textLink} inline-flex items-center gap-2 whitespace-nowrap`}>
-      <DeploymentStatus deployment={row.lastDeployment} />
-      <span className="font-mono text-small font-normal text-muted-foreground"><When at={row.lastDeployment.created_at} /></span>
-    </Link>
-  )
-}
-
-function Address({ row }: { row: ServiceRow }) {
-  if (row.url) return <WebAddress url={row.url} className="md:max-w-36 2xl:max-w-80" />
-  return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
-}
-
-function RowActions({ row }: { row: ServiceRow }) {
-  const place = `${row.service}, ${row.environment}`
-  const restart = row.state === "stopped" ? "Start" : "Restart"
-
-  return (
-    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
-      <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
-      {row.state !== "not deployed" && !row.needsDeploy && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={restart} aria-label={`${restart} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
-      {row.canDeploy && <DeployAction row={row} trigger={<Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} />} />}
-    </span>
-  )
-}
 
 const deploymentColumns = [
   { label: "Service", render: (item: DeploymentDTO) => <Link to={deploymentPath(item)} className={textLink}>{item.application_name} / {item.service_name}</Link> },

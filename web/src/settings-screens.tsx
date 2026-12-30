@@ -16,7 +16,7 @@ import {
 import { api, APIError, queryKeys, type BackupDestinationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
 import { docsURL } from "@/lib/links"
 import { AppSelect } from "@/components/app-select"
-import { ApplicationTabs } from "@/components/application-tabs"
+import { ProjectTabs } from "@/components/project-tabs"
 import { DatabaseServiceTabs } from "@/components/database-service-tabs"
 import { DatabaseExternalAccess } from "@/database-external-access"
 import { ConfirmationAction } from "@/components/confirmation-action"
@@ -297,7 +297,7 @@ export function ApplicationSettings({ applicationID }: { applicationID: string }
   const form = draft || { name: application.name, description: application.description }
 
   return <Page title="Project settings" description={`Manage ${application.name} identity and lifecycle.`}>
-    <ApplicationTabs active="Settings" applicationID={applicationID} />
+    <ProjectTabs active="Settings" projectID={applicationID} />
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
       <Section title="General" description="Project identity shared by every environment and service." footer={<Button disabled={update.isPending || !form.name.trim()} onClick={() => update.mutate({ name: form.name.trim(), description: form.description.trim() })}>{update.isPending ? "Saving..." : "Save changes"}</Button>}>
         <Field label="Project name"><Input value={form.name} onChange={(event) => setDraft({ ...form, name: event.target.value })} className="h-10 bg-background text-xs" /></Field>

@@ -146,26 +146,6 @@ describe("project shell with a newly created empty project", () => {
     expect(screen.getByRole("link", { name: "Go to Overview" })).toHaveAttribute("href", "/")
   })
 
-  it("uses database engine icons in the project overview service list", async () => {
-    mockShellAPI()
-    const databaseService: ServiceDTO = {
-      ...service,
-      id: "database-1",
-      service_type: "database",
-      name: "Primary database",
-      repo_url: "",
-      stack_kind: "postgresql",
-      stack_label: "PostgreSQL",
-      internal_port: 5432,
-    }
-    vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [databaseService], service_bindings: {} })
-
-    renderApp(`/projects/${application.id}`)
-
-    expect(await screen.findByRole("img", { name: "PostgreSQL database icon" })).toHaveAttribute("src", "/db/postgresql.png")
-    expect(screen.getByText("HostForge managed database")).toBeInTheDocument()
-  })
-
   it("renders the add-service GitHub prerequisite state", async () => {
 	const user = userEvent.setup()
     mockShellAPI()
@@ -179,30 +159,6 @@ describe("project shell with a newly created empty project", () => {
     expect(breadcrumbs.closest("header")).toBeNull()
   })
 
-  it("offers operational project filters instead of raw deployment states", async () => {
-    const user = userEvent.setup()
-    mockShellAPI()
-    renderApp("/projects")
-
-    expect(await screen.findByRole("heading", { name: "Projects" })).toBeInTheDocument()
-    for (const label of ["Production live", "Staging only", "Needs attention", "Setup needed", "Archived"]) {
-      expect(screen.getByRole("button", { name: label })).toBeInTheDocument()
-    }
-    expect(screen.queryByRole("button", { name: "Not deployed" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "No services" })).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "Setup needed" }))
-    expect(screen.getByRole("link", { name: /test/i })).toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "Production live" }))
-    expect(screen.getByText("No projects match this view")).toBeInTheDocument()
-    expect(screen.getByText("You do not currently have any projects in the production live category.")).toBeInTheDocument()
-    expect(screen.queryByText("Create your first project")).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole("button", { name: "View all projects" }))
-    expect(screen.getByRole("link", { name: /test/i })).toBeInTheDocument()
-  })
-
   it.each([
     ["Domains", `/projects/${application.id}/domains`],
     ["Settings", `/projects/${application.id}/settings`],
@@ -212,7 +168,7 @@ describe("project shell with a newly created empty project", () => {
 
     expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Project settings" : "Domains" })).toBeInTheDocument()
     const tabs = screen.getByRole("navigation", { name: "Project navigation" })
-    for (const label of ["Overview", "Services", "Deployments", "Domains", "Environment", "Activity", "Settings"]) {
+    for (const label of ["Overview", "Domains", "Variables", "Activity", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
     expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")
@@ -237,10 +193,9 @@ describe("project shell with a newly created empty project", () => {
     renderApp("/projects")
     await screen.findByRole("heading", { name: "Projects" })
 
-    const topBar = screen.getByRole("link", { name: "New project" })
-    const page = screen.getByRole("button", { name: "New project" })
+    await screen.findByRole("link", { name: "test" })
+    const [topBar, page] = screen.getAllByRole("link", { name: "New project" })
     expect(topBar).toHaveClass("max-md:hidden")
     expect(page).toHaveClass("md:hidden")
-    expect(screen.queryByRole("button", { name: "Create project" })).not.toBeInTheDocument()
   })
 })
