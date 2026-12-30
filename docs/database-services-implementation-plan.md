@@ -229,6 +229,8 @@ Create one user-defined Docker bridge network per application environment:
 
 User-defined bridge networks provide container-name and alias DNS resolution. Each database instance receives a stable alias derived from its service identity. Application containers are attached to the environment network in addition to retaining their existing loopback host-port binding for Caddy.
 
+Every app and database also joins one shared, internal network, `hostforge-shared`. The private URL of a database therefore works in every project on the server, and its password is what protects it. The environment network keeps the default route and the published port.
+
 Rules:
 
 - Production application containers attach only to the Production network.

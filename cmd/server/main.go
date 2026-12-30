@@ -328,6 +328,7 @@ func runServer(log *slog.Logger, args []string) int {
 
 	caddyReconciler.Start(shutdownCtx)
 	services.StartSupersededContainerLoop(shutdownCtx, log, store, dockerClient, caddyReconciler)
+	services.StartSharedNetworkLoop(shutdownCtx, log, dockerClient)
 	services.StartDatabasePurgeLoop(shutdownCtx, log, store, dockerClient)
 	services.StartDatabaseBackupScheduleLoop(shutdownCtx, log, store, cfg.DatabaseTransferMaxPerHour)
 	services.StartDatabaseBackupRetentionLoop(shutdownCtx, log, store, envSealer)
