@@ -172,7 +172,7 @@ describe("a project", () => {
     expect(await within(database).findByText("Failed")).toBeInTheDocument()
     expect(within(database).getByRole("cell", { name: /web/ })).toBeInTheDocument()
     expect(screen.queryByRole("table", { name: "Deleted databases" })).not.toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Add service" })).toHaveAttribute("href", "/projects/shop/services/new")
+    expect(screen.getByRole("link", { name: "Add service" })).toHaveAttribute("href", "/projects/shop/services/new?environment=production")
   })
 
   it("lists a service that is not set up in the other environment", async () => {

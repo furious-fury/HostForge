@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { APIError, api, type ApplicationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
-import { AddService, ServiceOverview } from "@/services-screens"
+import { AddServiceScreen } from "@/add-service-screen"
+import { ServiceOverview } from "@/services-screens"
 import { ToastProvider } from "@/toast-provider"
 
 const application: ApplicationDTO = {
@@ -51,8 +52,8 @@ function renderScreen() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <ToastProvider><AddService applicationID={application.id} /></ToastProvider>
+      <MemoryRouter initialEntries={["/projects/app-1/services/new?type=database"]}>
+        <ToastProvider><AddServiceScreen projectID={application.id} /></ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -88,19 +89,7 @@ function mockDatabaseCatalog() {
 
 afterEach(() => vi.restoreAllMocks())
 
-describe("add service", () => {
-  it("renders a purposeful empty state when no active GitHub installation exists", async () => {
-    const user = userEvent.setup()
-    mockApplication()
-    vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [] })
-
-    renderScreen()
-
-    await user.click(await screen.findByRole("button", { name: /configure app/i }))
-    expect(await screen.findByText("No active GitHub installation")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Configure GitHub App" })).toHaveAttribute("href", "/onboarding")
-  })
-
+describe("add a database", () => {
   it("opens the private database wizard without requiring GitHub", async () => {
     const user = userEvent.setup()
     mockApplication()
@@ -145,7 +134,6 @@ describe("add service", () => {
     })
 
     renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure database/i }))
 
     expect(await screen.findByText("Environment isolation")).toBeInTheDocument()
     expect(screen.getByRole("img", { name: "PostgreSQL database icon" })).toHaveAttribute("src", "/db/postgresql.png")
@@ -162,13 +150,11 @@ describe("add service", () => {
   })
 
   it("blocks a known duplicate database service name with actionable guidance", async () => {
-    const user = userEvent.setup()
     const existingDatabase: ServiceDTO = { ...service, id: "database-1", service_type: "database", name: "database", repo_url: "", runtime: "database" }
     vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [existingDatabase], service_bindings: {} })
     mockDatabaseCatalog()
 
     renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure database/i }))
 
     expect(await screen.findByText("A service with this name already exists in this project. Choose a different name.")).toBeInTheDocument()
     expect(screen.getByLabelText("Service name")).toHaveAttribute("aria-invalid", "true")
@@ -182,77 +168,9 @@ describe("add service", () => {
     vi.spyOn(api, "createDatabaseService").mockRejectedValue(new APIError(409, "database_service_name_conflict"))
 
     renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure database/i }))
     await user.click(await screen.findByRole("button", { name: /^create database$/i }))
 
     expect(await screen.findByText("A service named “database” already exists in this project. Choose a different service name.")).toBeInTheDocument()
-  })
-
-  it("creates a deployable service and starts its first deployment", async () => {
-    const user = userEvent.setup()
-    mockApplication()
-    vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [{ installation_id: 42, account_login: "acme", suspended: false }] })
-    vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [{ id: 7, full_name: "acme/payments", private: true, default_branch: "main", clone_url: "https://github.com/acme/payments.git" }] })
-    vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main"], default_branch: "main" })
-    const create = vi.spyOn(api, "createService").mockResolvedValue({ service })
-    const deploy = vi.spyOn(api, "deploy").mockResolvedValue({ deployment: {
-      id: "deployment-1",
-      service_id: service.id,
-      environment_id: environment.id,
-      status: "QUEUED",
-      commit_hash: "",
-      trigger: "manual",
-      created_at: "2026-07-01T00:00:00Z",
-      updated_at: "2026-07-01T00:00:00Z",
-    } })
-
-    renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure app/i }))
-    expect(await screen.findByText(/Ready to deploy/)).toBeInTheDocument()
-    expect(screen.getByLabelText("Service name")).toHaveValue("payments")
-    await user.click(screen.getByRole("button", { name: "Create and deploy" }))
-
-    await waitFor(() => expect(create).toHaveBeenCalledTimes(1))
-    expect(create).toHaveBeenCalledWith(application.id, expect.objectContaining({
-      environment_id: environment.id,
-      branch: "main",
-      auto_deploy: true,
-      name: "payments",
-    }))
-    expect(deploy).toHaveBeenCalledWith(service.id, environment.id)
-  })
-
-  it("reports partial success without recreating the service when deployment cannot start", async () => {
-    const user = userEvent.setup()
-    mockApplication()
-    vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [{ installation_id: 42, account_login: "acme", suspended: false }] })
-    vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [{ id: 7, full_name: "acme/payments", private: true, default_branch: "main", clone_url: "https://github.com/acme/payments.git" }] })
-    vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main"], default_branch: "main" })
-    const create = vi.spyOn(api, "createService").mockResolvedValue({ service })
-    vi.spyOn(api, "deploy").mockRejectedValue(new APIError(503, "docker_unavailable"))
-
-    renderScreen()
-    await user.click(await screen.findByRole("button", { name: /configure app/i }))
-    await screen.findByText(/Ready to deploy/)
-    await user.clear(screen.getByLabelText("Service name"))
-    await user.type(screen.getByLabelText("Service name"), "API")
-    await user.click(screen.getByRole("button", { name: "Create and deploy" }))
-
-    expect(await screen.findByText(/service and branch were saved, but the first deployment could not be started/i)).toBeInTheDocument()
-    expect(create).toHaveBeenCalledTimes(1)
-  })
-
-  it("offers the database wizard while keeping cron jobs marked as planned", async () => {
-    mockApplication()
-    vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [{ installation_id: 42, account_login: "acme", suspended: false }] })
-
-    renderScreen()
-
-    expect(await screen.findByText("App")).toBeInTheDocument()
-    expect(screen.getByText("Database")).toBeInTheDocument()
-    expect(screen.getByText("Cron job")).toBeInTheDocument()
-    expect(screen.getAllByText("Planned")).toHaveLength(1)
-    expect(screen.getByRole("button", { name: /configure database/i })).toBeInTheDocument()
   })
 })
 

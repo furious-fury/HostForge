@@ -232,8 +232,8 @@ function Breadcrumbs() {
       : []
   if (id === "new") crumbs.push({ label: "New project" })
   if (projectID) crumbs.push({ label: project.data?.application.name ?? "Project", href: rebuilt ? `${projectHref}/${rest[0]}` : projectHref })
-  if (projectID && rest[0] && !rebuilt) crumbs.push({ label: name(rest[0]), href: `${projectHref}/${rest[0]}` })
-  if (rest[1] === "new") crumbs.push({ label: "New service" })
+  if (projectID && rest[0] && !rebuilt && rest[1] !== "new") crumbs.push({ label: name(rest[0]), href: `${projectHref}/${rest[0]}` })
+  if (rest[1] === "new") crumbs.push({ label: "Add a service" })
   if (serviceID) crumbs.push({ label: service.data?.service.name ?? "Service", href: `${projectHref}/${rest[0]}/${serviceID}` })
   if (serviceID && rest[2]) crumbs.push({ label: name(rest[2]), href: `${projectHref}/${rest[0]}/${serviceID}/${rest[2]}` })
   if (rebuilt && rest[3]) crumbs.push({ label: rest[3].slice(0, 8) })

@@ -16,7 +16,7 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { isRunning } from "@/lib/deployments"
-import { projectPath, servicePath, textLink } from "@/lib/links"
+import { newServicePath, projectPath, servicePath, textLink } from "@/lib/links"
 import { newestFirst, type ServiceDetail, type ServiceRow, serviceRows } from "@/lib/services"
 import { useRefreshAfterDeploys } from "@/project-queries"
 import { LastDeploy, RowActions, ServiceAddress } from "@/service-parts"
@@ -85,7 +85,7 @@ export function ProjectScreen({ projectID, environmentID }: { projectID: string;
   const loading = queries.some((query) => query.isPending && !query.isError)
   const failed = queries.some((query) => query.isError && !query.data)
   const retry = failed && <LoadError what="everything here" onRetry={() => queries.forEach((query) => query.isError && void query.refetch())} />
-  const addService = <Button asChild><Link to={`/projects/${projectID}/services/new`}><PlusIcon />Add service</Link></Button>
+  const addService = <Button asChild><Link to={newServicePath(projectID, environment.id)}><PlusIcon />Add service</Link></Button>
 
   return (
     <Page>

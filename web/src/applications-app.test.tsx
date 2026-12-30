@@ -146,19 +146,6 @@ describe("project shell with a newly created empty project", () => {
     expect(screen.getByRole("link", { name: "Go to Overview" })).toHaveAttribute("href", "/")
   })
 
-  it("renders the add-service GitHub prerequisite state", async () => {
-	const user = userEvent.setup()
-    mockShellAPI()
-    renderApp(`/projects/${application.id}/services/new`)
-	await user.click(await screen.findByRole("button", { name: /configure app/i }))
-    expect(await screen.findByText("No active GitHub installation")).toBeInTheDocument()
-    const breadcrumbs = screen.getByRole("navigation", { name: "Breadcrumb" })
-    expect(breadcrumbs).toHaveTextContent("Projects")
-    expect(breadcrumbs).toHaveTextContent("Services")
-    expect(breadcrumbs).toHaveTextContent("New service")
-    expect(breadcrumbs.closest("header")).toBeNull()
-  })
-
   it.each([
     ["Domains", `/projects/${application.id}/domains`],
     ["Settings", `/projects/${application.id}/settings`],

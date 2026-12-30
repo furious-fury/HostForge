@@ -227,7 +227,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** go from a repository to a first deploy with as few choices as possible.
 
 **Must have**
-- GitHub account, repository with search, and branch.
+- Repository with search, and branch. The GitHub account shows only when there is more than one.
 - Service name, filled in from the repository.
 - Automatic deploy on push, on or off.
 - Variables, or paste a `.env` file.
@@ -410,7 +410,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 
 **Job:** see that the data is safe and reachable.
 
-It opens in place of the service page when the service is a database. Tabs: Overview, Backups, Outside access, Settings.
+It opens in place of the service page when the service is a database. Tabs: Overview, Backups, Outside access, Settings. Each tab has one job, and settings are short trays with their own Save button. The settings page of today shows everything at once, and that is hard to read.
 
 **Overview**
 - What it does now. Start, stop, restart.
@@ -433,7 +433,9 @@ It opens in place of the service page when the service is a database. Tabs: Over
 **Settings**
 - Change the password. Say which services must deploy again.
 - Connections to services.
-- Delete keeps the data for seven days. Offer Restore during that time, and "Delete for good".
+- Delete is alone at the bottom. It keeps the data for seven days. Offer Restore during that time, and "Delete for good".
+
+**Must not:** offer replicas, volumes, networks or start commands. HostForge manages those. To change CPU and memory later, the server needs work first.
 
 **Phone:** Overview is made for the phone. The rest works. **Server:** ready.
 
@@ -589,7 +591,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
-6. **Projects.** The list, New project and the project page (4 to 6) are done. Domains, variables, settings and Add a service (7 to 10) are next.
+6. **Projects.** The list, New project and the project page (4 to 6) and Add a service (10) are done. Domains, variables and settings (7 to 9) are next.
 7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
