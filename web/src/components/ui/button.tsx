@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-/** Grey but readable. A busy button keeps its own colours. */
+/** Grey but readable, never a faded copy. A busy button keeps its own colours. */
 const off = "disabled:not-aria-busy:border-border disabled:not-aria-busy:bg-tray disabled:not-aria-busy:text-muted-foreground disabled:not-aria-busy:shadow-none"
 
 const buttonVariants = cva(
@@ -14,9 +14,14 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: `border-primary bg-primary text-primary-foreground shadow-raised hover:bg-primary/85 ${off}`,
-        outline: `bg-card text-foreground shadow-raised hover:border-muted-foreground ${off}`,
-        ghost: "border-transparent hover:bg-tray disabled:opacity-50",
+        /** The main action. One on a page. */
+        default: `border-accent bg-accent text-accent-foreground shadow-raised hover:bg-accent/90 ${off}`,
+        /** Second choice. */
+        outline: `border-button-border bg-button text-foreground shadow-raised hover:border-muted-foreground ${off}`,
+        /** Third choice, such as Cancel. */
+        quiet: `border-transparent bg-muted/60 text-foreground hover:bg-muted dark:bg-muted dark:hover:bg-button-border ${off}`,
+        /** No shape of its own: icons, menu items and buttons in a table row. */
+        ghost: "border-transparent hover:bg-tray disabled:not-aria-busy:bg-tray disabled:not-aria-busy:text-muted-foreground",
         destructive: `border-bad bg-card text-bad shadow-raised hover:bg-bad/10 ${off}`,
       },
       size: {

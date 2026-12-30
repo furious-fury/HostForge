@@ -13,6 +13,6 @@ export function CopyButton({ text, label, children }: { text: string; label: str
     window.setTimeout(() => setCopied(false), 2000)
   }
   const icon = copied ? <CheckIcon /> : <CopyIcon />
-  if (children) return <Button variant="ghost" onClick={copy} className="px-3">{icon}<span aria-live="polite">{copied ? "Copied" : children}</span></Button>
+  if (children) return <Button variant="quiet" onClick={copy} className="px-3">{icon}<span aria-live="polite">{copied ? "Copied" : children}</span></Button>
   return <Button variant="ghost" size="icon" title={label} aria-label={copied ? "Copied" : label} onClick={copy} className="-my-3">{icon}</Button>
 }

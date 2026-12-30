@@ -52,7 +52,7 @@ function SaveRow({ busy, changed, valid = true, error, onReset }: { busy: boolea
   return (
     <div className="flex flex-wrap items-center gap-2 border-t p-3.5">
       <Button type="submit" busy={busy} disabled={!changed || !valid}>Save</Button>
-      {changed && <Button type="button" variant="ghost" disabled={busy} onClick={onReset}>Undo changes</Button>}
+      {changed && <Button type="button" variant="quiet" disabled={busy} onClick={onReset}>Undo changes</Button>}
       {error && <p role="alert" className="w-full text-body text-bad">Not saved. {knownErrors[error.message] ?? errorText(error)}</p>}
     </div>
   )

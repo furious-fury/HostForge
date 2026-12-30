@@ -161,9 +161,12 @@ export function PartsPage() {
             <Row>
               <Button>Deploy</Button>
               <Button variant="outline">Restart</Button>
-              <Button variant="ghost">Back</Button>
+              <Button variant="quiet">Back</Button>
+              <Button variant="ghost">In a table</Button>
               <Button variant="destructive">Delete app</Button>
-              <Button variant="outline" disabled>Not available</Button>
+              <Button disabled>Not available</Button>
+              <Button variant="quiet" disabled>Not available</Button>
+              <Button variant="ghost" disabled>In a table</Button>
               <Button variant="outline" size="icon" aria-label="Add"><PlusIcon /></Button>
               <Button variant="outline" busy={busy} onClick={() => { setBusy(true); window.setTimeout(() => setBusy(false), 3000) }}>{busy ? "Saving" : "Try busy"}</Button>
             </Row>

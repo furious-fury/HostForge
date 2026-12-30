@@ -35,8 +35,10 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 | `foreground` | Main text, filled blocks | `#17181a` | `#f3f2ef` |
 | `muted-foreground` | Soft text | `#64625d` | `#aba8a1` |
 | `border` | Lines | `#e2e0da` | `#363533` |
-| `primary` | Main button | `#222325` | `#f0eeea` |
-| `primary-foreground` | Text on the main button | `#ffffff` | `#17181a` |
+| `button` | Fill of a second-choice button | `#ffffff` | `#2f2f2d` |
+| `button-border` | Its line. In dark mode it is lighter than `border`, so the button shows on a card | `#e2e0da` | `#55534f` |
+| `primary` | Strong neutral fill, such as a slider | `#222325` | `#f0eeea` |
+| `primary-foreground` | Text on it | `#ffffff` | `#17181a` |
 | `overlay` | Shade behind a dialog | `foreground` at 45% | black at 60% |
 
 ### Status tokens
@@ -73,17 +75,18 @@ The operator picks an accent in the theme switcher. The set is fixed. Each accen
 The accent appears in these places only:
 
 - the logo
+- the main button
 - the tray around work that is running now
 - the current step, and the highlighted point in a chart
 - count badges in the menu
 - the line under the open tab
 - a switch that is on, with `accent-mark`. Graphite uses `accent` here, because its mark looks like a switch that is off
 
-It is not used for the main button, links, body text or a finished state.
+It is not used for other buttons, links, body text or a finished state.
 
 **Adding an accent.** It must pass all four checks in both modes, or it does not go in:
 
-1. `accent-foreground` on `accent` has a contrast of 4.5:1 or more.
+1. `accent-foreground` on `accent` has a contrast of 4.5:1 or more, also with the mouse over the main button, where the accent is at 90%.
 2. `accent-mark` on `card` has a contrast of 3:1 or more.
 3. `accent-mark` is at least 12 away from `good`, `warning` and `bad` (OKLab distance × 100).
 4. Someone looked at it on the parts page, in light and dark.
@@ -139,11 +142,11 @@ They are in `web/src/components`.
 | Part | Rules |
 |---|---|
 | **Page header** | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
-| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. A page does not count "New project" as its main button. |
+| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. "New project" is a second-choice button, so the accent marks only the main action of the page. |
 | **Menu** | The logo with the server IP on top. Then groups with a 13 px label, and items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
 | **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
-| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. Until there is something to save it is off: grey with readable text, never a faded copy of itself. |
+| **Button** | Three levels, then danger and busy. **Main** (`default`): filled with the accent, one on a page. **Second** (`outline`): a line and a fill. **Third** (`quiet`): a light grey fill, for Cancel, filters and tools above a list. `ghost` has no shape and is only for icons, menu items and buttons in a table row, where a fill on every row is too much. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. A button that is off is grey with readable text, never a faded copy of itself. |
 | **Status** | Pill with icon and word, filled with a solid colour and without a border. Never a see-through tint: it takes the colour of what is behind it and fades on a light screen. Words are in sentence case: "Down", not "DOWN". One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |

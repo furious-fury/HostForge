@@ -34,7 +34,7 @@ export function AppSelect({ options, value, defaultValue, onValueChange, placeho
   if (searchable) {
     return <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={ariaLabel} disabled={disabled} className={cn("min-w-0 justify-between px-3 font-normal shadow-none", className)}>
+        <Button id={id} type="button" variant="outline" role="combobox" aria-expanded={open} aria-label={ariaLabel} disabled={disabled} className={cn("min-w-0 justify-between border-border bg-card px-3 font-normal shadow-none", className)}>
           <span className={cn("truncate", !selected && "text-muted-foreground")}>{selected?.label || placeholder || "Select an option"}</span>
           <CaretDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
         </Button>

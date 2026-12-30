@@ -18,6 +18,8 @@
   --foreground: #17181a;
   --muted-foreground: #64625d;
   --border: #e2e0da;
+  --button: #ffffff;
+  --button-border: #e2e0da;
   --primary: #222325;
   --primary-foreground: #ffffff;
   --overlay: rgb(23 24 26 / 0.45);
@@ -44,6 +46,8 @@
   --foreground: #f3f2ef;
   --muted-foreground: #aba8a1;
   --border: #363533;
+  --button: #2f2f2d;
+  --button-border: #55534f;
   --primary: #f0eeea;
   --primary-foreground: #17181a;
   --overlay: rgb(0 0 0 / 0.6);
@@ -89,6 +93,8 @@
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-border: var(--border);
+  --color-button: var(--button);
+  --color-button-border: var(--button-border);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-overlay: var(--overlay);
