@@ -15,7 +15,9 @@ class FakeWebSocket {
     FakeWebSocket.instances.push(this)
   }
 
-  close() {}
+  close() {
+    this.onclose?.()
+  }
 }
 
 afterEach(() => {
@@ -63,6 +65,35 @@ describe("useDeploymentLogStream", () => {
 
     expect(result.current.text).toBe("fresh output")
     expect(second.url).toContain("source=container")
+  })
+
+  it("says so when a proxy never answers", () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("WebSocket", FakeWebSocket)
+    const { result } = renderHook(() => useDeploymentLogStream("deploy-blocked", true))
+    expect(result.current.note).toBe("Connecting")
+
+    act(() => { vi.advanceTimersByTime(5_000) })
+    expect(result.current.note).toBe("The live log does not connect. Trying again.")
+
+    act(() => { vi.advanceTimersByTime(90_000) })
+    expect(result.current.connection).toBe("error")
+    expect(result.current.note).toMatch(/^The live log cannot connect/)
+    expect(FakeWebSocket.instances).toHaveLength(6)
+  })
+
+  it("keeps a quiet connection open", () => {
+    vi.useFakeTimers()
+    vi.stubGlobal("WebSocket", FakeWebSocket)
+    const { result } = renderHook(() => useDeploymentLogStream("deploy-quiet", true))
+
+    act(() => {
+      FakeWebSocket.instances[0].onopen?.()
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(result.current.note).toBe("Live")
+    expect(FakeWebSocket.instances).toHaveLength(1)
   })
 
   it("stops reconnecting after a terminal build frame", () => {
