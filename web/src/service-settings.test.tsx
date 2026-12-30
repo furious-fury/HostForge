@@ -31,16 +31,18 @@ type Setup = {
   folders?: StorageFolderDTO[]
   /** A deploy runs, and it stopped the old version. */
   updating?: boolean
+  service?: Partial<ServiceDTO>
 }
 
-function mockServer({ own = [], shared = [], replaces = false, connected = true, domains = [], checks = [], folders = [], updating = false }: Setup = {}) {
+function mockServer({ own = [], shared = [], replaces = false, connected = true, domains = [], checks = [], folders = [], updating = false, service = {} }: Setup = {}) {
+  const app = { ...web, ...service }
   const binding = (environmentID: string, branch: string, active: string) => ({ service_id: "web", environment_id: environmentID, branch, auto_deploy: true, active_deployment_id: active, desired_state: "running" as const, ...times })
   const bindings = [binding("production", "main", "live"), binding("staging", "", "")]
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
-  vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: { web: bindings }, database_instances: {} })
+  vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [app, database], service_bindings: { web: bindings }, database_instances: {} })
   vi.spyOn(api, "service").mockImplementation(async (id) => id === "db"
     ? { service: database, bindings: [], environment_states: [], database_bindings: { instance: connected ? [{ id: "link", database_instance_id: "instance", environment_id: "production", consumer_service_id: "web", variable_key: "DATABASE_URL", replace_existing: replaces }] : [] } }
-    : { service: web, bindings, environment_states: [{ ...bindings[0], active_deployment: live, ...(updating && { current_container: { id: "c", docker_container_id: "d", internal_port: 3000, host_port: 20000, status: "RUNNING", updated_at: times.updated_at, runtime: { state: "stopped" as const, restarts: 0 } } }) }] })
+    : { service: app, bindings, environment_states: [{ ...bindings[0], active_deployment: live, ...(updating && { current_container: { id: "c", docker_container_id: "d", internal_port: 3000, host_port: 20000, status: "RUNNING", updated_at: times.updated_at, runtime: { state: "stopped" as const, restarts: 0 } } }) }] })
   vi.spyOn(api, "deployments").mockImplementation(async (filter = {}) => ({ deployments: filter.environmentID === "staging" ? [] : updating ? [{ ...live, id: "new", status: "BUILDING", is_active: false, created_at: minutesAgo(1) }, live] : [live], next_cursor: "" }))
   vi.spyOn(api, "environmentVariables").mockImplementation(async (_, __, serviceID) => ({ variables: serviceID ? own : shared }))
   vi.spyOn(api, "domains").mockImplementation(async (_, __, ___, ____, checkDNS) => ({ domains, dns_guidance: { ipv4: "203.0.113.7", ipv4_source: "detected", ipv6_source: "omitted", records: [], checks: checkDNS ? checks : undefined } }))
@@ -271,6 +273,35 @@ describe("settings", () => {
     expect(await screen.findByText("/data added.")).toBeInTheDocument()
     expect(field).toHaveValue("")
     expect(screen.getByText("Deploy to use the new settings")).toBeInTheDocument()
+  })
+
+  it("changes the part that gets the address, with its port", async () => {
+    const part = (name: string, port: number) => ({ name, image: "", keeps: [], ports: [port], ends: false })
+    mockServer({ service: { runtime: "compose", public_part: "web" } })
+    const compose = vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "compose.yaml", parts: [part("web", 3000), part("api", 9000)], public_part: "web", needs: [], problems: [] } })
+    const update = vi.spyOn(api, "updateService").mockResolvedValue({ service: web })
+    const user = open("settings")
+    expect(await screen.findByRole("combobox", { name: "Build type" })).toHaveTextContent("Docker Compose")
+    expect(screen.queryByRole("textbox", { name: "Start command" })).not.toBeInTheDocument()
+    // The Compose file decides which files stay.
+    expect(screen.queryByRole("button", { name: "Add folder" })).not.toBeInTheDocument()
+    await waitFor(() => expect(compose).toHaveBeenCalledWith({ repoURL: web.repo_url, installationID: 7, branch: "main", folder: "", file: "" }, expect.anything()))
+    await user.click(await screen.findByRole("combobox", { name: "Which part gets the address?" }))
+    await user.click(await screen.findByRole("option", { name: "api" }))
+    expect(screen.getByRole("textbox", { name: "Port" })).toHaveValue("9000")
+    await user.click(within(screen.getByRole("region", { name: "Build and run" })).getByRole("button", { name: "Save" }))
+    await waitFor(() => expect(update).toHaveBeenCalledWith("web", { public_part: "api", internal_port: 9000 }))
+  })
+
+  it("says when the branch has no Compose file", async () => {
+    vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "", parts: [], public_part: "", needs: [], problems: [] } })
+    const user = open("settings")
+    await user.click(await screen.findByRole("combobox", { name: "Build type" }))
+    await user.click(await screen.findByRole("option", { name: "Docker Compose" }))
+    expect(await screen.findByText("main has no Compose file in this folder.")).toBeInTheDocument()
+    await user.type(screen.getByRole("textbox", { name: "Compose file" }), "ops/prod.yml")
+    expect(await screen.findByText("main has no file ops/prod.yml in this folder.")).toBeInTheDocument()
+    await waitFor(() => expect(api.compose).toHaveBeenLastCalledWith(expect.objectContaining({ file: "ops/prod.yml" }), expect.anything()))
   })
 
   it("says how much each folder has, and asks for its name before the files go", async () => {

@@ -85,6 +85,10 @@ export type ServiceDTO = {
   start_cmd: string
   internal_port: number
   health_check_path: string
+  /** The part of a Compose app that gets the address. Empty means that HostForge picks it. */
+  public_part: string
+  /** Its Compose file, from the root folder. Empty means that HostForge looks for the usual names. */
+  compose_file: string
   created_at: string
   updated_at: string
 }
@@ -399,8 +403,35 @@ export type ServiceEnvironmentDTO = {
 }
 
 /** What Docker says the app does now. Missing when Docker does not answer. */
+/** What HostForge would run for the Compose file of a repository. */
+export type ComposeDTO = {
+  /** Empty when there is no Compose file. */
+  file: string
+  parts: ComposePartDTO[]
+  /** The part that most likely wants the address. */
+  public_part: string
+  /** Variables that the file uses and that have no value in it. */
+  needs: string[]
+  problems: { line?: number; part?: string; message: string }[]
+}
+
+export type ComposePartDTO = {
+  name: string
+  /** Empty for a part that comes from the code. */
+  image: string
+  /** Folders that keep their files after a deploy. */
+  keeps: string[]
+  ports: number[]
+  /** It does its work and stops, such as a migration. */
+  ends: boolean
+}
+
+/** One running part of an app that runs with Docker Compose. */
+export type AppPartDTO = { name: string; public: boolean; status: string; runtime?: AppRuntimeDTO }
+
 export type AppRuntimeDTO = {
-  state: "running" | "crashing" | "stopped" | "missing"
+  /** Only a part of a Compose app can finish. */
+  state: "running" | "crashing" | "stopped" | "missing" | "finished"
   restarts: number
   exit_code?: number
   out_of_memory?: boolean
@@ -410,7 +441,7 @@ export type ServiceEnvironmentStateDTO = ServiceEnvironmentDTO & {
   environment_name?: string
   environment_kind?: string
   active_deployment?: DeploymentDTO
-  current_container?: { id: string; docker_container_id: string; internal_port: number; host_port: number; status: string; updated_at: string; runtime?: AppRuntimeDTO }
+  current_container?: { id: string; docker_container_id: string; internal_port: number; host_port: number; status: string; updated_at: string; runtime?: AppRuntimeDTO; parts?: AppPartDTO[]; part_down?: string }
   public_url?: string
   public_url_status?: "ready" | "platform_domain_required" | "platform_state_unavailable" | "platform_domain_generation_failed" | "route_sync_failed"
   domains?: DomainDTO[]
@@ -1053,6 +1084,8 @@ export const api = {
     const params = new URLSearchParams({ repo_url: repoURL, installation_id: String(installationID) })
     return apiRequest<{ branches: string[] | null; default_branch: string }>("/api/repositories/branches?" + params.toString(), { signal }).then((payload) => ({ ...payload, branches: payload.branches ?? [] }))
   },
+  compose: ({ repoURL, installationID, branch, folder, file }: { repoURL: string; installationID: number; branch: string; folder: string; file: string }, signal?: AbortSignal) =>
+    apiRequest<{ compose: ComposeDTO }>("/api/repositories/compose?" + new URLSearchParams({ repo_url: repoURL, installation_id: String(installationID), branch, root_directory: folder, compose_file: file }), { signal }),
   domains: (applicationID: string, environmentID: string, serviceID = "", signal?: AbortSignal, checkDNS = false) => {
     const params = new URLSearchParams()
     if (serviceID) params.set("service_id", serviceID)
@@ -1133,6 +1166,7 @@ export const queryKeys = {
   githubRepositoriesRoot: ["github-repositories"] as const,
   repositoryBranches: (repoURL: string, installationID: number) => ["repository-branches", repoURL, installationID] as const,
   repositoryBranchesRoot: ["repository-branches"] as const,
+  compose: (repoURL: string, installationID: number, branch: string, folder: string, file: string) => ["compose", repoURL, installationID, branch, folder, file] as const,
   service: (id: string) => ["services", id] as const,
   storage: ["storage"] as const,
   serviceStorage: (id: string) => ["storage", id] as const,

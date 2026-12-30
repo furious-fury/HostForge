@@ -12,6 +12,7 @@ type StackIdentityProps = {
 
 function stackIconPath(kind = "", label = "") {
   const value = `${kind} ${label}`.toLowerCase()
+  if (value.includes("compose")) return "/docker.svg"
   if (value.includes("vite")) return "/vite.png"
   if (value.includes("next")) return "/next.png"
   if (value.includes("vue")) return "/vue.png"

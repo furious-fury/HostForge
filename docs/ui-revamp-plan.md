@@ -239,7 +239,8 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - Service name, filled in from the repository.
 - Automatic deploy on push, on or off.
 - Variables, or paste a `.env` file.
-- **Build settings, folded away:** root folder, runtime, port, install, build and start commands, health check path. Empty means "work it out".
+- **Build type:** Automatic, Bun or Docker Compose, with one line that says what it does. It is always there and starts on Automatic. People choose Docker Compose themselves; HostForge never switches to it because it found a file. Only then does it read the file, and it says so when the folder has none. "Root folder" and "Compose file" are beside the choice. An empty file field means that HostForge looks for the usual names. "What will run" lists each part, where it comes from and which files it keeps, before anything runs. People choose the part with the address and its port. A database in the file gets a note that it has no backups. A file that HostForge refuses shows each line to change, with "Check again".
+- **Build settings, folded away:** root folder, port, install, build and start commands, health check path. Empty means "work it out".
 - "Deploy" creates the service and opens the deployment.
 - Clear help when GitHub is not connected, or a repository is missing from the list.
 
@@ -279,6 +280,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 **Must have**
 - The last failed deploy, if it is newer than the running version, with "See what failed".
 - The running deploy with its steps, if there is one.
+- For an app with Docker Compose, its parts: the address or "Private", what each one does now, and its log. A part that did its work is "Finished" and does not count.
 - The latest deployments: change, result, when, and "Roll back" where it is possible.
 - CPU and memory now.
 - Source: repository, branch, automatic deploy.
@@ -343,6 +345,10 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 | `railpack_build_failed` | The build stopped. The error is below. | Open the log |
 | `health_check_failed` | The app started but did not answer on its health path. | Check the health path |
 | `run_container_failed` | The app did not start. | Open the log |
+| `compose_file_refused` | HostForge cannot run the Compose file. | Open the log |
+| `compose_build_failed` | A part of the app was not built. | Open the log |
+| `compose_start_failed` | A part of the app did not start. | Open the log |
+| `compose_part_failed` | A part of the app started, but did not keep running. | Open the log |
 | `app_storage_failed` | The server could not prepare the storage of the app. | Open the log |
 | `database_binding_variable_conflict` | A database and a variable use the same name. | Edit variables |
 | `deploy_cancelled` | You cancelled this deploy. | Deploy again |
@@ -361,6 +367,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 - For a stopped service, say that there is nothing to follow.
 - For an app that crashes, say so and show its last lines.
 - Pause keeps collecting, so nothing is lost when you continue.
+- For an app with Docker Compose, all parts together, or one of them. The choice stays in the page address.
 
 **Phone:** made for. **Server:** ready.
 
@@ -408,7 +415,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 
 **Must have**
 - Name.
-- Build and run: root folder, runtime, port, commands, health check path. Empty means "work it out".
+- Build and run: build type (Automatic, Bun or Docker Compose), root folder, Compose file, port, commands, health check path. Empty means "work it out".
 - For each environment: branch, and automatic deploy.
 - Storage: the folders that keep their files after a deploy, with their size in each environment. Say that a deploy then makes the app go offline for a moment, and that these files have no backup. Removing a folder with files asks for its name.
 - Connected databases, and the variable each one fills.

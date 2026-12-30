@@ -12,12 +12,14 @@ An app is a repository on GitHub that HostForge builds and runs.
 
 For most apps you change nothing. Railpack finds the language and works out the commands. If Railpack does not know the project and the repository has a `Dockerfile`, HostForge uses that.
 
+An app with several parts, such as a website with a worker and Redis, can run from its `docker-compose.yml`: see [Docker Compose](/docs/docker-compose).
+
 You can change these in the **Settings** tab of the app. They are the same in production and staging, and a change needs a deploy.
 
 | Setting | When to change it |
 |---|---|
 | Root folder | The repository has more than one app |
-| Runtime | You want Bun |
+| Build type | You want Bun, or [Docker Compose](/docs/docker-compose) |
 | Port | Your app listens on another port than 3000 |
 | Install, build and start command | Railpack picks the wrong one |
 | Health check path | `/` does not answer with a normal page |
