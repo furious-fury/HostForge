@@ -30,7 +30,7 @@ export function OverviewScreen() {
   const deploymentsQuery = useDeployments()
   const { deployments, running } = deploymentsQuery
   const apps = projects.flatMap(({ services }) => services.filter((service) => service.service_type === "application"))
-  const serviceQueries = useQueries({ queries: apps.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal), refetchInterval: 30_000 })) })
+  const serviceQueries = useQueries({ queries: apps.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal), refetchInterval: 15_000 })) })
   const rows = serviceRows(projects, serviceQueries.flatMap(({ data }) => data ?? []), deployments)
 
   const instanceIDs = rows.flatMap(({ instanceID }) => instanceID ?? [])
@@ -191,7 +191,7 @@ function RowActions({ row }: { row: ServiceRow }) {
   return (
     <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
       <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
-      {row.state !== "not deployed" && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={row.state === "stopped" ? "Start" : "Restart"} aria-label={`${row.state === "stopped" ? "Start" : "Restart"} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
+      {row.state !== "not deployed" && !row.needsDeploy && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={row.state === "stopped" ? "Start" : "Restart"} aria-label={`${row.state === "stopped" ? "Start" : "Restart"} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
       {row.canDeploy && <Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} disabled={isDeploying(row)} busy={deploy.isPending} onClick={() => deploy.mutate()}>{!deploy.isPending && <DeployIcon />}</Button>}
     </span>
   )

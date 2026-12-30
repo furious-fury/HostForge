@@ -50,6 +50,11 @@ consequences are visible through this API:
 - `GET /api/database-engines`
 - `POST /api/applications/:applicationID/database-services`
 - `GET /api/services/:serviceID`
+  For an app, `environment_states[].current_container.runtime` is what Docker
+  says now: `state` (`running`, `crashing`, `stopped` or `missing`), `restarts`,
+  `exit_code` and `out_of_memory`. An app counts as crashing until it stays up
+  for a minute. The field is absent when Docker does not answer. `status` next
+  to it is only what HostForge last did to the container.
 - `GET /api/database-operations/:operationID`
 - `POST /api/database-instances/:instanceID/start`
 - `POST /api/database-instances/:instanceID/stop`

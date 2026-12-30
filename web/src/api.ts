@@ -356,11 +356,19 @@ export type ServiceEnvironmentDTO = {
   updated_at: string
 }
 
+/** What Docker says the app does now. Missing when Docker does not answer. */
+export type AppRuntimeDTO = {
+  state: "running" | "crashing" | "stopped" | "missing"
+  restarts: number
+  exit_code?: number
+  out_of_memory?: boolean
+}
+
 export type ServiceEnvironmentStateDTO = ServiceEnvironmentDTO & {
   environment_name?: string
   environment_kind?: string
   active_deployment?: DeploymentDTO
-  current_container?: { id: string; docker_container_id: string; internal_port: number; host_port: number; status: string; updated_at: string }
+  current_container?: { id: string; docker_container_id: string; internal_port: number; host_port: number; status: string; updated_at: string; runtime?: AppRuntimeDTO }
   public_url?: string
   public_url_status?: "ready" | "platform_domain_required" | "platform_state_unavailable" | "platform_domain_generation_failed" | "route_sync_failed"
   domains?: DomainDTO[]
