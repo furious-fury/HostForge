@@ -66,9 +66,12 @@ type Service struct {
 	InternalPort         int    `json:"internal_port"`
 	HealthCheckPath      string `json:"health_check_path"`
 	// PublicPart is the part of a Docker Compose app that gets the address.
-	PublicPart string    `json:"public_part"`
-	CreatedAt  time.Time `json:"created_at"`
-	UpdatedAt  time.Time `json:"updated_at"`
+	PublicPart string `json:"public_part"`
+	// ComposeFile is its file, from the root directory. Empty means that
+	// HostForge looks for the usual names.
+	ComposeFile string    `json:"compose_file"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
 }
 
 func (s *Store) ListApplications(ctx context.Context) ([]Application, error) {
@@ -225,7 +228,7 @@ func (s *Store) ListApplicationServices(ctx context.Context, applicationID strin
 		            THEN COALESCE((SELECT ds.engine || ' database' FROM database_services ds WHERE ds.service_id=svc.id),'Database')
 		            ELSE COALESCE((SELECT d.stack_label FROM deployments d WHERE d.service_id=svc.id AND (d.stack_kind<>'' OR d.stack_label<>'') ORDER BY d.created_at DESC,d.id DESC LIMIT 1),'')
 		       END,
-		       svc.github_installation_id,svc.root_directory,svc.deploy_runtime,svc.deploy_install_cmd,svc.deploy_build_cmd,svc.deploy_start_cmd,svc.internal_port,svc.health_check_path,svc.public_part,svc.created_at,svc.updated_at
+		       svc.github_installation_id,svc.root_directory,svc.deploy_runtime,svc.deploy_install_cmd,svc.deploy_build_cmd,svc.deploy_start_cmd,svc.internal_port,svc.health_check_path,svc.public_part,svc.compose_file,svc.created_at,svc.updated_at
 		FROM services svc WHERE svc.application_id=? ORDER BY svc.name`, strings.TrimSpace(applicationID))
 	if err != nil {
 		return nil, err
@@ -235,7 +238,7 @@ func (s *Store) ListApplicationServices(ctx context.Context, applicationID strin
 	for rows.Next() {
 		var item Service
 		var created, updated string
-		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceType, &item.Name, &item.RepoURL, &item.StackKind, &item.StackLabel, &item.GitHubInstallationID, &item.RootDirectory, &item.DeployRuntime, &item.InstallCmd, &item.BuildCmd, &item.StartCmd, &item.InternalPort, &item.HealthCheckPath, &item.PublicPart, &created, &updated); err != nil {
+		if err := rows.Scan(&item.ID, &item.ApplicationID, &item.ServiceType, &item.Name, &item.RepoURL, &item.StackKind, &item.StackLabel, &item.GitHubInstallationID, &item.RootDirectory, &item.DeployRuntime, &item.InstallCmd, &item.BuildCmd, &item.StartCmd, &item.InternalPort, &item.HealthCheckPath, &item.PublicPart, &item.ComposeFile, &created, &updated); err != nil {
 			return nil, err
 		}
 		item.CreatedAt = parseTime(created)

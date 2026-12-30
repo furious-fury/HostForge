@@ -376,7 +376,11 @@ func (h *deployHarness) commitVersion(version string) string {
 
 func (h *deployHarness) commitFile(name, content string) string {
 	h.t.Helper()
-	if err := os.WriteFile(filepath.Join(h.repoDir, name), []byte(content), 0o644); err != nil {
+	file := filepath.Join(h.repoDir, name)
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		h.t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(content), 0o644); err != nil {
 		h.t.Fatal(err)
 	}
 	if err := h.worktree.AddWithOptions(&gogit.AddOptions{All: true}); err != nil {

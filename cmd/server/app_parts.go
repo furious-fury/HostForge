@@ -228,6 +228,11 @@ func (s *server) handleRepositoryCompose(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_root_directory"})
 		return
 	}
+	file, err := platformservices.ComposeFilePath(query.Get("compose_file"))
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_compose_file"})
+		return
+	}
 	owner, repo, ok := githubRepository(w, query.Get("repo_url"))
 	if !ok || !s.validateGitHubInstallation(w, r, installationID) {
 		return
@@ -236,7 +241,7 @@ func (s *server) handleRepositoryCompose(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	preview, err := previewCompose(r.Context(), folder, func(name string) ([]byte, error) {
+	preview, err := previewCompose(r.Context(), folder, file, func(name string) ([]byte, error) {
 		return github.ReadFile(r.Context(), installationID, owner, repo, branch, name)
 	})
 	if err != nil {
@@ -247,9 +252,9 @@ func (s *server) handleRepositoryCompose(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, http.StatusOK, map[string]any{"compose": preview})
 }
 
-func previewCompose(ctx context.Context, folder string, readFile func(string) ([]byte, error)) (composePreview, error) {
+func previewCompose(ctx context.Context, folder, file string, readFile func(string) ([]byte, error)) (composePreview, error) {
 	preview := composePreview{Parts: []composePreviewPart{}, Needs: []string{}, Problems: compose.Problems{}}
-	name, content, err := platformservices.FindComposeFile(readFile, folder)
+	name, content, err := platformservices.FindComposeFile(readFile, folder, file)
 	if errors.Is(err, platformservices.ErrNoComposeFile) {
 		return preview, nil
 	}

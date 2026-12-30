@@ -34,7 +34,7 @@ type CreateServiceInput struct {
 	DeployRuntime, InstallCmd, BuildCmd, StartCmd string
 	InternalPort                                  int
 	HealthCheckPath                               string
-	PublicPart                                    string
+	PublicPart, ComposeFile                       string
 	InitialEnvironmentID                          string
 	InitialBranch                                 string
 	InitialAutoDeploy                             bool
@@ -47,8 +47,8 @@ func (s *Store) GetService(ctx context.Context, id string) (Service, error) {
 		SELECT svc.id,svc.application_id,svc.service_type,svc.name,svc.repo_url,
 		       COALESCE((SELECT d.stack_kind FROM deployments d WHERE d.service_id=svc.id AND (d.stack_kind<>'' OR d.stack_label<>'') ORDER BY d.created_at DESC,d.id DESC LIMIT 1),''),
 		       COALESCE((SELECT d.stack_label FROM deployments d WHERE d.service_id=svc.id AND (d.stack_kind<>'' OR d.stack_label<>'') ORDER BY d.created_at DESC,d.id DESC LIMIT 1),''),
-		       svc.github_installation_id,svc.root_directory,svc.deploy_runtime,svc.deploy_install_cmd,svc.deploy_build_cmd,svc.deploy_start_cmd,svc.internal_port,svc.health_check_path,svc.public_part,svc.created_at,svc.updated_at
-		FROM services svc WHERE svc.id=?`, strings.TrimSpace(id)).Scan(&item.ID, &item.ApplicationID, &item.ServiceType, &item.Name, &item.RepoURL, &item.StackKind, &item.StackLabel, &item.GitHubInstallationID, &item.RootDirectory, &item.DeployRuntime, &item.InstallCmd, &item.BuildCmd, &item.StartCmd, &item.InternalPort, &item.HealthCheckPath, &item.PublicPart, &created, &updated)
+		       svc.github_installation_id,svc.root_directory,svc.deploy_runtime,svc.deploy_install_cmd,svc.deploy_build_cmd,svc.deploy_start_cmd,svc.internal_port,svc.health_check_path,svc.public_part,svc.compose_file,svc.created_at,svc.updated_at
+		FROM services svc WHERE svc.id=?`, strings.TrimSpace(id)).Scan(&item.ID, &item.ApplicationID, &item.ServiceType, &item.Name, &item.RepoURL, &item.StackKind, &item.StackLabel, &item.GitHubInstallationID, &item.RootDirectory, &item.DeployRuntime, &item.InstallCmd, &item.BuildCmd, &item.StartCmd, &item.InternalPort, &item.HealthCheckPath, &item.PublicPart, &item.ComposeFile, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Service{}, ErrServiceNotFound
 	}
@@ -76,7 +76,7 @@ func (s *Store) CreateService(ctx context.Context, in CreateServiceInput) (Servi
 	if strings.TrimSpace(in.DeployRuntime) == "" {
 		in.DeployRuntime = "auto"
 	}
-	item := Service{ID: newID(), ApplicationID: strings.TrimSpace(in.ApplicationID), ServiceType: "application", Name: strings.TrimSpace(in.Name), RepoURL: strings.TrimSpace(in.RepoURL), GitHubInstallationID: in.GitHubInstallationID, RootDirectory: strings.TrimSpace(in.RootDirectory), DeployRuntime: strings.TrimSpace(in.DeployRuntime), InstallCmd: strings.TrimSpace(in.InstallCmd), BuildCmd: strings.TrimSpace(in.BuildCmd), StartCmd: strings.TrimSpace(in.StartCmd), InternalPort: in.InternalPort, HealthCheckPath: strings.TrimSpace(in.HealthCheckPath), PublicPart: strings.TrimSpace(in.PublicPart), CreatedAt: now, UpdatedAt: now}
+	item := Service{ID: newID(), ApplicationID: strings.TrimSpace(in.ApplicationID), ServiceType: "application", Name: strings.TrimSpace(in.Name), RepoURL: strings.TrimSpace(in.RepoURL), GitHubInstallationID: in.GitHubInstallationID, RootDirectory: strings.TrimSpace(in.RootDirectory), DeployRuntime: strings.TrimSpace(in.DeployRuntime), InstallCmd: strings.TrimSpace(in.InstallCmd), BuildCmd: strings.TrimSpace(in.BuildCmd), StartCmd: strings.TrimSpace(in.StartCmd), InternalPort: in.InternalPort, HealthCheckPath: strings.TrimSpace(in.HealthCheckPath), PublicPart: strings.TrimSpace(in.PublicPart), ComposeFile: strings.TrimSpace(in.ComposeFile), CreatedAt: now, UpdatedAt: now}
 	if item.Name == "" || item.RepoURL == "" {
 		return Service{}, fmt.Errorf("name and repository required")
 	}
@@ -104,7 +104,7 @@ func (s *Store) CreateService(ctx context.Context, in CreateServiceInput) (Servi
 		return Service{}, err
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `INSERT INTO services(id,application_id,service_type,name,repo_url,github_installation_id,root_directory,deploy_runtime,deploy_install_cmd,deploy_build_cmd,deploy_start_cmd,internal_port,health_check_path,public_part,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, item.ID, item.ApplicationID, item.ServiceType, item.Name, item.RepoURL, item.GitHubInstallationID, item.RootDirectory, item.DeployRuntime, item.InstallCmd, item.BuildCmd, item.StartCmd, item.InternalPort, item.HealthCheckPath, item.PublicPart, stamp, stamp)
+	_, err = tx.ExecContext(ctx, `INSERT INTO services(id,application_id,service_type,name,repo_url,github_installation_id,root_directory,deploy_runtime,deploy_install_cmd,deploy_build_cmd,deploy_start_cmd,internal_port,health_check_path,public_part,compose_file,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, item.ID, item.ApplicationID, item.ServiceType, item.Name, item.RepoURL, item.GitHubInstallationID, item.RootDirectory, item.DeployRuntime, item.InstallCmd, item.BuildCmd, item.StartCmd, item.InternalPort, item.HealthCheckPath, item.PublicPart, item.ComposeFile, stamp, stamp)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return Service{}, ErrDuplicateService
@@ -153,10 +153,11 @@ func (s *Store) UpdateService(ctx context.Context, id string, in CreateServiceIn
 		current.DeployRuntime = strings.TrimSpace(in.DeployRuntime)
 	}
 	current.PublicPart = strings.TrimSpace(in.PublicPart)
+	current.ComposeFile = strings.TrimSpace(in.ComposeFile)
 	current.InstallCmd = strings.TrimSpace(in.InstallCmd)
 	current.BuildCmd = strings.TrimSpace(in.BuildCmd)
 	current.StartCmd = strings.TrimSpace(in.StartCmd)
-	_, err = s.db.ExecContext(ctx, `UPDATE services SET name=?,repo_url=?,github_installation_id=?,root_directory=?,deploy_runtime=?,deploy_install_cmd=?,deploy_build_cmd=?,deploy_start_cmd=?,internal_port=?,health_check_path=?,public_part=?,updated_at=? WHERE id=?`, current.Name, current.RepoURL, current.GitHubInstallationID, current.RootDirectory, current.DeployRuntime, current.InstallCmd, current.BuildCmd, current.StartCmd, current.InternalPort, current.HealthCheckPath, current.PublicPart, time.Now().UTC().Format(time.RFC3339), current.ID)
+	_, err = s.db.ExecContext(ctx, `UPDATE services SET name=?,repo_url=?,github_installation_id=?,root_directory=?,deploy_runtime=?,deploy_install_cmd=?,deploy_build_cmd=?,deploy_start_cmd=?,internal_port=?,health_check_path=?,public_part=?,compose_file=?,updated_at=? WHERE id=?`, current.Name, current.RepoURL, current.GitHubInstallationID, current.RootDirectory, current.DeployRuntime, current.InstallCmd, current.BuildCmd, current.StartCmd, current.InternalPort, current.HealthCheckPath, current.PublicPart, current.ComposeFile, time.Now().UTC().Format(time.RFC3339), current.ID)
 	if err != nil {
 		if strings.Contains(err.Error(), "UNIQUE") {
 			return Service{}, ErrDuplicateService

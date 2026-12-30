@@ -26,7 +26,7 @@ const composeE2EFile = `
 services:
   web:
     build:
-      context: .
+      context: ..
       dockerfile: web.Dockerfile
       args: {GREETING: "%s"}
     command: httpd -f -p 8080 -h /www
@@ -39,7 +39,7 @@ services:
     volumes: ["shared:/shared:ro"]
   migrate:
     build:
-      context: .
+      context: ..
       dockerfile: web.Dockerfile
       args: {GREETING: "%[1]s"}
     command: ["sh", "-c", "echo migrated-%[1]s > /shared/state"]
@@ -64,7 +64,7 @@ func TestComposeEndToEnd(t *testing.T) {
 	})
 	service := h.target.Service
 	if _, err := h.store.UpdateService(h.ctx, service.ID, repository.CreateServiceInput{
-		RepoURL: service.RepoURL, GitHubInstallationID: 1, DeployRuntime: services.ComposeRuntime, InternalPort: 8080, HealthCheckPath: "/version",
+		RepoURL: service.RepoURL, GitHubInstallationID: 1, DeployRuntime: services.ComposeRuntime, ComposeFile: "ops/shop.yml", InternalPort: 8080, HealthCheckPath: "/version",
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -79,7 +79,7 @@ printf 'Content-Type: text/plain\r\n\r\n'
 cat /www/version /shared/state
 printf 'INCR hits\r\nQUIT\r\n' | nc "$CACHE_HOST" 6379 | head -1
 `)
-		h.commitFile("docker-compose.yml", fmt.Sprintf(composeE2EFile, name, worker))
+		h.commitFile("ops/shop.yml", fmt.Sprintf(composeE2EFile, name, worker))
 	}
 	assertAnswer := func(d deployed, want string) {
 		t.Helper()
@@ -140,7 +140,7 @@ printf 'INCR hits\r\nQUIT\r\n' | nc "$CACHE_HOST" 6379 | head -1
 	}
 
 	// A file that asks for the server never starts anything.
-	h.commitFile("docker-compose.yml", "services:\n  web:\n    image: busybox\n    volumes: [/:/server]\n")
+	h.commitFile("ops/shop.yml", "services:\n  web:\n    image: busybox\n    volumes: [/:/server]\n")
 	refused := h.deployExpectingFailure("compose_file_refused")
 	if log, _ = os.ReadFile(refused.LogsPath); !strings.Contains(string(log), `line 4: web: "/" is a folder of the server`) {
 		t.Errorf("the log does not name the line:\n%s", log)

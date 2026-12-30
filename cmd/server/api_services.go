@@ -101,6 +101,7 @@ type serviceRequest struct {
 	InternalPort         int    `json:"internal_port"`
 	HealthCheckPath      string `json:"health_check_path"`
 	PublicPart           string `json:"public_part"`
+	ComposeFile          string `json:"compose_file"`
 }
 
 type githubRepositoryLister interface {
@@ -155,6 +156,9 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		if _, ok := present["public_part"]; !ok {
 			req.PublicPart = current.PublicPart
 		}
+		if _, ok := present["compose_file"]; !ok {
+			req.ComposeFile = current.ComposeFile
+		}
 	}
 	repoURL, err := platformservices.CanonicalRepoURL(req.RepoURL)
 	if err != nil {
@@ -178,6 +182,11 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_public_part"})
 		return repository.CreateServiceInput{}, false, false
 	}
+	composeFile, err := platformservices.ComposeFilePath(req.ComposeFile)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_compose_file"})
+		return repository.CreateServiceInput{}, false, false
+	}
 	currentRepoURL := ""
 	if current != nil {
 		currentRepoURL = current.RepoURL
@@ -190,7 +199,7 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		ApplicationID: applicationID, Name: req.Name, RepoURL: repoURL,
 		GitHubInstallationID: req.GitHubInstallationID, RootDirectory: req.RootDirectory,
 		DeployRuntime: runtime, InstallCmd: install, BuildCmd: build, StartCmd: start,
-		InternalPort: req.InternalPort, HealthCheckPath: req.HealthCheckPath, PublicPart: req.PublicPart,
+		InternalPort: req.InternalPort, HealthCheckPath: req.HealthCheckPath, PublicPart: req.PublicPart, ComposeFile: composeFile,
 		InitialEnvironmentID: req.EnvironmentID, InitialBranch: req.Branch, InitialAutoDeploy: req.AutoDeploy,
 	}, sourceChanged, true
 }
