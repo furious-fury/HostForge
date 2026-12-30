@@ -60,7 +60,7 @@ func (s *Store) ListStorageFolders(ctx context.Context, serviceID string) ([]Sto
 		           SELECT b.environment_id FROM service_environments b
 		           JOIN environments e ON e.id=b.environment_id
 		           WHERE b.service_id=s.id
-		           ORDER BY b.active_deployment_id<>'' DESC,e.created_at,e.id LIMIT 1
+		           ORDER BY b.active_deployment_id<>'' DESC,e.kind<>'production',e.created_at,e.id LIMIT 1
 		       ),''),
 		       COALESCE(v.name,''),COALESCE(e.id,''),COALESCE(e.name,'')
 		FROM service_storage f
@@ -69,7 +69,7 @@ func (s *Store) ListStorageFolders(ctx context.Context, serviceID string) ([]Sto
 		LEFT JOIN app_volumes v ON v.storage_id=f.id
 		LEFT JOIN environments e ON e.id=v.environment_id
 		WHERE ?1='' OR s.id=?1
-		ORDER BY a.name COLLATE NOCASE,a.id,s.name COLLATE NOCASE,s.id,f.path,e.created_at,e.id`, serviceID)
+		ORDER BY a.name COLLATE NOCASE,a.id,s.name COLLATE NOCASE,s.id,f.path,e.kind<>'production',e.created_at,e.id`, serviceID)
 	if err != nil {
 		return nil, fmt.Errorf("list storage folders: %w", err)
 	}
