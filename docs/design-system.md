@@ -136,11 +136,11 @@ They are in `web/src/components`.
 | Part | Rules |
 |---|---|
 | **Page header** | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
-| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. "New project" is the one main button that a page does not count. |
+| **Top bar** | Server time on the left, the search in the middle, the theme switcher and "New project" on the right. The path of a page inside a project is one row below it. A page does not count "New project" as its main button. |
 | **Menu** | The logo with the server IP on top. Then groups with a 13 px label, and items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
 | **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
-| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
+| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. Until there is something to save it is off: grey with readable text, never a faded copy of itself. |
 | **Status** | Pill with icon and word. Good, warning and bad have a light tint of their own colour behind them. One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |

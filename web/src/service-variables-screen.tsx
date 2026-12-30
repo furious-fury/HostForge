@@ -182,8 +182,9 @@ function VariableForm({ existing, onSave, onClose, replaces }: FormProps & { rep
           <Field label="Name" error={wrong && sentence(wrong)} hint={known && !replaces ? "This replaces the value you have now." : undefined}>
             {(control) => <Input {...control} autoFocus={!replaces} readOnly={Boolean(replaces)} value={name} onChange={(event) => setName(event.target.value)} placeholder="API_KEY" autoComplete="off" autoCapitalize="characters" spellCheck={false} className="font-mono" />}
           </Field>
+          {/* As high as the name. It grows for a value of more lines, such as a key file. */}
           <Field label="Value" hint="You cannot read it here after you save it.">
-            {(control) => <Textarea {...control} autoFocus={Boolean(replaces)} rows={2} value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" spellCheck={false} className="font-mono" />}
+            {(control) => <Textarea {...control} autoFocus={Boolean(replaces)} rows={1} value={value} onChange={(event) => setValue(event.target.value)} autoComplete="off" spellCheck={false} className="field-sizing-content max-h-60 min-h-(--control) resize-none py-2.5 font-mono max-md:py-2.25" />}
           </Field>
         </div>
         <SaveRow error={save.error} busy={save.isPending} disabled={!key || Boolean(wrong) || !value} label={known ? "Replace value" : "Save variable"} onClose={onClose} />
@@ -235,7 +236,7 @@ function sentence(message: string) {
 function SaveRow({ error, busy, disabled, label, onClose }: { error: Error | null; busy: boolean; disabled: boolean; label: string; onClose: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button type="submit" variant="outline" busy={busy} disabled={disabled}>{label}</Button>
+      <Button type="submit" busy={busy} disabled={disabled}>{label}</Button>
       <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
       {error && <p role="alert" className="w-full text-body text-bad">Not everything is saved. {error.message}</p>}
     </div>

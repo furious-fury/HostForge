@@ -51,7 +51,7 @@ const knownErrors: Record<string, string> = {
 function SaveRow({ busy, changed, valid = true, error, onReset }: { busy: boolean; changed: boolean; valid?: boolean; error: Error | null; onReset: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-2 border-t p-3.5">
-      <Button type="submit" variant="outline" busy={busy} disabled={!changed || !valid}>Save</Button>
+      <Button type="submit" busy={busy} disabled={!changed || !valid}>Save</Button>
       {changed && <Button type="button" variant="ghost" disabled={busy} onClick={onReset}>Undo changes</Button>}
       {error && <p role="alert" className="w-full text-body text-bad">Not saved. {knownErrors[error.message] ?? errorText(error)}</p>}
     </div>
