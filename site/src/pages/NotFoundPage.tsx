@@ -1,30 +1,24 @@
 import { Link } from "react-router-dom";
 import { Head } from "vite-react-ssg";
 
-import { useSiteTheme } from "../hooks/useSiteTheme";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { SiteHeader } from "../components/SiteHeader";
+import { heading, mainButton, page } from "../lib/ui";
 
 export function NotFoundPage() {
-  const { preference, cycleTheme } = useSiteTheme();
   return (
     <>
       <Head>
-        <title>Not found · HostForge</title>
+        <title>Page not found · HostForge</title>
         <meta name="robots" content="noindex,follow" />
       </Head>
-      <div className="flex min-h-screen flex-col items-center justify-center bg-bg px-6 text-text">
-        <div className="absolute right-4 top-4 md:right-8">
-          <ThemeToggle onCycle={cycleTheme} preference={preference} />
-        </div>
-        <p className="font-mono text-4xl font-bold tracking-tight text-primary">404</p>
-        <p className="mt-2 text-center text-sm text-muted">This page does not exist.</p>
-        <Link
-          to="/"
-          className="mt-6 border border-border-strong bg-primary px-5 py-2.5 font-mono text-sm font-semibold text-primary-ink"
-        >
-          Back home
+      <SiteHeader />
+      <main className={`${page} py-20 text-center`}>
+        <h1 className={heading}>This page is not here.</h1>
+        <p className="mb-7 mt-3 text-lg text-muted">The address is wrong, or the page moved.</p>
+        <Link to="/" className={mainButton}>
+          Go to the first page
         </Link>
-      </div>
+      </main>
     </>
   );
 }

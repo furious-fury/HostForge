@@ -1,52 +1,37 @@
-import { motion } from "framer-motion";
-import { Link } from "react-router-dom";
+import { page } from "../lib/ui";
+import { DeployBlocks } from "./DeployBlocks";
+import { InstallCommand } from "./InstallCommand";
+import { Reveal } from "./Reveal";
 
 export function Hero() {
   return (
-    <div className="relative z-10 flex w-full shrink-0 flex-col items-center overflow-hidden px-6 pt-2">
-      <div className="pointer-events-none absolute inset-0 z-0 bg-gradient-to-b from-primary/20 via-bg/90 to-bg" />
-
-      <motion.div
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 mb-6 mt-2 inline-flex items-center gap-1.5 border border-border bg-surface px-4 py-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-muted"
-        initial={{ opacity: 0, y: 10 }}
-        transition={{ duration: 0.5 }}
-      >
-        Self-hosted PaaS for one machine
-      </motion.div>
-
-      <motion.h1
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 max-w-xl text-center font-mono text-4xl font-semibold leading-tight tracking-tight text-text md:text-5xl lg:text-6xl"
-        initial={{ opacity: 0, y: 16 }}
-        transition={{ duration: 0.6, delay: 0.1 }}
-      >
-        Ship from GitHub to <span className="text-primary">your</span> server.
-      </motion.h1>
-
-      <motion.p
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 mt-4 max-w-[650px] text-center text-base leading-relaxed text-muted md:text-lg"
-        initial={{ opacity: 0, y: 16 }}
-        transition={{ duration: 0.6, delay: 0.2 }}
-      >
-        Connect a GitHub repository, and HostForge builds it, runs it and gives it an address with HTTPS. Add a database
-        with one form. Everything runs on one Linux server that you own.
-      </motion.p>
-
-      <motion.div
-        animate={{ opacity: 1, y: 0 }}
-        className="relative z-10 mt-5 flex items-center gap-3"
-        initial={{ opacity: 0, y: 16 }}
-        transition={{ duration: 0.6, delay: 0.3 }}
-      >
-        <Link
-          to="/docs/introduction"
-          className="border border-border-strong bg-primary px-6 py-3 font-mono text-sm font-semibold text-primary-ink transition-opacity hover:opacity-90"
-        >
-          Read the docs
-        </Link>
-      </motion.div>
-    </div>
+    <section className={`${page} grid grid-cols-1 items-center gap-11 pb-14 pt-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:pb-20 lg:pt-16`}>
+      <div>
+        <Reveal>
+          <h1 className="text-balance text-[clamp(2.5rem,6vw,4rem)] font-semibold leading-[1.16] tracking-[-0.03em]">
+            Ship from GitHub to{" "}
+            <span className="inline-block rounded-[.16em] bg-accent px-[.14em] pb-[.06em] leading-[.98] text-accent-ink">your</span>{" "}
+            server.
+          </h1>
+        </Reveal>
+        <Reveal delay={0.1}>
+          <p className="mb-7 mt-6 max-w-[54ch] text-pretty text-lg text-muted">
+            Push your code, and HostForge builds it, runs it and gives it an address with HTTPS. Your databases live there too. One
+            Linux server, and it is yours.
+          </p>
+        </Reveal>
+        <Reveal delay={0.2}>
+          <InstallCommand />
+        </Reveal>
+        <Reveal delay={0.3}>
+          <p className="mt-3 text-sm text-muted">
+            Run it on a new Ubuntu 24.04 server. Free and open source: an alternative to Heroku, Render and Railway.
+          </p>
+        </Reveal>
+      </div>
+      <Reveal delay={0.25}>
+        <DeployBlocks />
+      </Reveal>
+    </section>
   );
 }

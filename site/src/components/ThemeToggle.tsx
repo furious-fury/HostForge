@@ -1,27 +1,19 @@
-import type { ThemePreference } from "../hooks/useSiteTheme";
+import { Moon, Sun } from "lucide-react";
 
-type ThemeToggleProps = {
-  preference: ThemePreference;
-  onCycle: () => void;
-};
+import { useSiteTheme } from "../hooks/useSiteTheme";
 
-export function ThemeToggle({ preference, onCycle }: ThemeToggleProps) {
-  const label = preference === "dark" ? "Dark" : "Light";
-  const icon = preference === "dark" ? "☾" : "☀";
+export function ThemeToggle() {
+  const { cycleTheme } = useSiteTheme();
   return (
     <button
       type="button"
-      onClick={onCycle}
-      title="Toggle theme: light / dark"
-      className="font-mono inline-flex items-center gap-2 border border-border-strong bg-transparent px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-text hover:bg-surface-alt"
+      onClick={cycleTheme}
+      title="Light or dark"
+      aria-label="Change between light and dark"
+      className="grid size-11 shrink-0 place-items-center rounded-control text-muted transition-colors hover:text-text"
     >
-      <span aria-hidden>{icon}</span>
-      <span className="relative inline-block">
-        <span className="invisible select-none whitespace-nowrap" aria-hidden>
-          Light
-        </span>
-        <span className="absolute left-0 top-1/2 -translate-y-1/2 whitespace-nowrap">{label}</span>
-      </span>
+      <Sun size={20} strokeWidth={1.5} aria-hidden className="hidden dark:block" />
+      <Moon size={20} strokeWidth={1.5} aria-hidden className="dark:hidden" />
     </button>
   );
 }

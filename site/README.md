@@ -1,6 +1,8 @@
 # HostForge marketing + docs site
 
-Static **Vite + React + TypeScript + Tailwind** app in `site/`, separate from the control-plane UI in `web/`. **Visuals match the dashboard:** **`#f59e0b` / `#d97706` (light)** primary, **Inter** + **JetBrains Mono**, **no border radius**, and **light / dark** only via **`hf-prefs.theme`** (stored `system` from the control plane is shown as **dark** here until you toggle). Theme control is in the navbar and docs header.
+Static **Vite + React + TypeScript + Tailwind** app in `site/`, separate from the dashboard in `web/`. It has the look of the dashboard: the same colors, **Geist** and **Geist Mono**, trays that hold cards, and lime as the accent. The colors are in `src/index.css` and must match `web/src/index.css`. Light and dark come from **`hf-prefs.theme`**; anything else, such as `system`, shows as dark until the visitor changes it.
+
+What the landing page says must be true for the current release. Check it when a feature changes: `src/components/Features.tsx` and `FaqSection.tsx`.
 
 ## Commands
 
@@ -17,9 +19,9 @@ Docs HTML is produced with **remark → rehype → rehype-stringify** (GFM, head
 
 Frontmatter is parsed with the **`yaml`** package (browser-safe). **`gray-matter` is not used** in the client bundle because it depends on Node’s `Buffer`.
 
-## Optional hero video
+## Link preview picture
 
-Place a looping **`public/demo.mp4`** (muted H.264) for the landing background. If the file is missing or fails to load, the page falls back to a light gradient only.
+`public/og-cover.png` (1200 × 630) is what other sites show for a link to this one. Make a new one when the headline or the logo changes.
 
 ## Absolute URLs in sitemap / llms
 
