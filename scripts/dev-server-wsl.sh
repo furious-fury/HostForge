@@ -36,14 +36,51 @@ export HOSTFORGE_RAILPACK_ENABLED="true"
 export HOSTFORGE_RAILPACK_BIN="${HOSTFORGE_LOCAL_RAILPACK_BIN:-railpack}"
 export HOSTFORGE_RAILPACK_VERSION="${HOSTFORGE_LOCAL_RAILPACK_VERSION:-v0.23.0}"
 export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${HOSTFORGE_LOCAL_RAILPACK_FRONTEND_IMAGE:-ghcr.io/railwayapp/railpack-frontend@sha256:ba4c430961d9ee3215c64807727a4b11e2198daac31250e9db9eaf9cee4624d6}"
-export HOSTFORGE_BUILDKIT_BIN="${HOSTFORGE_LOCAL_BUILDKIT_BIN:-buildctl}"
+# The buildctl that bootstrap-ubuntu.sh installs runs in a container that sees
+# only /var/lib/hostforge. This one sees the local data instead.
+BUILDKIT_IMAGE="$(sed -n 's/^BUILDKIT_IMAGE="\(.*\)"\r\{0,1\}$/\1/p' "${ROOT_DIR}/scripts/bootstrap-ubuntu.sh")"
+LOCAL_BUILDCTL="${LOCAL_ROOT}/bin/buildctl"
+mkdir -p "$(dirname "${LOCAL_BUILDCTL}")"
+cat >"${LOCAL_BUILDCTL}" <<WRAPPER
+#!/bin/sh
+exec docker run --rm --entrypoint buildctl -v /run/buildkit:/run/buildkit -v "${LOCAL_ROOT}:${LOCAL_ROOT}:ro" ${BUILDKIT_IMAGE} "\$@"
+WRAPPER
+chmod 0755 "${LOCAL_BUILDCTL}"
+export HOSTFORGE_BUILDKIT_BIN="${HOSTFORGE_LOCAL_BUILDKIT_BIN:-${LOCAL_BUILDCTL}}"
 export HOSTFORGE_BUILDKIT_ADDRESS="${HOSTFORGE_LOCAL_BUILDKIT_ADDRESS:-unix:///run/buildkit/buildkitd.sock}"
 export HOSTFORGE_RAILPACK_ARTIFACTS_DIR="${LOCAL_ROOT}/railpack"
 export HOSTFORGE_RAILPACK_BUILD_CONCURRENCY="${HOSTFORGE_LOCAL_RAILPACK_BUILD_CONCURRENCY:-1}"
 export HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES="${HOSTFORGE_LOCAL_RAILPACK_MIN_FREE_DISK_BYTES:-1073741824}"
 export HOSTFORGE_BOOTSTRAP_ENABLED="false"
-export HOSTFORGE_SYNC_CADDY="false"
+# Caddy keeps its certificate files private, so there is nothing to poll.
 export HOSTFORGE_CADDY_CERT_POLL_INTERVAL_SEC="0"
+
+# Route apps through the Caddy service of this WSL system, once it is set up as
+# docs/development.md describes. Without it, apps are reachable on their port.
+CADDY_ROOT="/etc/caddy/Caddyfile"
+CADDY_ROUTES="/etc/caddy/hostforge.d/hostforge.caddy"
+# This script often starts WSL itself, and then Caddy is still starting.
+caddy_runs() {
+  systemctl is-enabled --quiet caddy 2>/dev/null || return 1
+  for _ in {1..20}; do
+    systemctl is-active --quiet caddy && return 0
+    systemctl is-failed --quiet caddy && return 1
+    sleep 0.5
+  done
+  return 1
+}
+if [[ -w "$(dirname "${CADDY_ROUTES}")" ]] \
+  && grep -qsF "import ${CADDY_ROUTES}" "${CADDY_ROOT}" \
+  && caddy_runs; then
+  export HOSTFORGE_CADDY_ROOT_CONFIG="${CADDY_ROOT}"
+  export HOSTFORGE_CADDY_GENERATED_PATH="${CADDY_ROUTES}"
+  export HOSTFORGE_SYNC_CADDY="true"
+  echo "using Caddy: give an app a domain such as shop.localhost"
+else
+  unset HOSTFORGE_CADDY_ROOT_CONFIG HOSTFORGE_CADDY_GENERATED_PATH
+  export HOSTFORGE_SYNC_CADDY="false"
+  echo "Caddy is off: it is not running or not set up (see docs/development.md)"
+fi
 
 for tool in "${HOSTFORGE_RAILPACK_BIN}" "${HOSTFORGE_BUILDKIT_BIN}" docker; do
   if ! command -v "${tool}" >/dev/null 2>&1; then

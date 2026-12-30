@@ -25,6 +25,22 @@ go run ./cmd/server -data-dir ./.hostforge -listen 127.0.0.1:8080
 
 Vite proxies `/api`, `/auth`, and `/hooks` to the Go server.
 
+### Domains and HTTPS in WSL
+
+`scripts/dev-server-wsl.sh` starts the Go server in WSL. It routes apps through Caddy when Caddy is running and set up. Set it up once:
+
+```bash
+sudo apt install caddy
+sudo install -d -m 2775 -o "$USER" -g caddy /etc/caddy/hostforge.d
+install -m 0640 -g caddy /dev/null /etc/caddy/hostforge.d/hostforge.caddy
+echo 'import /etc/caddy/hostforge.d/hostforge.caddy' | sudo tee /etc/caddy/Caddyfile
+sudo systemctl restart caddy
+```
+
+The `2` in `2775` gives new files the `caddy` group. Without it, Caddy cannot read the routes and does not start.
+
+Then add a domain that ends in `.localhost` to an app, such as `shop.localhost`. Browsers send these names to your own computer. Caddy signs the certificate itself, so the browser shows a warning.
+
 ## UI work
 
 Read [design-system.md](design-system.md) and [ui-revamp-plan.md](ui-revamp-plan.md) before you create or change a screen.
