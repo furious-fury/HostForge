@@ -48,7 +48,7 @@ export function OutsideAccess({ instanceID, running }: { instanceID: string; run
         : (
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
             <p className="max-w-prose min-w-0 flex-1 basis-64">{hostname ? "Only your apps can connect. Turn it on to get a URL for a tool on your computer or an app somewhere else." : "Only your apps can connect. HostForge does not know the public address of this server. Set a domain first."}</p>
-            {hostname ? <Button variant="outline" disabled={!running} onClick={() => setAsking(true)}>Turn on</Button> : <Button asChild variant="outline"><Link to="/settings">Set a domain</Link></Button>}
+            {hostname ? <Button variant="outline" disabled={!running} onClick={() => setAsking(true)}>Turn on</Button> : <Button asChild variant="outline"><Link to="/settings/address">Set a domain</Link></Button>}
           </div>
         )}
     </Tray>

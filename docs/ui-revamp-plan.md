@@ -18,7 +18,7 @@ If something is missing or wrong here, change this file in the same pull request
 
 ## The map
 
-The menu has four groups. Each item opens a page you can work on.
+The menu has three groups. Each item opens a page you can work on.
 
 | Group | Item | Question it answers |
 |---|---|---|
@@ -31,9 +31,7 @@ The menu has four groups. Each item opens a page you can work on.
 | **Server** | Observability | How is it doing over time? |
 | | Backups | Can I get my data back? |
 | | Health | Is HostForge itself fine? |
-| **Settings** | Address | Where does HostForge live? |
-| | GitHub | Can it reach my code? |
-| | General | What is set up, and how? |
+| | Settings | How is HostForge set up? |
 
 **Rules for the menu**
 
@@ -43,9 +41,8 @@ The menu has four groups. Each item opens a page you can work on.
 - It folds down to icons on desktop. The browser remembers the choice.
 - Below the menu: server health, the version, "Update available" (G13) and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
-- Until its pages exist, Settings is one item in the Server group.
 
-**Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, Sandboxes in Workspace, and Sign-in in Settings.
+**Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, and Sandboxes in Workspace. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
 
 **Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
@@ -81,7 +78,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
 | `/observability`, `/observability/deploys`, `/observability/requests` | 22 Observability | same |
-| `/settings/address`, `/settings/github`, `/settings/general` | 23 Settings | `/settings` |
+| `/settings`, `/settings/address`, `/settings/git` | 23 Settings | same |
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
 | `/deployments` | 26 All deployments | same |
@@ -89,8 +86,8 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 20 and 24 to 28 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
-`/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
+Screens 4 to 28 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
+`/settings` opens the General tab. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
 
@@ -477,13 +474,15 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Job:** see and change how HostForge is set up.
 
-Three pages, each with its own menu item.
+One page with three tabs. The link to the documentation is at the top.
 
-| Page | Must have |
+| Tab | Must have |
 |---|---|
-| Address | The dashboard address, your domain, DNS records and their check. Warn that changing it stops old app links. |
-| GitHub | Connected or not, accounts, sync, disconnect. |
-| General | Version, server addresses, ports, folders, sizes, limits and session times, all read only. Light, dark, system and accent. A link to the documentation. |
+| Address | The dashboard address, your domain, DNS records and their check. A change needs a good DNS check first, and warns that old app links stop. After it, the page gives the new webhook URL for GitHub. |
+| Git providers | GitHub: connected or not, accounts, sync, disconnect. Other providers can join later. |
+| General | Light, dark, system and accent. Editable: memory and CPU for each app, deploys at the same time, and how long you stay signed in. The version. No file paths, ports or other values that you cannot change here. |
+
+The config file gives a new server its first values. A value that you save on General wins from then on, without a restart.
 
 **Phone:** works. **Server:** ready.
 
@@ -600,7 +599,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
 8. ✅ **Activity, Observability and Health** (21, 22, 28).
-9. **Settings** (23), with G13.
+9. ✅ **Settings** (23). G13 is still open and gets its own change.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
@@ -619,6 +618,15 @@ Not part of the revamp, and not part of the core product today. It closes G4.
 
 **How it can work:** visits go through Caddy and never reach HostForge. Caddy can log each visit, and HostForge can add them up per minute and per app. Save only totals, no visitor addresses or full URLs, and limit the size of the log.
 
+## Later: more settings tabs
+
+These are ideas. Each one becomes a tab of Settings when it works, and none is shown before that.
+
+- **Notifications.** Connect Slack, GitHub or another service, and get a message when a deploy fails or works, and when something else needs you.
+- **Certificates.** Caddy gets and renews certificates by itself, and Domains shows their state. This tab is useful when you can add your own certificate.
+- **More Git providers**, such as GitLab, beside GitHub in the same tab.
+- **Sessions and Users**, after the new sign-in is decided.
+
 ## After the UI: a better sign-in
 
 This is not part of the revamp. It is written here so that screen 1 stays simple and leaves room for it.
@@ -634,7 +642,7 @@ This is not part of the revamp. It is written here so that screen 1 stays simple
 
 The server command is useful with either one. With GitHub it gives a one-time sign-in link. With a password it sets a new one.
 
-**What the UI gets then:** a new screen 1, and a Sign-in page in Settings with open sessions and access tokens for scripts.
+**What the UI gets then:** a new screen 1, and a Sign-in tab in Settings with open sessions and access tokens for scripts.
 
 ## Ready checklist
 

@@ -575,6 +575,9 @@ export type EventFilter = {
 export type GitHubInstallationDTO = {
   installation_id: number
   account_login: string
+  account_type: "User" | "Organization" | ""
+  /** Which repositories HostForge may read. */
+  repo_selection: "all" | "selected" | ""
   suspended: boolean
 }
 
@@ -610,16 +613,21 @@ export type DomainDTO = {
 /** One domain, for a list of all of them. */
 export type ListedDomainDTO = DomainDTO & { service_name: string; application_name: string; environment_name: string }
 
+export type DNSCheckDTO = { hostname: string; status: "ok" | "pending" | "unknown" | "lookup_error"; expected_ipv4?: string; resolved_ipv4: string[] }
+
 export type DNSGuidanceDTO = {
   ipv4?: string
   ipv6?: string
   ipv4_source: "override" | "detected" | "unknown"
   ipv6_source: "override" | "detected" | "unknown" | "omitted"
   records: Array<{ type: "A" | "AAAA"; name: string; value: string; zone_hint?: string; note?: string }>
-  checks?: Array<{ hostname: string; status: "ok" | "pending" | "unknown" | "lookup_error"; expected_ipv4?: string; resolved_ipv4: string[] }>
+  checks?: DNSCheckDTO[]
   steps?: string[]
   message?: string
 }
+
+/** The two DNS records of the platform domain: the dashboard, and `*.` for the apps. */
+export type PlatformDNSDTO = { domain: string; ipv4: string; dashboard: DNSCheckDTO; apps: DNSCheckDTO }
 
 export type DomainMutationDTO = {
   status: string
@@ -660,14 +668,23 @@ export type SystemStatusDTO = {
   checks: Array<{ id: string; label: string; status: string; detail?: string; error_code?: string }>
 }
 
+/** What you can change in Settings. A limit of 0 is no limit. */
+export type ServerSettingsDTO = {
+  app_memory_bytes: number
+  app_cpu_millis: number
+  deploy_concurrency: number
+  session_ttl_minutes: number
+}
+
 export type SettingsDTO = {
+  server: ServerSettingsDTO
   auth: { scheme: string; expires_at?: string; subject?: string }
   build: { version: string; version_display: string; commit: string; build_time: string; go_version: string; os: string; arch: string; started_at: string; uptime_seconds: number }
   paths: { data_dir: string; logs_dir: string; db_path: string; db_size_bytes: number; logs_dir_size_bytes: number }
   network: { listen: string; host_port: number; port_start: number; port_end: number; container_port: number }
   caddy: { root_config: string; generated_path: string; control_plane_path: string; sync_caddy: boolean; domain_sync_after_mutate: boolean; admin_url: string }
   webhooks: { base_path: string; async: boolean; rate_limit_per_minute: number; secret_set: boolean }
-  dns: { server_ipv4: string; detected_ipv4: string; detected_ipv4_source: string; detected_ipv4_warning: string }
+  dns: { server_ipv4: string; detected_ipv4: string; detected_ipv4_source: string; detected_ipv4_warning: string; server_ipv4_env: string }
   session: { ttl_minutes: number; cookie_secure: boolean; session_secret_set: boolean; api_token_set: boolean }
   health: { path: string; timeout_ms: number; retries: number; interval_ms: number; expected_min: number; expected_max: number }
   platform: { domain: string; configured: boolean; managed_domain_count: number }
@@ -693,8 +710,10 @@ export const api = {
   onboarding: (signal?: AbortSignal) => apiRequest<{ onboarding: OnboardingDTO }>("/api/onboarding", { signal }),
   completeOnboarding: (platformDomain: string) => apiRequest<{ status: "ok"; bootstrap_disabled: boolean; platform_domain: string }>("/api/onboarding", { method: "PATCH", body: JSON.stringify({ platform_domain: platformDomain }) }),
   systemStatus: (signal?: AbortSignal) => apiRequest<SystemStatusDTO>("/api/system/status", { signal }),
+  updateServerSettings: (change: Partial<ServerSettingsDTO>) => apiRequest<ServerSettingsDTO>("/api/settings", { method: "PATCH", body: JSON.stringify(change) }),
   settings: (signal?: AbortSignal) => apiRequest<SettingsDTO>("/api/settings", { signal }),
   settingsAction: (action: "caddy-validate" | "caddy-sync" | "refresh-status" | "detect-public-ipv4") => apiRequest<Record<string, unknown>>("/api/settings/actions/" + action, { method: "POST" }),
+  platformDNS: (domain: string, signal?: AbortSignal) => apiRequest<PlatformDNSDTO>("/api/settings/platform-dns?domain=" + encodeURIComponent(domain), { signal }),
   updatePlatformDomain: (domain: string) => apiRequest<{ status: string; platform_domain: string }>("/api/settings/platform-domain", { method: "PATCH", body: JSON.stringify({ domain }) }),
 
   applications: async (signal?: AbortSignal) => {
@@ -1014,6 +1033,7 @@ export const queryKeys = {
   hostSnapshot: ["host-snapshot"] as const,
   hostHistory: (points = 120) => ["host-history", points] as const,
   eventList: (filter: EventFilter) => ["events", filter] as const,
+  platformDNS: (domain: string) => ["platform-dns", domain] as const,
   githubApp: ["github-app"] as const,
   githubInstallations: ["github-installations"] as const,
   githubRepositories: (installationID: number) => ["github-repositories", installationID] as const,

@@ -16,7 +16,7 @@ The **`hostforge-server`** process reads configuration from the environment (and
 | `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for management APIs and UI login password material. |
 | `HOSTFORGE_SESSION_SECRET` | **Required.** HMAC key for signed cookies (≥ **16** chars). |
 | `HOSTFORGE_SESSION_COOKIE_NAME` | Cookie name (default `hostforge_session`). |
-| `HOSTFORGE_SESSION_TTL_MINUTES` | Session lifetime (default `720`). |
+| `HOSTFORGE_SESSION_TTL_MINUTES` | Session lifetime (default `720`). A value saved in Settings > General wins. |
 | `HOSTFORGE_SESSION_COOKIE_SECURE` | If `true`, set `Secure` on cookies (use behind HTTPS). |
 
 ## Webhooks

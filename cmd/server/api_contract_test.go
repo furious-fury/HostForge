@@ -842,6 +842,36 @@ func TestPlatformDomainSettingsRejectInvalidAndUnconfiguredUpdates(t *testing.T)
 	assertAPIError(t, unconfigured, http.StatusConflict, "platform_domain_not_configured")
 }
 
+func TestPlatformDNSChecksTheDashboardAndTheApps(t *testing.T) {
+	s := newAPITestServer(t)
+	s.cfg.DNSServerIPv4 = "203.0.113.9"
+	get := func(query string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		s.handleSettingsRoutes(recorder, httptest.NewRequest(http.MethodGet, "/api/settings/platform-dns"+query, nil))
+		return recorder
+	}
+	assertAPIError(t, get(""), http.StatusConflict, "platform_domain_not_configured")
+	assertAPIError(t, get("?domain=not%20a%20domain"), http.StatusBadRequest, "invalid_platform_domain")
+
+	// .invalid never resolves, so the answer does not depend on the network.
+	recorder := get("?domain=Forge.Invalid")
+	var body struct {
+		Domain    string
+		IPv4      string
+		Dashboard struct {
+			Hostname, Status string
+			Resolved         []string `json:"resolved_ipv4"`
+		}
+		Apps struct{ Hostname, Status string }
+	}
+	if err := json.Unmarshal(recorder.Body.Bytes(), &body); err != nil || recorder.Code != http.StatusOK {
+		t.Fatalf("code=%d err=%v body=%s", recorder.Code, err, recorder.Body)
+	}
+	if body.Domain != "forge.invalid" || body.IPv4 != "203.0.113.9" || body.Dashboard.Hostname != "forge.invalid" || body.Dashboard.Status == "ok" || body.Dashboard.Resolved == nil || !strings.HasSuffix(body.Apps.Hostname, ".forge.invalid") {
+		t.Fatalf("body=%+v", body)
+	}
+}
+
 func TestActiveServiceReportsPlatformDomainRegistrationRequirement(t *testing.T) {
 	s := newAPITestServer(t)
 	ctx := context.Background()

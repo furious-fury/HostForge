@@ -75,7 +75,7 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
   if (status === "route_sync_failed") return <Alert tone="warning" title="The address does not work yet" action={button("Open Health", "/health")}>The web server did not accept it. Health says why.</Alert>
   if (row.url?.startsWith("http://") && !isLocalName(new URL(row.url).hostname)) {
     return (
-      <Alert tone="warning" title="The address has no HTTPS yet" action={button("Use your own domain", "/settings")}>
+      <Alert tone="warning" title="The address has no HTTPS yet" action={button("Use your own domain", "/settings/address")}>
         It opens over HTTP for now. HTTPS starts when Caddy gets a certificate, and Caddy keeps trying. sslip.io shares its certificate limit with everyone who uses it, so this can take a while. Your own domain does not have that wait.
       </Alert>
     )
@@ -88,7 +88,7 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
       </Alert>
     )
   }
-  if (status === "platform_state_unavailable" || status === "platform_domain_generation_failed") return <Alert tone="warning" title="HostForge could not make an address" action={button("Open Settings", "/settings")}>The app runs, but nobody can open it. Check the platform domain in Settings.</Alert>
+  if (status === "platform_state_unavailable" || status === "platform_domain_generation_failed") return <Alert tone="warning" title="HostForge could not make an address" action={button("Open Address", "/settings/address")}>The app runs, but nobody can open it. Check the domain of HostForge.</Alert>
   return <Alert tone="warning" title="No public address" action={button("Add a domain", domains)}>Only apps on this server can reach this one.</Alert>
 }
 

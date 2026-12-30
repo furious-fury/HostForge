@@ -2,11 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type FormEvent, useState } from "react"
 import { Link } from "react-router-dom"
 
-import { api, type DNSGuidanceDTO, type DomainDTO, queryKeys } from "@/api"
+import { api, type DNSCheckDTO, type DNSGuidanceDTO, type DomainDTO, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
-import { CopyButton } from "@/components/copy-button"
 import { DataTable } from "@/components/data-table"
 import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
@@ -17,13 +16,12 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { WebAddress } from "@/components/web-address"
+import { Copyable, dnsAdvice, type DNSRow, DNSTable } from "@/dns-records"
 import { certificate, dnsName, domainName, isLocalName, isReady, routed } from "@/lib/domains"
 import { errorText } from "@/lib/format"
 import { type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { useRefreshServices } from "@/project-queries"
 import { useToast } from "@/toast-provider"
-
-type DNSCheck = NonNullable<DNSGuidanceDTO["checks"]>[number]
 
 type App = { id: string; name: string }
 
@@ -111,7 +109,7 @@ export function Domains({ projectID, environmentID, serviceID, apps, empty }: Do
 }
 
 /** The message as the server gave it, then what to change. */
-function DomainProblem({ domain, check }: { domain: DomainDTO; check?: DNSCheck }) {
+function DomainProblem({ domain, check }: { domain: DomainDTO; check?: DNSCheckDTO }) {
   if (domain.publish_state === "invalid") return <Alert title={`${domain.domain_name} does not work`}>{domain.publish_error || "The web server did not accept it."} Edit the domain, or delete it. Your other addresses still work.</Alert>
   if (domain.ssl_status !== "ERROR") return null
   return (
@@ -182,36 +180,15 @@ function DomainForm({ current, apps, startWith, ipv4, busy, error, onSave, onClo
   )
 }
 
-function Copyable({ text }: { text: string }) {
-  return <span className="inline-flex max-w-full items-center gap-1"><span className="min-w-0 wrap-anywhere">{text}</span><CopyButton text={text} label={`Copy ${text}`} /></span>
-}
-
-type DNSRow = { key: string; domain: string; type: string; name: string; value: string; check?: DNSCheck }
-
-function DNSRecords({ domains, guidance, checkOf, busy, failed, onCheck }: { domains: DomainDTO[]; guidance: DNSGuidanceDTO; checkOf: (domain: DomainDTO) => DNSCheck | undefined; busy: boolean; failed: boolean; onCheck: () => void }) {
+function DNSRecords({ domains, guidance, checkOf, busy, failed, onCheck }: { domains: DomainDTO[]; guidance: DNSGuidanceDTO; checkOf: (domain: DomainDTO) => DNSCheckDTO | undefined; busy: boolean; failed: boolean; onCheck: () => void }) {
   const addresses = [{ type: "A", value: guidance.ipv4 }, { type: "AAAA", value: guidance.ipv6 }]
-  const rows = domains.flatMap((domain) => addresses.flatMap(({ type, value }): DNSRow[] => value ? [{ key: domain.id + type, domain: domain.domain_name, type, name: dnsName(domain.domain_name), value, check: type === "A" ? checkOf(domain) : undefined }] : []))
-  const columns = [
-    { label: "Domain", render: (row: DNSRow) => <span className="font-mono text-small">{row.domain}</span> },
-    { label: "Type", render: (row: DNSRow) => row.type, mono: true },
-    { label: "Name", render: (row: DNSRow) => row.name, mono: true },
-    { label: "Value", render: (row: DNSRow) => <Copyable text={row.value} />, mono: true },
-    { label: "DNS now", render: (row: DNSRow) => row.type === "AAAA" ? "Optional" : <DNSNow check={row.check} busy={busy} failed={failed} /> },
-  ]
+  const rows = domains.flatMap((domain) => addresses.flatMap(({ type, value }): DNSRow[] => value ? [{ key: domain.id + type, purpose: <span className="font-mono text-small">{domain.domain_name}</span>, type, name: dnsName(domain.domain_name), value, check: type === "A" ? checkOf(domain) : undefined }] : []))
   return (
     <Tray title="DNS records" aside={<button type="button" disabled={busy} onClick={onCheck} className={textLink}>{busy ? "Checking" : "Check again"}</button>}>
       {rows.length
-        ? <DataTable label="DNS records" columns={columns} rows={rows} rowKey={({ key }) => key} />
+        ? <DNSTable purpose="Domain" rows={rows} busy={busy} failed={failed} />
         : <EmptyState>{guidance.message || "HostForge does not know the public address of this server."}</EmptyState>}
-      <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">Create these where you manage the domain. A change can take some time to reach everyone. Behind a proxy such as Cloudflare, DNS shows the address of the proxy.</p>
+      <p className="border-t px-3.5 py-2.5 text-small text-muted-foreground">{dnsAdvice}</p>
     </Tray>
   )
-}
-
-function DNSNow({ check, busy, failed }: { check?: DNSCheck; busy: boolean; failed: boolean }) {
-  if (!check) return busy ? "Checking" : failed ? <Status tone="warning">Could not check</Status> : "Not checked"
-  if (check.status === "ok") return <Status tone="good">Points here</Status>
-  if (check.status === "unknown") return <Status tone="off">Unknown</Status>
-  if (!check.resolved_ipv4.length) return <Status tone="warning">No record found</Status>
-  return <><Status tone="warning">Points elsewhere</Status><span className="mt-1 block font-mono text-small">{check.resolved_ipv4.join(", ")}</span></>
 }

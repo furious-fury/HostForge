@@ -73,6 +73,9 @@ settings.
   defaults to 2. Deploys run on their own queue, separate from database
   operations; `lock_key` already serializes builds of the same service and
   environment, so this only buys cross-service parallelism.
+- The environment file sets the first value of the app limits, the deploy
+  concurrency and the session time. A value saved on
+  **Settings > General** wins over it, without a restart.
 - `HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES` sets the free space a deploy needs
   before it starts, 10 GiB by default. It covers Docker's storage, the data
   directory and the deploy logs. Below it, deploys fail with `low_disk_space`

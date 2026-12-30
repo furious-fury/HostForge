@@ -10,7 +10,7 @@ import (
 )
 
 // run is one worker: drain the queue, then wait and drain again.
-func (r *Runtime) run(stopCtx context.Context, owner string) {
+func (r *Runtime) run(stopCtx context.Context, owner string, index int) {
 	ticker := time.NewTicker(r.cfg.PollInterval)
 	defer ticker.Stop()
 
@@ -18,6 +18,9 @@ func (r *Runtime) run(stopCtx context.Context, owner string) {
 		for {
 			if stopCtx.Err() != nil {
 				return
+			}
+			if index >= int(r.concurrency.Load()) {
+				break
 			}
 			operation, err := r.cfg.Store.ClaimNextOperation(stopCtx, repository.ClaimOptions{
 				Owner:       owner,

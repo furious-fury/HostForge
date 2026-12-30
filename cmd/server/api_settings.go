@@ -17,6 +17,7 @@ import (
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/dnsops"
 	"github.com/furious-fury/HostForge/internal/repository"
+	"github.com/furious-fury/HostForge/internal/services"
 	"github.com/furious-fury/HostForge/internal/sysstatus"
 	"github.com/furious-fury/HostForge/internal/version"
 )
@@ -27,6 +28,10 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 		p = r.URL.Path
 	}
 	if p == "/api/settings" {
+		if r.Method == http.MethodPatch {
+			s.handleServerSettingsUpdate(w, r)
+			return
+		}
 		if r.Method != http.MethodGet {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
 			return
@@ -40,6 +45,14 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.handleSettingsPlatformDomainUpdate(w, r)
+		return
+	}
+	if p == "/api/settings/platform-dns" {
+		if r.Method != http.MethodGet {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
+			return
+		}
+		s.handleSettingsPlatformDNS(w, r)
 		return
 	}
 	if strings.HasPrefix(p, "/api/settings/actions/") {
@@ -66,7 +79,14 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleSettingsGet(w http.ResponseWriter, r *http.Request) {
+	settings, err := services.ServerSettings(r.Context(), s.store, s.cfg)
+	if err != nil {
+		s.requestLog(r).Error("read server settings failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "server_settings_read_failed"})
+		return
+	}
 	payload := s.buildSettingsPayload(r)
+	payload["server"] = settings
 	writeJSON(w, http.StatusOK, payload)
 }
 
@@ -264,6 +284,36 @@ func (s *server) buildSettingsPayload(r *http.Request) map[string]any {
 	}
 }
 
+// platformDNSNames are the names that must point to this server: the dashboard,
+// and one that stands for every app below it.
+func platformDNSNames(domain string) []string {
+	return []string{domain, "hostforge-wildcard-check." + domain}
+}
+
+// handleSettingsPlatformDNS looks up the DNS records of the platform domain, or
+// of the one in ?domain= before a change to it. It changes nothing.
+func (s *server) handleSettingsPlatformDNS(w http.ResponseWriter, r *http.Request) {
+	domain := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("domain")))
+	if domain == "" {
+		state, err := s.store.GetOnboardingState(r.Context())
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "onboarding_state_failed"})
+			return
+		}
+		if domain = strings.TrimSpace(state.PlatformDomain); domain == "" {
+			writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "platform_domain_not_configured"})
+			return
+		}
+	}
+	if err := dnsops.ValidateDomainName(domain); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_platform_domain"})
+		return
+	}
+	ipv4, _, _ := dnsops.ResolveExpectedIPv4(r.Context(), s.cfg)
+	checks := dnsops.CheckRegistrarARecords(r.Context(), platformDNSNames(domain), ipv4, time.Duration(s.cfg.DNSDetectTimeoutMS)*time.Millisecond)
+	writeJSON(w, http.StatusOK, map[string]any{"domain": domain, "ipv4": ipv4, "dashboard": checks[0], "apps": checks[1]})
+}
+
 type platformDomainUpdateRequest struct {
 	Domain string `json:"domain"`
 }
@@ -317,9 +367,8 @@ func (s *server) handleSettingsPlatformDomainUpdate(w http.ResponseWriter, r *ht
 	if timeout <= 0 {
 		timeout = 2500 * time.Millisecond
 	}
-	apexStatus, _ := dnsops.CheckRegistrarARecord(r.Context(), next, expectedIPv4, timeout)
-	wildcardProbe := "hostforge-wildcard-check." + next
-	wildcardStatus, _ := dnsops.CheckRegistrarARecord(r.Context(), wildcardProbe, expectedIPv4, timeout)
+	checks := dnsops.CheckRegistrarARecords(r.Context(), platformDNSNames(next), expectedIPv4, timeout)
+	apexStatus, wildcardStatus := checks[0].Status, checks[1].Status
 	if apexStatus != "ok" || wildcardStatus != "ok" {
 		writeJSON(w, http.StatusConflict, map[string]any{
 			"status": "error", "error": "platform_dns_not_ready",

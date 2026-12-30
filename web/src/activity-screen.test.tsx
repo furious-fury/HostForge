@@ -47,7 +47,7 @@ describe("Activity", () => {
     ["Service created", event("service", "Service created", { environment_id: "", environment_name: "" }), "/projects/shop/services/web"],
     ["Backup storage added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
     ["Routes synced", event("configuration", "Caddy routes synchronized", { application_id: "" }), "/health"],
-    ["Platform domain changed", event("configuration", "Platform domain changed", { application_id: "" }), "/settings"],
+    ["Platform domain changed", event("configuration", "Platform domain changed", { application_id: "" }), "/settings/address"],
   ])("says %s and opens the thing it is about", async (title, item, href) => {
     open([item])
     expect(await screen.findByRole("link", { name: title })).toHaveAttribute("href", href)

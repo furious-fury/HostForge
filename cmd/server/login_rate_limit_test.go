@@ -1,8 +1,6 @@
 package main
 
 import (
-	"io"
-	"log/slog"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -15,16 +13,14 @@ import (
 // attempts. This pins the fix: the limiter gates every POST, including
 // ones with a correct token, before the (N+1)th attempt in a window.
 func TestHandleSessionCreateRateLimited(t *testing.T) {
-	s := &server{
-		log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		cfg: &config.Config{
-			APIToken:          "correct-token",
-			SessionSecret:     "0123456789abcdef",
-			SessionCookieName: "hf_session",
-			SessionTTLMinutes: 60,
-		},
-		loginLimiter: newFixedWindowLimiter(2, time.Minute),
+	s := newAPITestServer(t)
+	s.cfg = &config.Config{
+		APIToken:          "correct-token",
+		SessionSecret:     "0123456789abcdef",
+		SessionCookieName: "hf_session",
+		SessionTTLMinutes: 60,
 	}
+	s.loginLimiter = newFixedWindowLimiter(2, time.Minute)
 
 	for i := 0; i < 2; i++ {
 		r := httptest.NewRequest("POST", "/auth/session", nil)
