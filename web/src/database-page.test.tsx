@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type BackupDestinationDTO, type DatabaseBackupDTO, type DatabaseBackupPolicyDTO, type DatabaseExternalConnectionDTO, type DatabaseGatewayOperationDTO, type DatabaseInstanceDTO, type DatabaseOperationDTO, type ServiceDTO } from "@/api"
+import { api, APIError, type BackupDestinationDTO, type DatabaseBackupDTO, type DatabaseBackupPolicyDTO, type DatabaseExternalConnectionDTO, type DatabaseGatewayEndpointDTO, type DatabaseGatewayOperationDTO, type DatabaseInstanceDTO, type DatabaseOperationDTO, type ServiceDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -28,7 +28,7 @@ const connection: DatabaseExternalConnectionDTO = { id: "laptop", route_id: "rou
 const gatewayJob = { id: "gateway-job", operation_type: "create_connection", status: "queued", progress_step: "", progress_percent: 0 } as DatabaseGatewayOperationDTO
 
 const secret = { hostname: "postgres.db.example.com", port: 5432, sslmode: "verify-full", generation: 1, username: "outside", password: "example", database_alias: "orders", url: "postgresql://outside:example@postgres.db.example.com:5432/orders" } as const
-const accessWith = (connections: DatabaseExternalConnectionDTO[]) => ({ engine: "postgresql", adapter_available: true, feature_enabled: true, client_ip: "198.51.100.4/32", external_access: { instance, connections } })
+const accessWith = (connections: DatabaseExternalConnectionDTO[]) => ({ engine: "postgresql", adapter_available: true, client_ip: "198.51.100.4/32", external_access: { instance, connections } })
 
 type Setup = {
   instances?: DatabaseInstanceDTO[]
@@ -37,11 +37,11 @@ type Setup = {
   destinations?: BackupDestinationDTO[]
   policy?: DatabaseBackupPolicyDTO | null
   backups?: DatabaseBackupDTO[]
-  gatewayOn?: boolean
+  sharedPort?: number
   connections?: DatabaseExternalConnectionDTO[]
 }
 
-function mockServer({ instances = [instance], operations = [], connected = true, destinations = [destination], policy: saved = policy, backups = [], gatewayOn = true, connections = [] }: Setup = {}) {
+function mockServer({ instances = [instance], operations = [], connected = true, destinations = [destination], policy: saved = policy, backups = [], sharedPort, connections = [] }: Setup = {}) {
   const bindings = { web: [{ service_id: "web", environment_id: "production", branch: "main", auto_deploy: true, active_deployment_id: "", desired_state: "running" as const, ...times }] }
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: bindings, database_instances: { db: instances } })
@@ -56,7 +56,7 @@ function mockServer({ instances = [instance], operations = [], connected = true,
   vi.spyOn(api, "backupDestinations").mockResolvedValue({ destinations })
   vi.spyOn(api, "databaseBackupPolicy").mockResolvedValue({ policy: saved })
   vi.spyOn(api, "databaseBackups").mockResolvedValue({ backups })
-  vi.spyOn(api, "databaseGateway").mockResolvedValue({ engine: "postgresql", adapter_available: true, feature_enabled: gatewayOn, reserved_hostname: "postgres.db.example.com", expected_ipv4: "203.0.113.1" })
+  vi.spyOn(api, "databaseGateway").mockResolvedValue({ engine: "postgresql", adapter_available: true, gateway: sharedPort ? { engine: "postgresql", hostname: "postgres.db.example.com", port: sharedPort, desired_status: "active" } as DatabaseGatewayEndpointDTO : undefined, reserved_hostname: "postgres.db.example.com", expected_ipv4: "203.0.113.1" })
   vi.spyOn(api, "databaseExternalAccess").mockResolvedValue(accessWith(connections))
 }
 
@@ -229,12 +229,27 @@ describe("backups", () => {
 })
 
 describe("outside access", () => {
-  it("says how to turn it on for the server", async () => {
-    mockServer({ gatewayOn: false })
-    open()
-    expect(await screen.findByText(/HOSTFORGE_DATABASE_GATEWAYS_ENABLED=true/)).toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Turn on" })).not.toBeInTheDocument()
-    expect(api.databaseExternalAccess).not.toHaveBeenCalled()
+  it("is off until you turn it on, with a port you choose", async () => {
+    const create = vi.spyOn(api, "createDatabaseExternalConnection").mockResolvedValue({ status: "queued", connection, operation: gatewayJob })
+    const user = open()
+    await user.click(await screen.findByRole("button", { name: "Turn on" }))
+    const port = screen.getByLabelText("Port")
+    expect(port).toHaveValue("5432")
+    await user.clear(port)
+    await user.type(port, "80")
+    expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled()
+    await user.clear(port)
+    await user.type(port, "6000")
+    await user.click(screen.getByRole("button", { name: "Turn on" }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith("one", expect.objectContaining({ port: 6000 })))
+  })
+
+  it("keeps the port of the databases that are open already", async () => {
+    mockServer({ sharedPort: 6000 })
+    const user = open()
+    await user.click(await screen.findByRole("button", { name: "Turn on" }))
+    expect(screen.getByLabelText("Port")).toHaveValue("6000")
+    expect(screen.getByLabelText("Port")).toBeDisabled()
   })
 
   it("turns on for your own address, then shows the URL", async () => {
@@ -248,7 +263,7 @@ describe("outside access", () => {
     expect(screen.getByLabelText("Who can connect")).toHaveValue("198.51.100.4")
     await user.click(screen.getByRole("button", { name: "Turn on" }))
     expect(await screen.findByText(secret.url)).toBeInTheDocument()
-    expect(create).toHaveBeenCalledWith("one", { name: "Outside access", profile: "migration", cidrs: ["198.51.100.4/32"], confirm_open_access: false })
+    expect(create).toHaveBeenCalledWith("one", { name: "Outside access", profile: "migration", cidrs: ["198.51.100.4/32"], port: 5432, confirm_open_access: false })
   })
 
   it("wants a typed confirmation before the whole internet can connect", async () => {

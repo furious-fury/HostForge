@@ -25,10 +25,11 @@ export function isOpen({ status }: DatabaseExternalConnectionDTO) {
 }
 
 const errors: Record<string, string> = {
-  database_gateways_disabled: "Outside access is off for this server.",
-  database_gateway_platform_domain_required: "Set your own domain for HostForge in Settings first.",
+  database_gateway_platform_domain_required: "HostForge does not know the public address of this server. Set a domain in Settings first.",
+  invalid_database_gateway_port: "HostForge cannot use this port. Pick another one from 1024 to 65535.",
+  database_gateway_port_fixed: "Another open database set the port in the meantime. Look at it again.",
   database_gateway_dns_mismatch: "The DNS name of the database does not point to this server yet.",
-  database_gateway_port_occupied: "Another program on the server uses port 5432.",
+  database_gateway_port_occupied: "Another program on the server uses this port. Turn it off here, then turn it on with another port.",
   database_gateway_tls_unavailable: "The certificate for this address is not there yet. Try again in some minutes.",
   invalid_external_access_cidr: "Write IP addresses or networks, such as 203.0.113.24 or 203.0.113.0/24.",
   invalid_external_connection_state: "It changed in the meantime. Look at it again.",

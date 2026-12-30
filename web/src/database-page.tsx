@@ -16,7 +16,6 @@ import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { LastBackup } from "@/database-parts"
-import { InitialAccess } from "@/initial-access"
 import { currentJob, databaseJobs, databaseJobTitle, databaseOverallPill, databaseStepLabel, engineName, isWorking } from "@/lib/databases"
 import { errorText, knownTime } from "@/lib/format"
 import { databaseTabPath, newServicePath, servicePath, type ServicePlace } from "@/lib/links"
@@ -72,7 +71,6 @@ export function DatabasePage({ place, tab, children }: { place: ServicePlace; ta
 
   return (
     <Page>
-      <InitialAccess serviceID={serviceID} />
       <PageHeader
         title={service.name}
         context={<EnvironmentSwitch active={environment.name} environments={project.environments.map(({ id, name }) => ({ label: name, href: servicePath({ ...place, environmentID: id }) + tabPaths[tab] }))} />}
