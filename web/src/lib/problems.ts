@@ -52,8 +52,8 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
       id: `service/${row.key}`,
       tone: "bad",
       title: `${row.project} / ${row.service}: ${row.status.label.toLowerCase()}`,
-      detail: `${row.environment}. ${row.message ? `Its health check says: ${row.message.replaceAll("_", " ")}.` : "It should run, but it does not."}`,
-      action: { restart: row },
+      detail: `${row.environment}. ${row.message ?? "It should run, but it does not."}`,
+      action: row.needsDeploy ? { label: "Open service", href: row.href } : { restart: row },
     })),
     ...rows.flatMap((row) => row.domains.flatMap((domain): Problem[] => {
       const action = { label: "Check domain", href: `${row.href}/domains` }

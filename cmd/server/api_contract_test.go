@@ -16,6 +16,8 @@ import (
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/crypto/envcrypt"
 	"github.com/furious-fury/HostForge/internal/database"
+	"github.com/furious-fury/HostForge/internal/docker"
+	"github.com/furious-fury/HostForge/internal/dockertest"
 	githubapp "github.com/furious-fury/HostForge/internal/github/app"
 	"github.com/furious-fury/HostForge/internal/models"
 	"github.com/furious-fury/HostForge/internal/repository"
@@ -873,5 +875,59 @@ func TestRequestResourceScopeResolvesV2Routes(t *testing.T) {
 		if appID != test.app || serviceID != test.service || environmentID != test.environment {
 			t.Fatalf("path=%s got=%s/%s/%s", test.path, appID, serviceID, environmentID)
 		}
+	}
+}
+
+func TestServiceStateSaysWhatTheAppContainerDoes(t *testing.T) {
+	s := newAPITestServer(t)
+	ctx := context.Background()
+	application, err := s.store.CreateApplication(ctx, "Payments", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := s.store.ListApplicationEnvironments(ctx, application.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service, err := s.store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: application.ID, Name: "api", RepoURL: "https://github.com/acme/payments.git", InternalPort: 3000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deployment, err := s.store.CreateServiceDeployment(ctx, repository.CreateServiceDeploymentInput{ServiceID: service.ID, EnvironmentID: environments[0].ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.AttachContainer(ctx, repository.AttachContainerInput{DeploymentID: deployment.ID, DockerContainerID: "app-1", InternalPort: 3000, HostPort: 18080, Status: "RUNNING"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.ActivateServiceDeployment(ctx, service.ID, environments[0].ID, deployment.ID); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := s.store.ListServiceEnvironments(ctx, service.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dockerStatus, dockerBody := http.StatusOK, `{"Id":"app-1","RestartCount":3,"State":{"Status":"restarting","ExitCode":2}}`
+	s.dockerClient = dockertest.NewClient(t, func(request *http.Request) (*http.Response, error) {
+		return dockertest.Response(request, dockerStatus, dockerBody), nil
+	})
+	current := func() map[string]any {
+		for _, state := range s.serviceEnvironmentStates(httptest.NewRequest(http.MethodGet, "/api/services/"+service.ID, nil), service, bindings) {
+			if container, ok := state["current_container"].(map[string]any); ok {
+				return container
+			}
+		}
+		t.Fatal("no current_container")
+		return nil
+	}
+
+	container := current()
+	if want := (docker.AppRuntime{State: docker.AppCrashing, Restarts: 3, ExitCode: 2}); container["runtime"] != want || container["status"] != "RUNNING" {
+		t.Fatalf("crashing app = %#v, want runtime %+v", container, want)
+	}
+	// Without an answer from Docker the state is unknown, not "down".
+	dockerStatus, dockerBody = http.StatusInternalServerError, `{"message":"busy"}`
+	if runtime, ok := current()["runtime"]; ok {
+		t.Fatalf("runtime without an answer from Docker = %#v", runtime)
 	}
 }

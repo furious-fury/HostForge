@@ -268,6 +268,20 @@ describe("add service", () => {
 })
 
 describe("service overview", () => {
+  it("does not call a crashing app running", async () => {
+    mockApplication()
+    const binding = { service_id: service.id, environment_id: environment.id, branch: "main", auto_deploy: true, active_deployment_id: "live", desired_state: "running" as const, created_at: "", updated_at: "" }
+    vi.spyOn(api, "service").mockResolvedValue({ service, bindings: [binding], environment_states: [{ ...binding, current_container: { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "", runtime: { state: "crashing", restarts: 2 } } }] })
+    vi.spyOn(api, "deployments").mockResolvedValue({ deployments: [], next_cursor: "" })
+
+    renderOverview()
+
+    // Once for the service and once for its environment.
+    expect(await screen.findAllByText("Crashing")).toHaveLength(2)
+    expect(screen.getByText("CRASHING")).toBeInTheDocument()
+    expect(screen.queryByText("Running")).not.toBeInTheDocument()
+  })
+
   it("does not present a failed deployment request as an empty state", async () => {
     mockApplication()
     vi.spyOn(api, "service").mockResolvedValue({

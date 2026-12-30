@@ -95,6 +95,47 @@ func TestFailedDeployEndToEnd(t *testing.T) {
 	h.assertOnlyContainer(good)
 }
 
+// TestCrashedAppEndToEnd crashes a deployed application and checks that Docker's
+// answer, as HostForge reads it, follows each thing that can happen to it.
+func TestCrashedAppEndToEnd(t *testing.T) {
+	h := newDeployHarness(t)
+	h.commitVersion("v1")
+	app := h.deploy()
+	expect := func(step string, want docker.AppState, accept func(docker.AppRuntime) bool) {
+		t.Helper()
+		eventually(t, step, func() error {
+			got, err := docker.InspectApp(h.ctx, h.docker, app.container.DockerContainerID)
+			if err == nil && (got.State != want || !accept(got)) {
+				err = fmt.Errorf("app is %+v, want %s", got, want)
+			}
+			return err
+		})
+	}
+	restart := func() {
+		t.Helper()
+		if _, err := services.RestartServiceEnvironment(h.ctx, h.store, h.docker, h.target.Service.ID, h.target.Environment.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	expect("new app runs", docker.AppRunning, func(r docker.AppRuntime) bool { return r.Restarts == 0 })
+	// The answer is always an error: the app ends before it replies.
+	_, _ = http.Get(fmt.Sprintf("http://127.0.0.1:%d/crash", app.container.HostPort))
+	expect("crash is noticed", docker.AppCrashing, func(r docker.AppRuntime) bool { return r.Restarts == 1 })
+	restart()
+	expect("restart clears the crash", docker.AppRunning, func(r docker.AppRuntime) bool { return r.Restarts == 0 })
+	if err := docker.StopContainer(h.ctx, h.docker, app.container.DockerContainerID); err != nil {
+		t.Fatal(err)
+	}
+	expect("stop outside HostForge is noticed", docker.AppStopped, func(docker.AppRuntime) bool { return true })
+	restart()
+	expect("restart starts a stopped app", docker.AppRunning, func(docker.AppRuntime) bool { return true })
+	if err := docker.StopAndRemove(h.ctx, h.docker, app.container.DockerContainerID); err != nil {
+		t.Fatal(err)
+	}
+	expect("removed container is noticed", docker.AppMissing, func(docker.AppRuntime) bool { return true })
+}
+
 type deployHarness struct {
 	t        *testing.T
 	ctx      context.Context

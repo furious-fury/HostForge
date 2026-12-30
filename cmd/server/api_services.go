@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/docker"
 	githubapp "github.com/furious-fury/HostForge/internal/github/app"
 	"github.com/furious-fury/HostForge/internal/repository"
 	platformservices "github.com/furious-fury/HostForge/internal/services"
@@ -19,6 +20,9 @@ import (
 func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Service, bindings []repository.ServiceEnvironment) []map[string]any {
 	states := make([]map[string]any, 0, len(bindings))
 	onboarding, onboardingErr := s.store.GetOnboardingState(r.Context())
+	// One limit for all containers, so a stuck Docker cannot hold up the page.
+	dockerCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
 	routeSyncNeeded := false
 	for _, binding := range bindings {
 		state := map[string]any{
@@ -34,7 +38,15 @@ func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Se
 				state["active_deployment"] = deploymentToV2(deployment)
 			}
 			if container, err := s.store.GetContainerByDeploymentID(r.Context(), binding.ActiveDeploymentID); err == nil {
-				state["current_container"] = map[string]any{"id": container.ID, "docker_container_id": container.DockerContainerID, "internal_port": container.InternalPort, "host_port": container.HostPort, "status": container.Status, "updated_at": container.UpdatedAt}
+				current := map[string]any{"id": container.ID, "docker_container_id": container.DockerContainerID, "internal_port": container.InternalPort, "host_port": container.HostPort, "status": container.Status, "updated_at": container.UpdatedAt}
+				if s.dockerClient != nil {
+					if runtime, err := docker.InspectApp(dockerCtx, s.dockerClient, container.DockerContainerID); err == nil {
+						current["runtime"] = runtime
+					} else {
+						s.log.Warn("inspect app container failed", "container_id", container.DockerContainerID, "error", err)
+					}
+				}
+				state["current_container"] = current
 			} else if !errors.Is(err, sql.ErrNoRows) {
 				state["container_error"] = "container_lookup_failed"
 			}

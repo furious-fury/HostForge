@@ -36,6 +36,7 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { appState } from "@/lib/services"
 import { useToast } from "@/toast-provider"
 import "@/services.css"
 
@@ -53,7 +54,7 @@ function toInitialCredentialProgress(entries: import("@/api").InitialDatabaseExt
 }
 
 function StatusPill({ status }: { status: string }) {
-  const tone = status === "Running" || status === "Healthy" || status === "Live" ? "success" : status === "Deploying" || status === "Building" || status === "Provisioning" || status === "Queued" || status === "Starting" ? "info" : status === "Failed" ? "error" : "neutral"
+  const tone = status === "Running" || status === "Healthy" || status === "Live" ? "success" : status === "Deploying" || status === "Building" || status === "Provisioning" || status === "Queued" || status === "Starting" ? "info" : status === "Failed" || status === "Crashing" || status === "Not running" ? "error" : "neutral"
   return <StatusBadge tone={tone} dot>{status}</StatusBadge>
 }
 
@@ -449,7 +450,8 @@ export function ServiceOverview({ applicationID, service: serviceID }: { applica
   }
   const latest = deploymentsQuery.data?.deployments[0]
   const activeEnvironments = serviceQuery.data.environment_states.filter((item) => item.active_deployment_id)
-  const state = activeEnvironments.some((item) => item.desired_state === "running") ? "Running" : activeEnvironments.length ? "Stopped" : serviceQuery.data.bindings.some((item) => item.branch) ? "Awaiting deployment" : "Configuration required"
+  const labels = activeEnvironments.map((item) => appState(item.active_deployment_id, item.desired_state, item.current_container).status.label)
+  const state = labels.find((label) => label === "Crashing" || label === "Not running") ?? labels.find((label) => label === "Running") ?? (activeEnvironments.length ? "Stopped" : activeEnvironments.length ? "Stopped" : serviceQuery.data.bindings.some((item) => item.branch) ? "Awaiting deployment" : "Configuration required")
   const base = "/projects/" + applicationID + "/services/" + serviceID
   const mutationError = deployMutation.error || stopMutation.error || restartMutation.error
 
@@ -465,12 +467,12 @@ export function ServiceOverview({ applicationID, service: serviceID }: { applica
       <div className="grid gap-5 xl:grid-cols-2">{environments.map((environment) => {
         const binding = serviceQuery.data.bindings.find((item) => item.environment_id === environment.id)
         const environmentState = serviceQuery.data.environment_states.find((item) => item.environment_id === environment.id)
-        const environmentStatus = binding?.desired_state === "stopped" ? "Stopped" : binding?.active_deployment_id ? "Running" : binding?.branch ? "Awaiting deployment" : "Configuration required"
+        const environmentStatus = binding?.desired_state === "stopped" ? "Stopped" : binding?.active_deployment_id ? appState(binding.active_deployment_id, binding.desired_state, environmentState?.current_container).status.label : binding?.branch ? "Awaiting deployment" : "Configuration required"
         return <Panel key={environment.id} title={environment.name} subtitle={`${environment.kind} · ${binding?.branch || "No branch configured"}`} action={<StatusPill status={environmentStatus} />}>
           <div className="border-b p-5">
             {environmentState?.public_url ? <div><a href={environmentState.public_url} target="_blank" rel="noreferrer" className="group flex items-center justify-between gap-4 rounded-lg border bg-muted/25 p-4 hover:bg-muted/50"><span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active deployed URL</span><span className="mt-1 block truncate font-mono text-xs font-semibold group-hover:underline">{environmentState.public_url}</span></span><ArrowSquareOutIcon className="shrink-0" size={17} /></a>{environmentState.public_url.startsWith("http://") && <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Open over HTTP for now. HTTPS turns on when Caddy gets a certificate; it keeps retrying. sslip.io shares its certificate limit with everyone who uses it, so this can take a while. <Link to="/settings" className="font-medium text-foreground underline underline-offset-2">Use your own domain</Link> to avoid the wait.</p>}{environmentState.public_url_status === "route_sync_failed" && <p className="mt-2 text-[11px] text-amber-700">The URL was generated, but route synchronization needs attention. Run Caddy route synchronization from Settings.</p>}</div> : <MissingPublicURL active={Boolean(binding?.active_deployment_id)} status={environmentState?.public_url_status} domainsHref={base + "/domains"} />}
           </div>
-          <div className="grid grid-cols-2 gap-px bg-border"><RuntimeValue label="Active deployment" value={binding?.active_deployment_id || "None"} /><RuntimeValue label="Container" value={environmentState?.current_container?.status || "None"} /><RuntimeValue label="Automatic deploy" value={binding?.auto_deploy ? "Enabled" : "Disabled"} /><RuntimeValue label="Desired state" value={binding?.desired_state || "unconfigured"} /></div>
+          <div className="grid grid-cols-2 gap-px bg-border"><RuntimeValue label="Active deployment" value={binding?.active_deployment_id || "None"} /><RuntimeValue label="Container" value={(environmentState?.current_container?.runtime?.state ?? environmentState?.current_container?.status)?.toUpperCase() || "None"} /><RuntimeValue label="Automatic deploy" value={binding?.auto_deploy ? "Enabled" : "Disabled"} /><RuntimeValue label="Desired state" value={binding?.desired_state || "unconfigured"} /></div>
           <footer className="flex flex-wrap gap-2 border-t bg-muted/20 px-5 py-3">{binding?.active_deployment_id && <Button asChild size="sm" variant="ghost"><Link to={"/deployments/" + binding.active_deployment_id}>View deployment</Link></Button>}<span className="flex-1" />{binding?.desired_state !== "stopped" && binding?.active_deployment_id && <ConfirmationAction title={`Stop ${environment.name}?`} description="The active container will stop until it is restarted or redeployed." confirmLabel="Stop service" onConfirm={() => stopMutation.mutateAsync(environment.id)} trigger={<Button size="sm" variant="outline" disabled={runtimeMutationPending}><PauseIcon />Stop</Button>} />}{binding?.active_deployment_id && <ConfirmationAction title={`Restart ${environment.name}?`} description="Requests may be interrupted briefly while the active container returns." confirmLabel="Restart service" onConfirm={() => restartMutation.mutateAsync(environment.id)} trigger={<Button size="sm" variant="outline" disabled={runtimeMutationPending}><ActivityIcon />Restart</Button>} />}<Button size="sm" disabled={!binding?.branch || runtimeMutationPending} onClick={() => deployMutation.mutate(environment.id)}><DeployIcon />Deploy to {environment.name}</Button></footer>
         </Panel>
       })}</div>

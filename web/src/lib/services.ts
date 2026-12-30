@@ -1,4 +1,4 @@
-import type { api, DatabaseInstanceDTO, DeploymentDTO, DomainDTO } from "@/api"
+import type { api, AppRuntimeDTO, DatabaseInstanceDTO, DeploymentDTO, DomainDTO, ServiceEnvironmentStateDTO } from "@/api"
 import type { Tone } from "@/components/status"
 import { isRunning } from "@/lib/deployments"
 
@@ -21,8 +21,10 @@ export type ServiceRow = {
   instanceID?: string
   state: ServiceState
   status: { tone: Tone; label: string }
-  /** What the database health check says. */
+  /** Why it is down, in full sentences. */
   message?: string
+  /** The container is gone, so a restart cannot work. */
+  needsDeploy?: boolean
   canDeploy: boolean
   lastDeployment?: DeploymentDTO
   liveDeploymentID?: string
@@ -65,13 +67,13 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
         const known = instance && databaseStates[instance.status]
         if (!instance || !known) return []
         const { state, ...status } = known.state === "stopped" && instance.desired_state === "running" ? { state: "down" as const, tone: "bad" as const, label: "Stopped" } : known
-        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message, canDeploy: false, domains: [], internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
+        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message && `Its health check says: ${instance.health_message.replaceAll("_", " ")}.`, canDeploy: false, domains: [], internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
       }
 
       const binding = service_bindings[service.id]?.find((item) => item.environment_id === environment.id)
       if (!binding || (!binding.branch && !binding.active_deployment_id)) return []
       const detail = serviceDetails.find((item) => item.service.id === service.id)?.environment_states.find((item) => item.environment_id === environment.id)
-      const now = appState(binding.active_deployment_id, binding.desired_state, detail?.current_container?.status)
+      const now = appState(binding.active_deployment_id, binding.desired_state, detail?.current_container)
       return [{
         ...place,
         ...now,
@@ -86,13 +88,23 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
   }))
 }
 
-// The server knows what HostForge did to an app container, not whether the app
-// crashed since then (G14 in docs/ui-revamp-plan.md).
-function appState(liveDeploymentID: string, desired: "running" | "stopped", container = "RUNNING"): Pick<ServiceRow, "state" | "status"> {
+/**
+ * What one app does now. Docker's answer decides. Without it, the last thing
+ * that HostForge did to the container does.
+ */
+export function appState(liveDeploymentID: string, desired: "running" | "stopped", container?: ServiceEnvironmentStateDTO["current_container"]): Pick<ServiceRow, "state" | "status" | "message" | "needsDeploy"> {
   if (!liveDeploymentID) return { state: "not deployed", status: { tone: "off", label: "Not deployed" } }
   if (desired === "stopped") return { state: "stopped", status: { tone: "off", label: "Stopped" } }
-  if (container !== "RUNNING") return { state: "down", status: { tone: "bad", label: "Not running" } }
+  const now = container?.runtime?.state ?? (!container || container.status === "RUNNING" ? "running" : "stopped")
+  if (now === "crashing") return { state: "down", status: { tone: "bad", label: "Crashing" }, message: crashMessage(container?.runtime) }
+  if (now === "missing") return { state: "down", status: { tone: "bad", label: "Not running" }, message: "Its container is gone. Deploy it again.", needsDeploy: true }
+  if (now === "stopped") return { state: "down", status: { tone: "bad", label: "Not running" }, message: container?.runtime?.out_of_memory ? "It ran out of memory." : undefined }
   return { state: "running", status: { tone: "good", label: "Running" } }
+}
+
+function crashMessage({ restarts, exit_code, out_of_memory }: Partial<AppRuntimeDTO> = {}) {
+  const reason = out_of_memory ? "It ran out of memory." : exit_code ? `It ended with exit code ${exit_code}.` : "It ended by itself."
+  return `${reason} Docker started it again ${restarts === 1 ? "once" : `${restarts} times`}. Its logs can say why.`
 }
 
 /** "3 running, 1 failed, 1 stopped" */

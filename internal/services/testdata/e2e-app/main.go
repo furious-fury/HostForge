@@ -1,7 +1,8 @@
 // The application the end-to-end deploy tests deploy. It answers every request
 // with the contents of version.txt, which the tests rewrite between deploys.
 // The version "unhealthy" answers 500, so it starts but fails its health check.
-// A "sleep" query parameter, such as ?sleep=2s, delays the answer.
+// A "sleep" query parameter, such as ?sleep=2s, delays the answer. A request to
+// /crash ends the application with exit code 3.
 package main
 
 import (
@@ -27,5 +28,6 @@ func main() {
 		}
 		_, _ = io.WriteString(w, version)
 	})
+	http.HandleFunc("/crash", func(http.ResponseWriter, *http.Request) { os.Exit(3) })
 	log.Fatal(http.ListenAndServe(":"+os.Getenv("PORT"), nil))
 }

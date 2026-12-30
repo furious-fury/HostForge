@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type DatabaseBackupDTO, type DatabaseInstanceDTO, type DeploymentDTO, type DeploymentStepDTO, type DomainDTO, type ServiceDTO, type SettingsDTO } from "@/api"
+import { api, APIError, type AppRuntimeDTO, type DatabaseBackupDTO, type DatabaseInstanceDTO, type DeploymentDTO, type DeploymentStepDTO, type DomainDTO, type ServiceDTO, type SettingsDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -27,15 +27,15 @@ const deployment = (id: string, status: DeploymentDTO["status"], minutes: number
   id, status, service_id: "web", environment_id: "production", application_name: "Shop", service_name: "web", environment_name: "Production", commit_hash: "a41f0c2", trigger: "manual", created_at: minutesAgo(minutes), updated_at: minutesAgo(minutes), ...more,
 })
 
-type Setup = { deployments?: DeploymentDTO[]; domains?: DomainDTO[]; instances?: DatabaseInstanceDTO[]; backups?: DatabaseBackupDTO[]; stopped?: boolean; freeGB?: number; caddy?: string }
+type Setup = { deployments?: DeploymentDTO[]; domains?: DomainDTO[]; instances?: DatabaseInstanceDTO[]; backups?: DatabaseBackupDTO[]; stopped?: boolean; freeGB?: number; caddy?: string; runtime?: AppRuntimeDTO }
 
-function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_active: true })], domains = [domain], instances = [instance], backups = [], stopped = false, freeGB = 30, caddy = "READY" }: Setup = {}) {
+function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_active: true })], domains = [domain], instances = [instance], backups = [], stopped = false, freeGB = 30, caddy = "READY", runtime }: Setup = {}) {
   const gibibyte = 1024 ** 3
   const sample = { at: minutesAgo(0), cpu_pct: 18, mem: { used_bytes: 1, total_bytes: 2, used_pct: 46 }, net: [], disks: [{ mount: "/", used_bytes: (50 - freeGB) * gibibyte, total_bytes: 50 * gibibyte, used_pct: 40 }], uptime_seconds: 1, rates_ready: true }
   const production = binding("production", "live", stopped ? "stopped" : "running")
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application, { ...application, id: "old", archived: true }] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: { web: [production, binding("staging", "")] }, database_instances: { db: instances } })
-  vi.spyOn(api, "service").mockResolvedValue({ service: web, bindings: [], environment_states: [{ ...production, public_url: domain.url, domains, current_container: { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "" } }] })
+  vi.spyOn(api, "service").mockResolvedValue({ service: web, bindings: [], environment_states: [{ ...production, public_url: domain.url, domains, current_container: { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "", runtime } }] })
   vi.spyOn(api, "deployments").mockResolvedValue({ deployments, next_cursor: "" })
   vi.spyOn(api, "deploymentSteps").mockResolvedValue({ deployment_id: "new", steps: [{ step: "clone", status: "ok", duration_ms: 4000 }, { step: "disk_check", status: "ok", duration_ms: 5 }] as DeploymentStepDTO[] })
   vi.spyOn(api, "databaseBackups").mockResolvedValue({ backups })
@@ -117,6 +117,34 @@ describe("Overview", () => {
     expect(within(alerts[3]).getByRole("link", { name: "See backups" })).toHaveAttribute("href", "/projects/shop/services/db#backups")
     expect(alerts[4]).toHaveTextContent("6.0 GB of 50 GB is free")
     expect(alerts[5]).toHaveTextContent("Caddy (HTTPS): server check failed")
+  })
+
+  it.each([
+    { runtime: { state: "crashing", restarts: 3, exit_code: 2 }, title: "web: crashing", detail: "It ended with exit code 2. Docker started it again 3 times." },
+    { runtime: { state: "crashing", restarts: 1, exit_code: 137, out_of_memory: true }, title: "web: crashing", detail: "It ran out of memory. Docker started it again once." },
+    { runtime: { state: "stopped", restarts: 0 }, title: "web: not running", detail: "It should run, but it does not." },
+  ] as const)("shows an app that Docker calls $runtime.state, with a restart", async ({ runtime, title, detail }) => {
+    mockServer({ runtime })
+    await renderOverview()
+    const alert = screen.getByRole("alert")
+    expect(alert).toHaveTextContent(title)
+    expect(alert).toHaveTextContent(detail)
+    expect(within(alert).getByRole("button", { name: "Restart" })).toBeInTheDocument()
+    expect(screen.getByText("1 running, 1 failed")).toBeInTheDocument()
+  })
+
+  it("sends you to the service when the container is gone, because a restart cannot work", async () => {
+    mockServer({ runtime: { state: "missing", restarts: 0 } })
+    await renderOverview()
+    expect(within(screen.getByRole("alert")).getByRole("link", { name: "Open service" })).toHaveAttribute("href", "/projects/shop/services/web")
+    expect(screen.queryByRole("button", { name: "Restart web, Production" })).not.toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Deploy web, Production" })).toBeEnabled()
+  })
+
+  it("does not call an app you stopped a problem", async () => {
+    mockServer({ stopped: true, runtime: { state: "stopped", restarts: 0 } })
+    await renderOverview()
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
   })
 
   it("drops a failed deploy once a newer one succeeds", async () => {

@@ -149,7 +149,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Must not:** show totals nobody acts on, such as "12 projects".
 
 **Empty:** one button to deploy the first app.
-**Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4). A crashed app still shows as running until G14.
+**Phone:** made for. Services become a list. **Server:** works today with several requests. G3 makes it one. No chart of app visits (G4). An app that crashes shows as a problem (G14).
 
 ---
 
@@ -567,7 +567,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | One request for every database, every domain and every backup schedule | All databases, All domains, Backups |
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
-| **G14** | Whether an app container runs right now. HostForge saves its own starts and stops, but it does not notice a crash. Databases do have a health check | Overview, Service |
+| **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
 
 G1 and G2 come first. They change what people see on day one.
 
