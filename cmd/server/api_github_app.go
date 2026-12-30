@@ -144,9 +144,8 @@ type appManifestRequest struct {
 	Name        string `json:"name"`
 	URL         string `json:"url"`
 	CallbackURL string `json:"callback_url"`
-	// WebhookURL overrides the computed hook URL. GitHub rejects manifests
-	// with a localhost / private-range webhook URL, so for local dev the UI
-	// should pass a public URL (e.g. an ngrok tunnel) here.
+	// WebhookURL overrides the computed hook URL, such as with the public
+	// address of a tunnel to a local HostForge.
 	WebhookURL string `json:"webhook_url,omitempty"`
 	// Organization may be empty for a personal App; when set, the UI should
 	// redirect to github.com/organizations/{org}/settings/apps/new instead.
@@ -201,35 +200,33 @@ func (s *server) handleGitHubAppManifest(w http.ResponseWriter, r *http.Request)
 	if webhookURL == "" {
 		webhookURL = strings.TrimRight(baseURL, "/") + webhookPath
 	}
-	// GitHub rejects manifests whose webhook URL is not reachable over the
-	// public Internet. If the computed/overridden URL is local, mark the
-	// webhook as inactive so the manifest still validates; users can
-	// activate it later once they have a public URL.
-	hookActive := isPublicWebhookURL(webhookURL)
 	name := strings.TrimSpace(req.Name)
 	if name == "" {
 		name = "HostForge"
 	}
 	state := fmt.Sprintf("hf-%d", time.Now().UTC().UnixNano())
 
-	hookAttributes := map[string]any{"url": webhookURL, "active": hookActive}
-	// Only subscribe to events that require a permission we actually ask
-	// for. `installation` / `installation_repositories` are App lifecycle
-	// events that GitHub delivers automatically and are NOT valid values
-	// for `default_events`.
 	// setup_url is where GitHub redirects after the user installs the App.
 	setupURL := callback
 	manifest := map[string]any{
 		"name":                name,
 		"url":                 baseURL,
-		"hook_attributes":     hookAttributes,
 		"redirect_url":        callback,
 		"callback_urls":       []string{callback},
 		"setup_url":           setupURL,
 		"setup_on_update":     true,
 		"public":              false,
-		"default_events":      []string{"push"},
 		"default_permissions": map[string]string{"contents": "read", "metadata": "read"},
+	}
+	// GitHub refuses a webhook address that it cannot reach, even an inactive
+	// one. A local HostForge gets an App without a webhook: repositories and
+	// deploys work, but a push does not deploy.
+	if isPublicWebhookURL(webhookURL) {
+		manifest["hook_attributes"] = map[string]any{"url": webhookURL, "active": true}
+		// GitHub sends the installation events by itself and refuses them here.
+		manifest["default_events"] = []string{"push"}
+	} else {
+		webhookURL = ""
 	}
 	post := "https://github.com/settings/apps/new"
 	if org := strings.TrimSpace(req.Organization); org != "" {

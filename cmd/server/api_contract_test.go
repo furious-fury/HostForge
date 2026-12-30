@@ -705,6 +705,43 @@ func TestDeleteGitHubAppResetsOnboardingAndInstallations(t *testing.T) {
 	}
 }
 
+// GitHub refuses a manifest with a webhook address that it cannot reach, even
+// when the webhook is off. A local HostForge must leave the webhook out.
+func TestGitHubManifestLeavesOutUnreachableWebhook(t *testing.T) {
+	s := newAPITestServer(t)
+	tests := []struct {
+		name, body, webhook string
+	}{
+		{"localhost", `{"url":"http://localhost:5173"}`, ""},
+		{"private address", `{"url":"http://192.168.1.20:8080"}`, ""},
+		{"public domain", `{"url":"https://forge.example.com"}`, "https://forge.example.com/hooks/github"},
+		{"tunnel to a local server", `{"url":"http://localhost:5173","webhook_url":"https://tunnel.example.com/hooks/github"}`, "https://tunnel.example.com/hooks/github"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			request := httptest.NewRequest(http.MethodPost, "/api/github/app/manifest", strings.NewReader(tt.body))
+			request.Header.Set("Content-Type", "application/json")
+			recorder := httptest.NewRecorder()
+			s.handleGitHubAppRoutes(recorder, request)
+			if recorder.Code != http.StatusOK {
+				t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+			}
+			manifest := decodeResponse(t, recorder)["manifest"].(map[string]any)
+			hook, hasHook := manifest["hook_attributes"].(map[string]any)
+			_, hasEvents := manifest["default_events"]
+			if tt.webhook == "" {
+				if hasHook || hasEvents {
+					t.Fatalf("manifest has a webhook that GitHub cannot reach: %#v", manifest)
+				}
+				return
+			}
+			if hook["url"] != tt.webhook || hook["active"] != true || !hasEvents {
+				t.Fatalf("webhook = %#v, events = %v, want an active webhook at %s", hook, hasEvents, tt.webhook)
+			}
+		})
+	}
+}
+
 func TestGitHubManifestExchangeUsesDocumentedRoute(t *testing.T) {
 	s := newAPITestServer(t)
 
