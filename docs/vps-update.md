@@ -1,12 +1,11 @@
 # Updating HostForge on the VPS
 
-This runbook applies to the current production installation:
+This runbook expects a server that the installer set up:
 
 - Install tree: `/opt/hostforge`
 - Service: `hostforge-server.service`
-- VPS IP: `169.58.1.87`
-- Public URL: `https://hostforge.mrfury.dev/`
 - HostForge listener: `127.0.0.1:8080` behind Caddy
+- `hostforge.example.com` stands for the address of your dashboard
 
 ## Update to the latest release
 
@@ -28,7 +27,7 @@ This downloads the latest published release — a checksum-verified prebuilt bin
 To install a specific release rather than the latest:
 
 ```bash
-HOSTFORGE_VERSION=v0.9.0 ./scripts/vps-update-and-smoke.sh
+HOSTFORGE_VERSION=v0.10.0 ./scripts/vps-update-and-smoke.sh
 ```
 
 The helper reads the platform domain saved during onboarding through the local authenticated HostForge API. `HF_SERVER_URL` is only needed as an override when onboarding is incomplete or when the smoke test must target a different public origin:
@@ -87,7 +86,7 @@ systemctl is-active caddy hostforge-server
 
 The `hostforge` user should include the `caddy` group. The root Caddyfile should import both managed snippets, and both services should report `active`.
 
-Once those checks pass, return to `https://hostforge.mrfury.dev/`, hard-refresh with `Ctrl+Shift+R`, and retry **Verify and register domain**. Successful registration replaces the bootstrap IP route in `control-plane.caddy` with the permanent `hostforge.mrfury.dev` route. Generated deployment URLs continue to use `routes.caddy`.
+Once those checks pass, return to `https://hostforge.example.com/`, hard-refresh with `Ctrl+Shift+R`, and retry **Verify and register domain**. Successful registration replaces the bootstrap IP route in `control-plane.caddy` with the permanent `hostforge.example.com` route. Generated deployment URLs continue to use `routes.caddy`.
 
 If an older checkout stops with `scripts/migrate-caddy-layout.sh: Permission denied`, the update has not restarted HostForge. Run the migration through Bash, finish the installation, and restart the service:
 
@@ -114,16 +113,16 @@ import /etc/caddy/hostforge.d/control-plane.caddy
 import /etc/caddy/hostforge.d/routes.caddy
 ```
 
-The control-plane snippet for the current production hostname should contain:
+The control-plane snippet should contain:
 
 ```caddyfile
-https://hostforge.mrfury.dev {
+https://hostforge.example.com {
     tls
     reverse_proxy 127.0.0.1:8080
 }
 ```
 
-Do not leave a duplicate `hostforge.mrfury.dev` site block in the root Caddyfile. After editing both files, run:
+Do not leave a duplicate `hostforge.example.com` site block in the root Caddyfile. After editing both files, run:
 
 ```bash
 usermod -aG caddy hostforge

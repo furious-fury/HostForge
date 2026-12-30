@@ -1,7 +1,7 @@
 # Operator guide
 
-HostForge targets a Linux VPS. Keep the management server private and expose
-applications only through Caddy HTTPS hostnames.
+HostForge targets a Linux VPS. Keep the port of HostForge private and
+expose apps only through Caddy.
 
 ## Installation
 
@@ -28,7 +28,9 @@ The installer creates the service user, data directory, systemd unit, and an
 environment-file template when one does not already exist. Configure secrets in
 `/etc/hostforge/hostforge.env`; never commit that file.
 
-Upgrades and rollbacks are covered in [the VPS update runbook](./vps-update.md).
+Update with `sudo hostforge update`. Rollbacks and more are in
+[the VPS update runbook](./vps-update.md). If you are locked out,
+`sudo hostforge login` prints a link that signs you in once.
 
 ### Uninstalling
 
@@ -38,11 +40,11 @@ sudo ./scripts/uninstall.sh --yes
 ```
 
 This removes HostForge, its settings and data, and the containers of every
-deployed application and database. Database volumes stay, and the script prints
+deployed app and database. Database volumes stay, and the script prints
 their names. Docker, Caddy and other shared packages stay installed.
 
 Add `--keep-data` to install again later and carry on. It keeps the data, the
-settings and the encryption key, and leaves applications and databases running.
+settings and the encryption key, and leaves apps and databases running.
 No domain reaches them until HostForge is installed again.
 
 See [`scripts/hostforge-server.env.example`](../scripts/hostforge-server.env.example)
@@ -55,7 +57,7 @@ settings.
 - Keep HostForge on `127.0.0.1:8080` unless an operator deliberately places it
   behind Caddy or an authenticated private network.
 - Containers bind only to loopback ports. Never share raw Docker host ports as
-  application URLs.
+  app URLs.
 - Point platform or custom DNS hostnames at the VPS before Caddy can obtain
   certificates.
 
@@ -65,8 +67,6 @@ settings.
   for service diagnostics.
 - Treat the SQLite database, generated Caddy config, and environment file as
   sensitive backup inputs.
-- Follow the [phase 1 validation runbook](./operator-validation-phase1.md) on a
-  clean VPS before relying on a deployment path.
 - Do not enable `HOSTFORGE_RAILPACK_ENABLED=true` until the Railpack/BuildKit
   smoke test in [ADR 0001](./adr-0001-railpack-buildkit.md) passes.
 - `HOSTFORGE_DEPLOY_CONCURRENCY` bounds concurrent deploys from 1 to 8 and
@@ -84,12 +84,12 @@ settings.
 
 ## Managed database storage and backups
 
-- Database containers use labelled Docker volumes and environment-private bridge networks. They never publish a host port.
+- Database containers use labelled Docker volumes. Every app and database joins the private network `hostforge-shared`. A database publishes no host port; outside access to PostgreSQL goes through a separate gateway with TLS, and is off by default.
 - Set `HOSTFORGE_DATABASE_MIN_FREE_DISK_BYTES` to the storage reserve below which provisioning, backup, and restore are rejected. The default is 5 GiB; size it higher than the largest expected restore plus Docker image growth.
 - `HOSTFORGE_DATABASE_OPERATION_CONCURRENCY` bounds persistent database workers from 1 to 8 and defaults to 1. Increase it only after measuring disk I/O and memory pressure on the VPS.
 - `HOSTFORGE_DATABASE_TRANSFER_MAX_PER_HOUR` sets the global rolling-hour queue limit for backups and restores and defaults to 60.
 - Preserve `HOSTFORGE_ENV_ENCRYPTION_KEY`. It protects database credentials, backup-destination credentials, and per-backup data keys. Losing it makes managed credentials and encrypted backups unrecoverable.
-- Configure Cloudflare R2 or generic HTTPS S3 storage from Settings, then test the destination before enabling a database backup policy.
+- Configure Cloudflare R2 or generic HTTPS S3 storage on the Backups page, and test it there before you turn on a schedule.
 - Treat replace-current restore as destructive even though HostForge creates and verifies a safety backup first. Prefer restore-as-copy for drills and investigation.
 - Back up `/var/lib/hostforge`, `/etc/hostforge/hostforge.env`, and the object-storage bucket under separate access controls. A SQLite copy without the encryption key is not a complete disaster-recovery set.
 

@@ -136,9 +136,9 @@ The authenticated live-log WebSocket defaults to JSON frames. Its `hello` frame 
 - Domain CRUD: `/api/applications/:applicationID/environments/:environmentID/domains[/:domainID]`
 - Variable CRUD: `/api/applications/:applicationID/environments/:environmentID/variables[/:variableID]`
 
-Domain creation and updates require a target `service_id` bound to the selected application environment. Create, update, and delete restore database state if Caddy validation or synchronization fails. Variable creation may include `service_id` for an override. Secret plaintext is never returned; responses expose only metadata and `value_last4`.
+Domain creation and updates require a target `service_id` bound to the selected application environment. A host name that Caddy refuses is rejected before it is saved. A background loop then applies the routes, so a Caddy problem does not undo the change. Variable creation may include `service_id` for an override. Secret plaintext is never returned; responses expose only metadata and `value_last4`.
 
-Domain collection responses include DNS record guidance and optional certificate-poll metadata. Pass `check_dns=1` on a domain collection request to perform operator-triggered public A-record checks. Each check reports `ok`, `pending`, `unknown`, or `lookup_error`, the expected server IPv4, and the IPv4 addresses observed. Domain mutation responses include `caddy_sync`; a failed Caddy validation or reload returns `502 caddy_sync_failed` and the database change is rolled back.
+Domain collection responses include DNS record guidance and optional certificate-poll metadata. Pass `check_dns=1` on a domain collection request to perform operator-triggered public A-record checks. Each check reports `ok`, `pending`, `unknown`, or `lookup_error`, the expected server IPv4, and the IPv4 addresses observed. `publish_state` says if Caddy routes the domain now: `published`, `unpublished` or `invalid`. `ssl_status` is only about its certificate.
 
 ## Events, observability, and metrics
 

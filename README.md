@@ -1,11 +1,28 @@
 # HostForge
 
-HostForge is a private, GitHub-first application platform for a single Linux VPS. Its browser UI and authenticated API manage applications, production/staging environments, services, deployments, domains, encrypted variables, live logs, metrics, onboarding, and system diagnostics.
+HostForge turns one Linux server into a place for your apps and databases. Connect a GitHub repository, and HostForge builds it, runs it, and gives it an address with HTTPS.
 
-The active deployment path is **GitHub App -> Railpack/BuildKit -> Docker -> Caddy**. Legacy project APIs, PAT/SSH credential flows, project-owned persistence, and the operator CLI have been removed; `cmd/server` is the only entry point.
+- **Deploy on push**, with live build logs, and rollback to an earlier version.
+- **No downtime.** The old version keeps running until the new one passes its health check.
+- **Addresses with HTTPS.** A free one for each app, or your own domain.
+- **Databases.** PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey, with encrypted backups to Cloudflare R2 or other S3 storage.
+- **Production and staging** for each project, encrypted variables, metrics, and a list of everything that changed.
 
-## Start here
+A deployment takes this path: **GitHub App -> Railpack/BuildKit -> Docker -> Caddy**.
 
+## Install
+
+On a fresh Ubuntu 24.04 server:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash
+```
+
+At the end it prints the address of the dashboard and a password. Update later with `sudo hostforge update`.
+
+## Read more
+
+- [Changelog](./CHANGELOG.md)
 - [Local development](./docs/development.md)
 - [Management API v2](./docs/api-v2.md)
 - [Operator guide](./docs/operator-guide.md)
@@ -17,7 +34,8 @@ The active deployment path is **GitHub App -> Railpack/BuildKit -> Docker -> Cad
 | --- | --- |
 | `cmd/server` | Authenticated API, UI serving, webhooks, logs, and workers |
 | `web` | React/TanStack Query management UI |
-| `internal` | SQLite, deployment, Docker, Caddy, GitHub App, and observability services |
+| `internal` | SQLite, deployments, databases, backups, Docker, Caddy, GitHub App, and observability |
+| `scripts` | Installer, update, uninstall, and end-to-end tests |
 | `site` | Public landing and operator documentation |
 
 ## Verification
