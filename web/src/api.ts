@@ -686,6 +686,20 @@ export type ServerSettingsDTO = {
   app_cpu_millis: number
   deploy_concurrency: number
   session_ttl_minutes: number
+  /** The time between two cleanups. 0 is never. */
+  cleanup_hours: number
+  images_kept: number
+  /** 0 is always. */
+  build_log_days: number
+  build_cache_bytes: number
+  app_log_bytes: number
+}
+
+export type CleanupPart = "containers" | "images" | "build_logs" | "folders" | "build_cache"
+
+export type CleanupDTO = {
+  running: boolean
+  last: { finished_at: string; freed_bytes: number; images: number; containers: number; build_logs: number; folders: number; failed: CleanupPart[] } | null
 }
 
 export type NotificationKind = "deploy_failed" | "app_crashed" | "backup_failed" | "disk_low" | "deploy_worked"
@@ -772,6 +786,8 @@ export const api = {
   updateServerSettings: (change: Partial<ServerSettingsDTO>) => apiRequest<ServerSettingsDTO>("/api/settings", { method: "PATCH", body: JSON.stringify(change) }),
   settings: (signal?: AbortSignal) => apiRequest<SettingsDTO>("/api/settings", { signal }),
   settingsAction: (action: "caddy-validate" | "caddy-sync" | "refresh-status" | "detect-public-ipv4") => apiRequest<Record<string, unknown>>("/api/settings/actions/" + action, { method: "POST" }),
+  cleanup: (signal?: AbortSignal) => apiRequest<CleanupDTO>("/api/settings/cleanup", { signal }),
+  startCleanup: () => apiRequest<CleanupDTO>("/api/settings/cleanup", { method: "POST" }),
   notificationChannels: (signal?: AbortSignal) => apiRequest<{ channels: NotificationChannelDTO[] }>("/api/settings/notifications", { signal }),
   addNotificationChannel: (channel: { kind: NotificationServiceKind; name: string; messages: NotificationKind[]; settings: NotificationSettingsDTO }) => apiRequest<{ channel: NotificationChannelDTO }>("/api/settings/notifications", { method: "POST", body: JSON.stringify(channel) }),
   updateNotificationChannel: (id: string, change: { name: string; messages: NotificationKind[]; settings?: NotificationSettingsDTO }) => apiRequest<{ status: string }>(`/api/settings/notifications/${id}`, { method: "PATCH", body: JSON.stringify(change) }),
@@ -1076,6 +1092,7 @@ export const queryKeys = {
   systemStatus: ["system-status"] as const,
   settings: ["settings"] as const,
   notificationChannels: ["notification-channels"] as const,
+  cleanup: ["cleanup"] as const,
   applications: ["applications"] as const,
   databases: ["databases"] as const,
   allDomains: ["all-domains"] as const,

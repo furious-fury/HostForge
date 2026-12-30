@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type FormEvent, useState } from "react"
+import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { api, type GitHubInstallationDTO, queryKeys, type ServerSettingsDTO, type SettingsDTO } from "@/api"
 import { Alert } from "@/components/alert"
 import { Access } from "@/access-settings"
 import { AppSelect } from "@/components/app-select"
+import { CleanupNow, KeepForm } from "@/cleanup-settings"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { Facts } from "@/components/facts"
@@ -28,7 +29,7 @@ import { uptimeText } from "@/lib/health"
 import { docsURL, textLink } from "@/lib/links"
 import { Notifications } from "@/notification-settings"
 import { DomainForm, recordRows, usePlatformDNS } from "@/platform-domain"
-import { SaveRow } from "@/save-row"
+import { orNoLimit, useServerSettings } from "@/server-settings-form"
 import { ThemeOptions } from "@/theme-options"
 import { useToast } from "@/toast-provider"
 
@@ -37,10 +38,10 @@ import { useToast } from "@/toast-provider"
 const useSettings = () => useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.settings(signal) })
 const useGitHubApp = () => useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
 
-const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git", Notifications: "/settings/notifications", Access: "/settings/access" }
+const pages = { General: "/settings", Address: "/settings/address", "Git providers": "/settings/git", Notifications: "/settings/notifications", Cleanup: "/settings/cleanup", Access: "/settings/access" }
 
 export function SettingsScreen({ tab }: { tab: keyof typeof pages }) {
-  const Part = { General, Address, "Git providers": GitProviders, Notifications, Access: AccessTab }[tab]
+  const Part = { General, Address, "Git providers": GitProviders, Notifications, Cleanup, Access: AccessTab }[tab]
 
   return (
     <Page>
@@ -48,6 +49,18 @@ export function SettingsScreen({ tab }: { tab: keyof typeof pages }) {
       <RouteTabs active={tab} label="Settings navigation" className="mb-0" tabs={Object.entries(pages).map(([label, href]) => ({ label, href }))} />
       <Part />
     </Page>
+  )
+}
+
+function Cleanup() {
+  const settings = useSettings()
+  return (
+    <>
+      <CleanupNow hours={settings.data?.server.cleanup_hours} />
+      {settings.data
+        ? <KeepForm saved={settings.data.server} />
+        : <Tray title="What to keep">{settings.isError ? <LoadError what="the settings" onRetry={() => void settings.refetch()} /> : <LoadingRows label="Loading the settings" rows={6} />}</Tray>}
+    </>
   )
 }
 
@@ -288,30 +301,6 @@ function General() {
     </>
   )
 }
-
-/** One tray of settings. Only the values that you changed go to the server. */
-function useServerSettings(saved: ServerSettingsDTO, done: string) {
-  const toast = useToast()
-  const queryClient = useQueryClient()
-  const [draft, setDraft] = useState<Partial<ServerSettingsDTO>>({})
-  const changes = Object.fromEntries(Object.entries(draft).filter(([name, value]) => value !== saved[name as keyof ServerSettingsDTO]))
-  const save = useMutation({
-    mutationFn: () => api.updateServerSettings(changes),
-    onSuccess: (server) => {
-      toast(done)
-      queryClient.setQueryData<SettingsDTO>(queryKeys.settings, (settings) => settings && { ...settings, server })
-      setDraft({})
-    },
-  })
-  return {
-    values: { ...saved, ...draft },
-    change: (next: Partial<ServerSettingsDTO>) => setDraft({ ...draft, ...next }),
-    submit: (event: FormEvent) => { event.preventDefault(); save.mutate() },
-    row: <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} error={save.error && (save.error.message === "invalid_server_settings" ? "This server cannot use that value." : errorText(save.error))} onReset={() => { save.reset(); setDraft({}) }} />,
-  }
-}
-
-const orNoLimit = (format: (value: number) => string) => (value: number) => value ? format(value) : "No limit"
 
 function AppLimits({ saved, server }: { saved: ServerSettingsDTO; server: Room }) {
   const { values, change, submit, row } = useServerSettings(saved, "Limits saved. They start at the next deploy of each app.")

@@ -321,7 +321,7 @@ describe("deployment", () => {
   it("treats a missing log file as no log", async () => {
     vi.spyOn(api, "deploymentLogs").mockRejectedValue(new APIError(404, "deployment_log_not_found"))
     open(page("old"))
-    expect(await screen.findByText("This deploy wrote no log.")).toBeInTheDocument()
+    expect(await screen.findByText("This deploy has no log. Old logs go away in the cleanup.")).toBeInTheDocument()
   })
 })
 
