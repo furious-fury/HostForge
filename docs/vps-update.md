@@ -10,11 +10,17 @@ This runbook applies to the current production installation:
 
 ## Update to the latest release
 
-SSH to the VPS as root, then run the fail-fast update helper:
+The menu of HostForge shows "Update available" when a newer release exists. Run this on the server:
+
+```bash
+sudo hostforge update
+```
+
+A server that still runs v0.9.8 or older does not have this command. Run the script behind it once:
 
 ```bash
 cd /opt/hostforge
-./scripts/vps-update-and-smoke.sh
+sudo ./scripts/vps-update-and-smoke.sh
 ```
 
 This downloads the latest published release — a checksum-verified prebuilt binary and UI — installs it, restarts the service, and smoke-tests the result. Nothing is compiled on the VPS.

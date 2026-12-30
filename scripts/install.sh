@@ -367,22 +367,32 @@ else
   echo "Keeping existing ${ENV_FILE}"
 fi
 
-# The command for people on the server. systemd reads the environment file here
-# the same way as for the service, which a shell would not.
+# The command for people on the server. For a login, systemd reads the environment
+# file the same way as for the service, which a shell would not.
 command_tmp="$(mktemp)"
 cat >"${command_tmp}" <<COMMAND
 #!/usr/bin/env bash
 # Created by the HostForge installer.
 set -euo pipefail
 # The installer adds --new-server, which prints the first password.
-if [[ "\$*" != login && "\$*" != "login --new-server" ]]; then
-  echo "usage: sudo hostforge login" >&2
-  echo "Prints a link that signs you in to HostForge once." >&2
+if [[ "\$*" != update && "\$*" != login && "\$*" != "login --new-server" ]]; then
+  echo "usage: sudo hostforge <command>" >&2
+  echo "  login    Print a link that signs you in to HostForge once." >&2
+  echo "  update   Install the newest release and restart HostForge." >&2
   exit 2
 fi
 if [[ "\$(id -u)" -ne 0 ]]; then
-  echo "error: run it as root: sudo hostforge login" >&2
+  echo "error: run it as root: sudo hostforge \$1" >&2
   exit 1
+fi
+if [[ "\$1" == update ]]; then
+  export HF_REPO_DIR="${REPO_ROOT}"
+  # A release update replaces the whole folder. A checkout is pulled and built
+  # instead, so that nobody loses work.
+  if [[ -e "\${HF_REPO_DIR}/.git" ]]; then
+    export HF_FROM_SOURCE=1
+  fi
+  exec "\${HF_REPO_DIR}/scripts/vps-update-and-smoke.sh"
 fi
 exec systemd-run --quiet --wait --pipe --collect -p User=hostforge -p Group=hostforge \\
   -p EnvironmentFile="${ENV_FILE}" "${BIN_DIR}/hostforge-server" "\$@" -data-dir "${DATA_DIR}"
@@ -497,6 +507,7 @@ Commands:
   sudo systemctl start hostforge-server
   sudo systemctl status hostforge-server
   sudo hostforge login                     (prints a one-time sign-in link)
+  sudo hostforge update                    (installs the newest release)
 
 Caddy: install separately; open 80/443; reverse_proxy to HostForge if not on loopback.
 GitHub webhook URL uses path from HOSTFORGE_WEBHOOK_BASE_PATH (default /hooks/github).

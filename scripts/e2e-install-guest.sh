@@ -302,7 +302,7 @@ install_crashing() {
 # when an operator needs an update or a rollback most.
 update_stopped() {
   systemctl stop hostforge-server
-  if ! (cd /opt/hostforge && HF_FROM_SOURCE=1 ./scripts/vps-update-and-smoke.sh) >/root/e2e-update.log 2>&1; then
+  if ! hostforge update >/root/e2e-update.log 2>&1; then
     tail -n 25 /root/e2e-update.log
     fail "the update failed while HostForge was down"
   fi
