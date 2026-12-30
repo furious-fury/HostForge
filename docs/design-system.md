@@ -142,9 +142,12 @@ They are in `web/src/components`.
 | **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
 | **Status** | Pill with icon and word. Good, warning and bad have a light tint of their own colour behind them. One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
-| **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. |
-| **Steps** | A row of blocks for each step, with its name and time below. |
-| **Blocks** | Meter or history chart. One series only. Highlight at most one point. Always print the number too. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
+| **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |
+| **Facts** | Labels with their values, side by side as far as they fit. For the header of a page and for details. |
+| **When** | "3m ago", with the exact time on hover. |
+| **Web address** | One line in mono that opens a new tab. Copy sits next to it where the browser allows it: over HTTPS or on `localhost`. |
+| **Steps** | A row of blocks for each step, with its name and time below. A step that never ran, because the work ended before it, looks like a waiting one and is read out as "not started". |
+| **Blocks** | Meter or history chart. One series only. Highlight at most one point. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
 | **Environment switch** | Production and Staging side by side. The choice is part of the page address. |

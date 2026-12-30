@@ -363,6 +363,9 @@ func (h *deployHarness) assertServing(d deployed, version, commit string) {
 	if d.deployment.CommitHash != commit {
 		h.t.Errorf("deployed commit = %s, want %s", d.deployment.CommitHash, commit)
 	}
+	if !strings.HasPrefix(d.deployment.CommitMessage, "Update ") {
+		h.t.Errorf("deployed commit message = %q, want the first line of the commit", d.deployment.CommitMessage)
+	}
 	inspection, err := docker.InspectManagedContainer(h.ctx, h.docker, d.container.DockerContainerID)
 	if err != nil {
 		h.t.Errorf("inspect container: %v", err)

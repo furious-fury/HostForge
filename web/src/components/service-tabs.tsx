@@ -1,8 +1,38 @@
+import { useLocation } from "react-router-dom"
+
 import { RouteTabs } from "@/components/route-tabs"
+import { oldTabPath, servicePath } from "@/lib/links"
 
-const serviceTabs = ["Overview", "Deployments", "Logs", "Metrics", "Environment", "Domains", "Settings"]
+type ServiceTabsProps = {
+  active: string
+  serviceID: string
+  applicationID: string
+  /** The rebuilt tabs have the environment in their address. The old ones do not know it. */
+  environment?: { id: string; name: string }
+}
 
-export function ServiceTabs({ active, serviceID, applicationID }: { active: string; serviceID: string; applicationID: string }) {
-  const base = `/projects/${applicationID}/services/${serviceID}`
-  return <RouteTabs active={active} label="Service navigation" tabs={serviceTabs.map((tab) => ({ label: tab, href: tab === "Overview" ? base : `${base}/${tab.toLowerCase()}` }))} />
+export function ServiceTabs({ active, serviceID, applicationID, environment }: ServiceTabsProps) {
+  const { search } = useLocation()
+  const name = environment?.name ?? new URLSearchParams(search).get("environment") ?? "Production"
+  const old = (tab: Parameters<typeof oldTabPath>[1]) => oldTabPath({ projectID: applicationID, serviceID, environment: name }, tab)
+  const base = environment
+    ? { overview: servicePath({ projectID: applicationID, environmentID: environment.id, serviceID }), search: "" }
+    : { overview: `/projects/${applicationID}/services/${serviceID}`, search: `?environment=${encodeURIComponent(name)}` }
+
+  return (
+    <RouteTabs
+      active={active}
+      label="Service navigation"
+      className={environment && "mb-0"}
+      tabs={[
+        { label: "Overview", href: base.overview + base.search },
+        { label: "Deployments", href: `${base.overview}/deployments${base.search}` },
+        { label: "Logs", href: old("logs") },
+        { label: "Metrics", href: old("metrics") },
+        { label: "Variables", href: old("environment") },
+        { label: "Domains", href: old("domains") },
+        { label: "Settings", href: old("settings") },
+      ]}
+    />
+  )
 }

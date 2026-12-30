@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
@@ -85,17 +86,34 @@ func pull(ctx context.Context, repoURL, repoPath, branch string, auth AuthOption
 	return nil
 }
 
-// HeadCommit returns the checked-out commit hash for a cloned worktree.
-func HeadCommit(repoPath string) (string, error) {
+// maxCommitSubject keeps a commit without line breaks from filling a list row.
+const maxCommitSubject = 200
+
+// HeadCommit returns the checked-out commit hash and the first line of its
+// message for a cloned worktree.
+func HeadCommit(repoPath string) (hash, subject string, err error) {
 	repo, err := gogit.PlainOpen(repoPath)
 	if err != nil {
-		return "", fmt.Errorf("git open: %w", err)
+		return "", "", fmt.Errorf("git open: %w", err)
 	}
 	head, err := repo.Head()
 	if err != nil {
-		return "", fmt.Errorf("git head: %w", err)
+		return "", "", fmt.Errorf("git head: %w", err)
 	}
-	return head.Hash().String(), nil
+	commit, err := repo.CommitObject(head.Hash())
+	if err != nil {
+		return "", "", fmt.Errorf("git commit: %w", err)
+	}
+	return head.Hash().String(), commitSubject(commit.Message), nil
+}
+
+func commitSubject(message string) string {
+	subject, _, _ := strings.Cut(strings.TrimSpace(strings.ToValidUTF8(message, "\uFFFD")), "\n")
+	runes := []rune(strings.TrimSpace(subject))
+	if len(runes) > maxCommitSubject {
+		return string(runes[:maxCommitSubject]) + "…"
+	}
+	return string(runes)
 }
 
 func CheckoutCommit(repoPath, commitHash string) error {

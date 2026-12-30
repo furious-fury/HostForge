@@ -551,6 +551,9 @@ func TestDeploymentDetailIncludesActiveReleaseContextAndURL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := s.store.UpdateDeploymentCommit(context.Background(), deployment.ID, "abc123", "Add refunds"); err != nil {
+		t.Fatal(err)
+	}
 	if err := s.store.ActivateServiceDeployment(context.Background(), service.ID, environment.ID, deployment.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -568,6 +571,9 @@ func TestDeploymentDetailIncludesActiveReleaseContextAndURL(t *testing.T) {
 	item := decodeResponse(t, recorder)["deployment"].(map[string]any)
 	if item["application_name"] != application.Name || item["service_name"] != service.Name || item["environment_name"] != environment.Name {
 		t.Fatalf("missing deployment context: %#v", item)
+	}
+	if item["commit_message"] != "Add refunds" {
+		t.Fatalf("commit_message = %v", item["commit_message"])
 	}
 	if item["is_active"] != true || item["public_url"] != "https://payments.example.com" {
 		t.Fatalf("missing active deployment URL: %#v", item)

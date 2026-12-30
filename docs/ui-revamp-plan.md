@@ -88,6 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
+Screens 12, 13, 14 and 26 are at their new addresses. The other service tabs keep the old ones until step 4. The new tabs link to them with `?environment=Production`, so the environment stays the same. A database also keeps its old address until step 7.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -272,7 +273,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 - What to do when it has no public address.
 
 **Empty:** never deployed, with one Deploy button.
-**Phone:** made for. **Server:** ready. Commit messages need G2. Until then, show the short commit hash.
+**Phone:** made for. **Server:** ready. A deploy from before G2 has no commit message, so it shows the short commit hash.
 
 ### 13. Deployments
 
@@ -280,15 +281,17 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 
 **Must have**
 - Result, commit, branch, what started it, when, and how long it took.
-- Filters for result and what started it. Pages for older ones.
+- Filters for result and what started it. Pages for older ones. They stay in the page address.
 - Mark the version that is live.
 - Open, redeploy, roll back.
 
-**Phone:** works. **Server:** ready. G2 adds commit messages.
+**Phone:** works. **Server:** ready.
 
 ### 14. Deployment
 
 **Job:** watch it, or find out why it failed. This is the most important screen.
+
+**Its own header.** The title says how the deploy went, such as "Build failed". The commit message, service and environment are below it. The service tabs stay.
 
 **While it runs**
 - Five steps with times: Get code, Build, Start, Health check, Go live.
@@ -332,6 +335,8 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 | `deploy_cancelled` | You cancelled this deploy. | Deploy again |
 | `low_disk_space` | There is not enough free space to build. | See server storage |
 | `disk_space_check_failed` | HostForge could not check the free space. | Deploy again |
+| `interrupted` | HostForge stopped before this deploy ended. | Deploy again |
+| `enqueue_failed` | HostForge could not put this deploy in line. | Deploy again |
 
 ### 15. Logs
 
@@ -507,7 +512,7 @@ Three pages, each with its own menu item.
 - Service, project, environment, result, commit, what started it, when, how long it took, and a link to the log.
 - Filters: project, service, environment, result, what started it, branch and dates. They stay in the page address.
 
-**Phone:** made for. **Server:** ready. G2 adds commit messages.
+**Phone:** made for. **Server:** ready.
 
 ### 27. Backups
 
@@ -555,7 +560,7 @@ A screen never fakes these. Each gap is its own pull request.
 | Gap | What is missing | Needed by |
 |---|---|---|
 | **G1** | A free sslip.io address for the dashboard, and finishing setup without your own domain | Setup |
-| **G2** | The commit message on a deployment | Service, Deployments, Deployment |
+| **G2 (done)** | The commit message on a deployment. The server saves the first line, up to 200 characters | Service, Deployments, Deployment |
 | **G3** | One request that returns everything Overview shows | Overview |
 | **G4** | Visits to your apps. Only requests to HostForge are recorded | Overview, Observability |
 | **G5** | "Cancelling", and which deploy a waiting one waits for | Deployment |
@@ -569,7 +574,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
 | **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
 
-G1 and G2 come first. They change what people see on day one.
+G1 comes first. It changes what people see on day one.
 
 ## Order of work
 
@@ -577,7 +582,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 
 1. **Foundation (done).** Tokens, fonts, accents, theme switcher, new parts, the parts page, the lint rule and the accent test. Add one line to `AGENTS.md` that says: read both files before any UI work. That file is not in Git, so each checkout needs it.
 2. **Menu, search and Overview (done)** (screen 3). New addresses and redirects start here. The menu starts with the pages that exist today and grows with each step.
-3. **Deployment and service** (12 to 14, 26), with G2.
+3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects** (4 to 10).

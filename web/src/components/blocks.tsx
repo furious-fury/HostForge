@@ -17,12 +17,14 @@ const meterBlocks = 12
 type MeterProps = {
   label: string
   percent: number
+  /** Printed in place of the percentage, for example "142 MB". */
+  value?: string
   /** Makes the meter a button that picks what the chart below shows. */
   selected?: boolean
   onSelect?: () => void
 }
 
-export function Meter({ label, percent, selected = false, onSelect }: MeterProps) {
+export function Meter({ label, percent, value: text, selected = false, onSelect }: MeterProps) {
   const value = Math.min(100, Math.max(0, percent))
   // A small value still fills one block, so "in use" never looks like zero.
   const filled = value > 0 ? Math.max(1, Math.round((value / 100) * meterBlocks)) : 0
@@ -31,7 +33,7 @@ export function Meter({ label, percent, selected = false, onSelect }: MeterProps
     <>
       <span className="flex items-baseline justify-between gap-x-2 max-sm:flex-col">
         <span className="text-body text-muted-foreground">{label}</span>
-        <strong className="font-mono text-number font-semibold">{percentText(value)}</strong>
+        <strong className="font-mono text-number font-semibold">{text ?? percentText(value)}</strong>
       </span>
       <Blocks filled={filled} total={meterBlocks} />
     </>

@@ -1,4 +1,5 @@
 import type { DeploymentDTO, DeploymentStepDTO } from "@/api"
+import type { LogLine } from "@/components/log-view"
 import type { Step } from "@/components/steps"
 import type { Tone } from "@/components/status"
 import { elapsedTime } from "@/lib/format"
@@ -27,6 +28,8 @@ const failures = new Map([
   ["database_binding_variable_conflict", "A database and a variable use the same name."],
   ["low_disk_space", "There is not enough free space to build."],
   ["disk_space_check_failed", "HostForge could not check the free space."],
+  ["interrupted", "HostForge stopped before this deploy ended."],
+  ["enqueue_failed", "HostForge could not put this deploy in line."],
 ])
 
 export function deploymentFailure(deployment: DeploymentDTO) {
@@ -42,17 +45,74 @@ const stepsOnScreen = [
   { label: "Go live", records: ["platform_domain", "cutover"], end: "cutover" },
 ]
 
+function stepOf(record: DeploymentStepDTO) {
+  return stepsOnScreen.findIndex(({ records }) => records.includes(record.step))
+}
+
+/** The place in the five steps where a deploy is, or where it stopped. */
+function currentStep(records: readonly DeploymentStepDTO[]) {
+  const failed = records.find((record) => record.status === "failed" && stepOf(record) >= 0)
+  if (failed) return stepOf(failed)
+  return stepsOnScreen.reduce((next, { end }, index) => records.some((record) => record.step === end && record.status === "ok") ? index + 1 : next, 0)
+}
+
 /**
- * The five steps of a deploy that is running. The server saves a step only when
- * it ends, so the running step is the first one without a result.
+ * The five steps of a deploy. The server saves a step only when it ends, so the
+ * running step is the first one without a result. It never saves the last one:
+ * a deploy that worked went live.
  */
-export function runningSteps(deployment: DeploymentDTO, records: readonly DeploymentStepDTO[]): Step[] {
-  const ended = (step: string) => records.some((record) => record.step === step && record.status !== "failed")
-  const current = stepsOnScreen.reduce((next, { end }, index) => ended(end) ? index + 1 : next, 0)
+export function deploymentSteps(deployment: DeploymentDTO, records: readonly DeploymentStepDTO[]): Step[] {
+  const current = deployment.status === "SUCCESS" ? stepsOnScreen.length : currentStep(records)
+  const ended = !isRunning(deployment)
 
   return stepsOnScreen.map(({ label, records: names }, index) => {
     const time = records.filter((record) => names.includes(record.step)).reduce((sum, record) => sum + record.duration_ms, 0)
-    if (index < current) return { label, state: "done", time: time ? elapsedTime(time) : undefined }
-    return { label, state: index === current && deployment.status === "BUILDING" ? "running" : "waiting" }
+    const shown = time ? elapsedTime(time) : undefined
+    if (index < current) return { label, state: "done", time: shown }
+    if (index === current && deployment.status === "BUILDING") return { label, state: "running" }
+    if (index === current && deployment.status === "FAILED") return { label, state: "failed", time: shown }
+    return { label, state: ended ? "skipped" : "waiting" }
   })
+}
+
+/** "Build failed". Without a saved step, nobody can say which one it was. */
+export function failureTitle(deployment: DeploymentDTO, records: readonly DeploymentStepDTO[]) {
+  const known = deployment.error_message === "git_auth_prepare_failed" || records.some((record) => stepOf(record) >= 0)
+  return `${known ? stepsOnScreen[Math.min(currentStep(records), stepsOnScreen.length - 1)].label : "Deploy"} failed`
+}
+
+const triggers: Record<string, string> = { manual: "You", webhook: "Push", redeploy: "Redeploy", rollback: "Rollback" }
+
+/** What started a deploy. */
+export function startedBy({ trigger }: DeploymentDTO) {
+  return triggers[trigger] ?? trigger
+}
+
+export function shortHash(deployment: DeploymentDTO) {
+  return deployment.commit_hash.slice(0, 7)
+}
+
+/** From the click or push until the end. It includes the time in line. */
+export function deploymentTime(deployment: DeploymentDTO, now = Date.now()) {
+  return elapsedTime((isRunning(deployment) ? now : Date.parse(deployment.updated_at)) - Date.parse(deployment.created_at))
+}
+
+const errorWords = /\b(?:error|failed|failure|fatal|panic|exception)\b|\bERR!/i
+const noErrors = /\b0 (?:errors?|failed|failures?)\b/i
+
+export function logLines(text: string): LogLine[] {
+  const lines = text.replace(/\r?\n$/, "").split(/\r?\n/)
+  if (lines.length === 1 && !lines[0]) return []
+  return lines.map((line, id) => ({ id, text: line, error: errorWords.test(line) && !noErrors.test(line) }))
+}
+
+const linesAroundError = 12
+
+/** The part of the log to read first after a failure: from the first error near the end. */
+export function errorExcerpt(lines: readonly LogLine[]) {
+  const end = lines.filter(({ text }) => text.trim()).slice(-60)
+  const first = end.findIndex(({ error }) => error)
+  if (first < 0) return end.slice(-linesAroundError)
+  const start = Math.max(0, Math.min(first - 2, end.length - linesAroundError))
+  return end.slice(start, start + linesAroundError)
 }

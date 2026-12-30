@@ -1,4 +1,5 @@
-import { useQueries, useQuery } from "@tanstack/react-query"
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
+import { useEffect, useRef } from "react"
 
 import { api, queryKeys } from "@/api"
 import { isRunning } from "@/lib/deployments"
@@ -49,5 +50,22 @@ export function useSystemStatus() {
     queryKey: queryKeys.systemStatus,
     queryFn: ({ signal }) => api.systemStatus(signal),
     refetchInterval: ({ state }) => state.status === "error" ? 5_000 : 30_000,
+  })
+}
+
+export function useRefreshServices() {
+  const queryClient = useQueryClient()
+  return () => Promise.all([queryKeys.applications, ["services"], ["deployments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+}
+
+/** When a deploy ends, its service changes too. Pages that show services use this. */
+export function useRefreshAfterDeploys() {
+  const refresh = useRefreshServices()
+  const { running } = useDeployments()
+  const runningIDs = running.map(({ id }) => id).join()
+  const lastRunningIDs = useRef(runningIDs)
+  useEffect(() => {
+    if (lastRunningIDs.current && lastRunningIDs.current !== runningIDs) void refresh()
+    lastRunningIDs.current = runningIDs
   })
 }

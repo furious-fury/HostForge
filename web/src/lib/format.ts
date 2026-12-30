@@ -7,6 +7,11 @@ export function relativeTime(value: string, now = Date.now()) {
   return `${Math.floor(seconds / 86_400)}d ago`
 }
 
+/** "142 MB", for the memory of one app. */
+export function formatMemory(bytes: number) {
+  return bytes >= gibibyte ? formatGigabytes(bytes) : `${Math.round(bytes / 1024 ** 2)} MB`
+}
+
 /** "48s" or "2m 05s", for work that runs now. */
 export function elapsedTime(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))
@@ -21,12 +26,12 @@ export function formatGigabytes(bytes: number) {
   return `${value < 10 ? value.toFixed(1) : Math.round(value)} GB`
 }
 
-/** Server error codes such as "stop_container_failed" are not sentences. */
 /** A small value must not read as zero. */
 export function percentText(value: number) {
   return value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`
 }
 
+/** Server error codes such as "stop_container_failed" are not sentences. */
 export function errorText(error: Error) {
   return `The server said: ${error.message.replaceAll("_", " ")}.`
 }

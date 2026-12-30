@@ -30,6 +30,9 @@ func TestServiceDeploymentLifecycle(t *testing.T) {
 	if deployment.Status != models.DeploymentQueued || deployment.ServiceID != service.ID || deployment.EnvironmentID != envs[0].ID {
 		t.Fatalf("unexpected deployment: %+v", deployment)
 	}
+	if err := store.UpdateDeploymentCommit(ctx, deployment.ID, "abc123", "Add search"); err != nil {
+		t.Fatal(err)
+	}
 	cancelled, err := store.CancelDeployment(ctx, deployment.ID)
 	if err != nil || !cancelled {
 		t.Fatalf("cancelled=%v err=%v", cancelled, err)
@@ -40,6 +43,9 @@ func TestServiceDeploymentLifecycle(t *testing.T) {
 	}
 	if stored.Status != models.DeploymentCancelled || stored.CancelledAt == "" {
 		t.Fatalf("unexpected cancelled deployment: %+v", stored)
+	}
+	if stored.CommitHash != "abc123" || stored.CommitMessage != "Add search" {
+		t.Fatalf("deployment commit was not persisted: %+v", stored)
 	}
 	if stored.Branch != "main" {
 		t.Fatalf("deployment branch was not persisted: %+v", stored)

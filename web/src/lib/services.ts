@@ -1,6 +1,7 @@
 import type { api, AppRuntimeDTO, DatabaseInstanceDTO, DeploymentDTO, DomainDTO, ServiceEnvironmentStateDTO } from "@/api"
 import type { Tone } from "@/components/status"
 import { isRunning } from "@/lib/deployments"
+import { oldTabPath, servicePath } from "@/lib/links"
 
 export type ProjectDetail = Awaited<ReturnType<typeof api.application>>
 export type ServiceDetail = Awaited<ReturnType<typeof api.service>>
@@ -56,18 +57,18 @@ export function newestFirst(deployments: readonly DeploymentDTO[]) {
 /** `deployments` must be newest first. */
 export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: readonly ServiceDetail[], deployments: readonly DeploymentDTO[]): ServiceRow[] {
   return projects.flatMap(({ application, environments, services, service_bindings, database_instances }) => services.flatMap((service) => {
-    const href = `/projects/${application.id}/services/${service.id}`
-    const shared = { projectID: application.id, project: application.name, serviceID: service.id, service: service.name, href }
+    const shared = { projectID: application.id, project: application.name, serviceID: service.id, service: service.name }
 
     return environments.flatMap((environment): ServiceRow[] => {
       const place = { ...shared, key: `${service.id}/${environment.id}`, environmentID: environment.id, environment: environment.name }
 
       if (service.service_type === "database") {
+        const href = `/projects/${application.id}/services/${service.id}`
         const instance = database_instances?.[service.id]?.find((item) => item.environment_id === environment.id)
         const known = instance && databaseStates[instance.status]
         if (!instance || !known) return []
         const { state, ...status } = known.state === "stopped" && instance.desired_state === "running" ? { state: "down" as const, tone: "bad" as const, label: "Stopped" } : known
-        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message && `Its health check says: ${instance.health_message.replaceAll("_", " ")}.`, canDeploy: false, domains: [], internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
+        return [{ ...place, instanceID: instance.id, state, status, message: instance.health_message && `Its health check says: ${instance.health_message.replaceAll("_", " ")}.`, canDeploy: false, domains: [], href, internalAddress: `${instance.network_alias}:${instance.internal_port}`, logsHref: href + "#logs" }]
       }
 
       const binding = service_bindings[service.id]?.find((item) => item.environment_id === environment.id)
@@ -82,7 +83,8 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
         liveDeploymentID: binding.active_deployment_id || undefined,
         url: detail?.public_url,
         domains: detail?.domains ?? [],
-        logsHref: href + "/logs",
+        href: servicePath(place),
+        logsHref: oldTabPath(place, "logs"),
       }]
     })
   }))

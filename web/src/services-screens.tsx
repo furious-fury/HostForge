@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react"
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, APIError, queryKeys, type DatabaseEngineDTO, type DatabaseMetricDTO, type DatabaseResourcePresetDTO, type EnvironmentDTO, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
-import { Link, useLocation, useNavigate } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 import {
-  ActivityIcon,
-  ArrowSquareOutIcon,
   CalendarDotsIcon,
   CodeIcon,
   CubeIcon,
@@ -13,16 +11,13 @@ import {
   GithubLogoIcon,
   GlobeIcon,
   HardDrivesIcon,
-  HeartbeatIcon,
   MagnifyingGlassIcon,
-  PauseIcon,
   PlusIcon,
   TrashIcon,
 } from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
 import { ApplicationTabs } from "@/components/application-tabs"
-import { ServiceTabs } from "@/components/service-tabs"
 import { DatabaseServiceTabs } from "@/components/database-service-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { InitialDatabaseCredentials } from "@/initial-database-credentials"
@@ -36,7 +31,7 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { appState } from "@/lib/services"
+import { servicePath } from "@/lib/links"
 import { useToast } from "@/toast-provider"
 import "@/services.css"
 
@@ -421,68 +416,27 @@ function PlannedServiceType({ icon: Icon, title, description }: { icon: React.Co
   </article>
 }
 
-export function ServiceOverview({ applicationID, service: serviceID }: { applicationID: string; service: string }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
+/** One database, and the old address of an app. An app opens in the environment you mean. */
+export function ServiceOverview({ applicationID, service: serviceID, page = "" }: { applicationID: string; service: string; page?: "" | "/deployments" }) {
+  const { search, hash } = useLocation()
   const serviceQuery = useQuery({
     queryKey: queryKeys.service(serviceID),
     queryFn: ({ signal }) => api.service(serviceID, signal),
     refetchInterval: (query) => query.state.data?.service.service_type === "database" && query.state.data.database_operations?.some((operation) => operation.status === "queued" || operation.status === "running") ? 2000 : false,
   })
   const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  const environments = applicationQuery.data?.environments || []
-  const deploymentsQuery = useQuery({ queryKey: queryKeys.deployments(serviceID), queryFn: ({ signal }) => api.deployments({ serviceID }, signal), enabled: serviceQuery.data?.service.service_type === "application" })
-  const invalidate = async () => {
-    await queryClient.invalidateQueries({ queryKey: queryKeys.service(serviceID) })
-    await queryClient.invalidateQueries({ queryKey: queryKeys.deployments(serviceID) })
-  }
-  const deployMutation = useMutation({ mutationFn: (environmentID: string) => api.deploy(serviceID, environmentID), onSuccess: async (result) => { await invalidate(); navigate("/deployments/" + result.deployment.id) } })
-  const stopMutation = useMutation({ mutationFn: (environmentID: string) => api.stopService(serviceID, environmentID), onSuccess: invalidate })
-  const restartMutation = useMutation({ mutationFn: (environmentID: string) => api.restartService(serviceID, environmentID), onSuccess: invalidate })
-  const runtimeMutationPending = deployMutation.isPending || stopMutation.isPending || restartMutation.isPending
 
   if (serviceQuery.isPending || applicationQuery.isPending) return <main className="mx-auto w-full max-w-[1600px] animate-pulse px-4 py-8 sm:px-6 lg:px-8"><div className="h-10 w-56 rounded bg-muted" /><div className="mt-6 h-96 rounded-xl border bg-card" /></main>
   if (serviceQuery.isError || applicationQuery.isError) return <main className="mx-auto w-full max-w-[1600px] px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-8 text-center"><h1 className="text-sm font-semibold">Service could not be loaded</h1><Button className="mt-4" variant="outline" onClick={() => { serviceQuery.refetch(); applicationQuery.refetch() }}>Retry</Button></section></main>
 
-  const service = serviceQuery.data.service
-  if (service.service_type === "database") {
-    return <DatabaseServiceOverview service={service} data={serviceQuery.data} environments={environments} />
-  }
-  const latest = deploymentsQuery.data?.deployments[0]
-  const activeEnvironments = serviceQuery.data.environment_states.filter((item) => item.active_deployment_id)
-  const labels = activeEnvironments.map((item) => appState(item.active_deployment_id, item.desired_state, item.current_container).status.label)
-  const state = labels.find((label) => label === "Crashing" || label === "Not running") ?? labels.find((label) => label === "Running") ?? (activeEnvironments.length ? "Stopped" : activeEnvironments.length ? "Stopped" : serviceQuery.data.bindings.some((item) => item.branch) ? "Awaiting deployment" : "Configuration required")
-  const base = "/projects/" + applicationID + "/services/" + serviceID
-  const mutationError = deployMutation.error || stopMutation.error || restartMutation.error
+  const { service, bindings } = serviceQuery.data
+  const { environments } = applicationQuery.data
+  if (service.service_type === "database") return <DatabaseServiceOverview service={service} data={serviceQuery.data} environments={environments} />
 
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <div className="mb-6 flex flex-col gap-4 xl:flex-row xl:items-end"><div className="flex items-start gap-4"><StackIdentity kind={service.stack_kind} label={service.stack_label} showLabel={false} iconClassName="size-12 rounded-xl" /><div><div className="mb-1"><StatusPill status={state} /></div><h1 className="text-3xl font-semibold tracking-[-0.035em]">{service.name}</h1><div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground"><span className="flex items-center gap-1"><GithubLogoIcon size={13} />{service.repo_url}</span><StackIdentity kind={service.stack_kind} label={service.stack_label} iconClassName="size-6 rounded-md" /><span>{activeEnvironments.length} active {activeEnvironments.length === 1 ? "environment" : "environments"}</span></div></div></div>
-      <Button className="xl:ml-auto" variant="outline" onClick={() => navigate(base + "/settings")}>Configure environments</Button>
-    </div>
-    {mutationError && <div className="mb-5 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{mutationError.message}</div>}
-    <ServiceTabs active="Overview" serviceID={serviceID} applicationID={applicationID} />
-
-    <section className="mb-5">
-      <div className="mb-3"><h2 className="text-sm font-semibold">Environment deployments</h2><p className="mt-1 text-xs text-muted-foreground">Active releases and public URLs across this service. No environment switch is required.</p></div>
-      <div className="grid gap-5 xl:grid-cols-2">{environments.map((environment) => {
-        const binding = serviceQuery.data.bindings.find((item) => item.environment_id === environment.id)
-        const environmentState = serviceQuery.data.environment_states.find((item) => item.environment_id === environment.id)
-        const environmentStatus = binding?.desired_state === "stopped" ? "Stopped" : binding?.active_deployment_id ? appState(binding.active_deployment_id, binding.desired_state, environmentState?.current_container).status.label : binding?.branch ? "Awaiting deployment" : "Configuration required"
-        return <Panel key={environment.id} title={environment.name} subtitle={`${environment.kind} · ${binding?.branch || "No branch configured"}`} action={<StatusPill status={environmentStatus} />}>
-          <div className="border-b p-5">
-            {environmentState?.public_url ? <div><a href={environmentState.public_url} target="_blank" rel="noreferrer" className="group flex items-center justify-between gap-4 rounded-lg border bg-muted/25 p-4 hover:bg-muted/50"><span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Active deployed URL</span><span className="mt-1 block truncate font-mono text-xs font-semibold group-hover:underline">{environmentState.public_url}</span></span><ArrowSquareOutIcon className="shrink-0" size={17} /></a>{environmentState.public_url.startsWith("http://") && <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Open over HTTP for now. HTTPS turns on when Caddy gets a certificate; it keeps retrying. sslip.io shares its certificate limit with everyone who uses it, so this can take a while. <Link to="/settings" className="font-medium text-foreground underline underline-offset-2">Use your own domain</Link> to avoid the wait.</p>}{environmentState.public_url_status === "route_sync_failed" && <p className="mt-2 text-[11px] text-amber-700">The URL was generated, but route synchronization needs attention. Run Caddy route synchronization from Settings.</p>}</div> : <MissingPublicURL active={Boolean(binding?.active_deployment_id)} status={environmentState?.public_url_status} domainsHref={base + "/domains"} />}
-          </div>
-          <div className="grid grid-cols-2 gap-px bg-border"><RuntimeValue label="Active deployment" value={binding?.active_deployment_id || "None"} /><RuntimeValue label="Container" value={(environmentState?.current_container?.runtime?.state ?? environmentState?.current_container?.status)?.toUpperCase() || "None"} /><RuntimeValue label="Automatic deploy" value={binding?.auto_deploy ? "Enabled" : "Disabled"} /><RuntimeValue label="Desired state" value={binding?.desired_state || "unconfigured"} /></div>
-          <footer className="flex flex-wrap gap-2 border-t bg-muted/20 px-5 py-3">{binding?.active_deployment_id && <Button asChild size="sm" variant="ghost"><Link to={"/deployments/" + binding.active_deployment_id}>View deployment</Link></Button>}<span className="flex-1" />{binding?.desired_state !== "stopped" && binding?.active_deployment_id && <ConfirmationAction title={`Stop ${environment.name}?`} description="The active container will stop until it is restarted or redeployed." confirmLabel="Stop service" onConfirm={() => stopMutation.mutateAsync(environment.id)} trigger={<Button size="sm" variant="outline" disabled={runtimeMutationPending}><PauseIcon />Stop</Button>} />}{binding?.active_deployment_id && <ConfirmationAction title={`Restart ${environment.name}?`} description="Requests may be interrupted briefly while the active container returns." confirmLabel="Restart service" onConfirm={() => restartMutation.mutateAsync(environment.id)} trigger={<Button size="sm" variant="outline" disabled={runtimeMutationPending}><ActivityIcon />Restart</Button>} />}<Button size="sm" disabled={!binding?.branch || runtimeMutationPending} onClick={() => deployMutation.mutate(environment.id)}><DeployIcon />Deploy to {environment.name}</Button></footer>
-        </Panel>
-      })}</div>
-    </section>
-
-    <div className="grid gap-5 xl:grid-cols-2">
-      <Panel title="Source configuration" subtitle="Repository and runtime settings"><div className="divide-y"><SourceValue icon={GithubLogoIcon} label="Repository" value={service.repo_url} /><SourceValue icon={CodeIcon} label="Runtime" value={service.runtime} /><SourceValue icon={HardDrivesIcon} label="Root directory" value={service.root_directory || "Repository root"} /><SourceValue icon={HeartbeatIcon} label="Health check" value={service.health_check_path + " on port " + service.internal_port} /></div></Panel>
-      <Panel title="Latest deployment" subtitle={latest ? new Date(latest.created_at).toLocaleString() : "No deployment recorded"} action={latest ? <Link to={"/deployments/" + latest.id} className="text-xs font-medium hover:underline">View deployment</Link> : undefined}>{deploymentsQuery.isPending ? <div className="h-36 animate-pulse bg-muted/40" /> : deploymentsQuery.isError ? <PanelQueryError message="Deployment history could not be loaded." retry={() => deploymentsQuery.refetch()} /> : latest ? <div className="p-5"><div className="flex items-center gap-2"><StatusPill status={latest.status === "SUCCESS" ? "Healthy" : latest.status[0] + latest.status.slice(1).toLowerCase()} /><span className="font-mono text-xs">{latest.id}</span></div><p className="mt-4 font-mono text-xs text-muted-foreground">{latest.commit_hash || "Commit pending"}</p><p className="mt-2 text-xs text-muted-foreground">{latest.trigger || "manual"} / {latest.actor || "operator"}</p></div> : <div className="p-8 text-center text-xs text-muted-foreground">Deploy this environment to create its first release.</div>}</Panel>
-    </div>
-  </main>
+  const wanted = new URLSearchParams(search).get("environment")?.toLowerCase()
+  const bound = (test: (binding: ServiceEnvironmentDTO) => unknown) => environments.find(({ id }) => bindings.some((binding) => binding.environment_id === id && test(binding)))
+  const environment = environments.find(({ name }) => name.toLowerCase() === wanted) ?? bound((binding) => binding.active_deployment_id) ?? bound((binding) => binding.branch) ?? environments[0]
+  return <Navigate replace to={servicePath({ projectID: applicationID, environmentID: environment.id, serviceID }) + page + hash} />
 }
 
 function databaseStatusLabel(status: string) {
@@ -699,26 +653,8 @@ function DatabaseServiceOverview({ service, data, environments }: {
   </main>
 }
 
-function MissingPublicURL({ active, status, domainsHref }: { active: boolean; status?: string; domainsHref: string }) {
-  if (active && status === "platform_domain_required") {
-    return <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">HostForge does not know this server's public IP address.</p><p className="mt-1 text-[11px] leading-5 text-amber-800 dark:text-amber-200/80">Set HOSTFORGE_DNS_SERVER_IPV4 on the server and restart HostForge to get a free sslip.io address, or register your own platform domain.</p><Button asChild className="mt-3" size="sm" variant="outline"><Link to="/onboarding"><GlobeIcon />Register platform domain</Link></Button></div>
-  }
-  if (active && (status === "platform_state_unavailable" || status === "platform_domain_generation_failed")) {
-    return <div className="rounded-lg border border-amber-200 bg-amber-50/60 p-4 dark:border-amber-900/60 dark:bg-amber-950/20"><p className="text-xs font-semibold text-amber-950 dark:text-amber-200">HostForge could not generate the platform URL.</p><p className="mt-1 text-[11px] text-amber-800 dark:text-amber-200/80">Refresh the page, then review platform domain and Caddy status in Settings if this persists.</p><Button asChild className="mt-3" size="sm" variant="outline"><Link to="/settings"><GlobeIcon />Review platform settings</Link></Button></div>
-  }
-  return <div className="rounded-lg border border-dashed p-4"><p className="text-xs font-semibold">{active ? "Deployment is active, but no public domain is configured." : "No active deployment URL"}</p><Button asChild className="mt-3" size="sm" variant="outline"><Link to={domainsHref}><GlobeIcon />{active ? "Add a public domain" : "Configure domain"}</Link></Button></div>
-}
-
-function PanelQueryError({ message, retry }: { message: string; retry: () => unknown }) {
-  return <div className="p-8 text-center"><p className="text-xs text-destructive">{message}</p><Button className="mt-3" size="sm" variant="outline" onClick={retry}>Retry</Button></div>
-}
-
 function RuntimeValue({ label, value }: { label: string; value: string }) {
   return <div className="bg-card p-4"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</p><p className="mt-2 break-all font-mono text-xs font-medium">{value}</p></div>
-}
-
-function SourceValue({ icon: Icon, label, value }: { icon: React.ComponentType<{ size?: number; className?: string }>; label: string; value: string }) {
-  return <div className="flex items-center gap-3 px-5 py-3.5"><Icon size={16} className="text-muted-foreground" /><div><p className="text-[10px] text-muted-foreground">{label}</p><p className="mt-0.5 break-all text-xs font-medium">{value}</p></div></div>
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

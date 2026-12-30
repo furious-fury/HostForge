@@ -17,7 +17,7 @@ import (
 func deploymentToV2(item models.Deployment) map[string]any {
 	return map[string]any{
 		"id": item.ID, "service_id": item.ServiceID, "environment_id": item.EnvironmentID,
-		"status": item.Status, "commit_hash": item.CommitHash, "logs_path": item.LogsPath,
+		"status": item.Status, "commit_hash": item.CommitHash, "commit_message": item.CommitMessage, "logs_path": item.LogsPath,
 		"image_ref": item.ImageRef, "error_message": item.ErrorMessage, "builder_kind": item.BuilderKind,
 		"stack_kind": item.StackKind, "stack_label": item.StackLabel, "trigger": item.TriggerKind,
 		"actor": item.Actor, "cancelled_at": item.CancelledAt, "rollback_of": item.RollbackOf,

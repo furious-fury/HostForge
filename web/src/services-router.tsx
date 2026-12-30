@@ -1,10 +1,8 @@
 import { lazy } from "react"
-import { Link } from "react-router-dom"
+import { Link, Navigate } from "react-router-dom"
 
 import { Button } from "@/components/ui/button"
 
-const DeploymentDetail = lazy(() => import("@/deployment-screens").then((module) => ({ default: module.DeploymentDetail })))
-const DeploymentsList = lazy(() => import("@/deployment-screens").then((module) => ({ default: module.DeploymentsList })))
 const DomainsScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.DomainsScreen })))
 const EnvironmentScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.EnvironmentScreen })))
 const ServiceLogs = lazy(() => import("@/operations-screens").then((module) => ({ default: module.ServiceLogs })))
@@ -32,12 +30,12 @@ export function ServicesRouter({ path }: { path: string }) {
 
   const deploymentDetail = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/deployments\/([^/]+)\/?$/)
   if (deploymentDetail) {
-    return <DeploymentDetail deploymentID={deploymentDetail[2]} />
+    return <Navigate replace to={`/deployments/${deploymentDetail[2]}`} />
   }
 
   const serviceDeployments = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/deployments\/?$/)
   if (serviceDeployments) {
-    return <DeploymentsList scope="service" service={serviceDeployments[1]} applicationID={path.split("/")[2]} />
+    return <ServiceOverview applicationID={path.split("/")[2]} service={serviceDeployments[1]} page="/deployments" />
   }
 
   const serviceMatch = path.match(/^\/projects\/[^/]+\/services\/([^/]+)\/?$/)

@@ -204,13 +204,13 @@ describe("project shell with a newly created empty project", () => {
   })
 
   it.each([
-    ["Deployments", `/projects/${application.id}/deployments`],
+    ["Domains", `/projects/${application.id}/domains`],
     ["Settings", `/projects/${application.id}/settings`],
   ])("keeps project navigation visible on %s", async (activeTab, path) => {
     mockShellAPI()
     renderApp(path)
 
-    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Project settings" : "Deployments" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Project settings" : "Domains" })).toBeInTheDocument()
     const tabs = screen.getByRole("navigation", { name: "Project navigation" })
     for (const label of ["Overview", "Services", "Deployments", "Domains", "Environment", "Activity", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
@@ -219,15 +219,15 @@ describe("project shell with a newly created empty project", () => {
   })
 
   it.each([
-    ["Deployments", `/projects/${application.id}/services/${service.id}/deployments`],
+    ["Domains", `/projects/${application.id}/services/${service.id}/domains`],
     ["Settings", `/projects/${application.id}/services/${service.id}/settings`],
   ])("keeps service navigation visible on %s", async (activeTab, path) => {
     mockShellAPI()
     renderApp(path)
 
-    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Service settings" : "Deployments" })).toBeInTheDocument()
+    expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Service settings" : "Domains" })).toBeInTheDocument()
     const tabs = screen.getByRole("navigation", { name: "Service navigation" })
-    for (const label of ["Overview", "Deployments", "Logs", "Metrics", "Environment", "Domains", "Settings"]) {
+    for (const label of ["Overview", "Deployments", "Logs", "Metrics", "Variables", "Domains", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
     expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")

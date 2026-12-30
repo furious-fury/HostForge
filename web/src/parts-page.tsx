@@ -20,6 +20,7 @@ import { History, Meter } from "@/components/blocks"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { EnvironmentSwitch } from "@/components/environment-switch"
+import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
 import { LogView } from "@/components/log-view"
 import { PageHeader } from "@/components/page-header"
@@ -30,6 +31,8 @@ import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status, type Tone } from "@/components/status"
 import { type Step, Steps } from "@/components/steps"
 import { Tray } from "@/components/tray"
+import { WebAddress } from "@/components/web-address"
+import { When } from "@/components/when"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
@@ -76,7 +79,7 @@ const failedSteps: Step[] = [
   { label: "Build", state: "done", time: "1m 12s" },
   { label: "Start", state: "done", time: "1s" },
   { label: "Health check", state: "failed", time: "30s" },
-  { label: "Go live", state: "waiting" },
+  { label: "Go live", state: "skipped" },
 ]
 
 type ServiceRow = { name: string; environment: string; tone: Tone; now: string; deploy: string; address: string }
@@ -89,6 +92,8 @@ const services: ServiceRow[] = [
 
 const cpu = [3, 2, 2, 2, 1, 1, 1, 1, 1, 2, 2, 3, 3, 4, 5, 6, 7, 7, 8, 8, 9, 8, 7, 8, 9, 10, 9, 8, 8, 7, 7, 8, 9, 9, 10, 11, 10, 9, 8, 8, 7, 7, 6, 6, 5, 5, 4, 4]
   .map((value, index) => ({ label: `${String(Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`, value: value * 5 }))
+
+const deployedAt = new Date(Date.now() - 3 * 60_000).toISOString()
 
 const firstLog = ["$ npm run build", "vite building for production...", "transforming (412) src/routes/checkout/payment-method-selector/index.tsx and all of the modules that it needs", "Error: DATABASE_URL is not set"]
 
@@ -110,6 +115,13 @@ export function PartsPage() {
         actions={<><ThemeSwitcher /><Button><DeployIcon />Deploy</Button></>}
       />
       <RouteTabs className="mb-0" label="Example tabs" active={tab} tabs={["Overview", "Deployments", "Logs", "Settings"].map((label) => ({ label, href: `?tab=${label}` }))} />
+
+      <Facts card items={[
+        { label: "Now", value: <Status tone="good">Running</Status> },
+        { label: "Last deploy", value: <When at={deployedAt} />, mono: true },
+        { label: "Live version", value: "a41f0c2 on main", mono: true },
+        { label: "Address", value: <WebAddress url="https://shop.example.com" copy />, mono: true },
+      ]} />
 
       <Alert title="api: last deploy failed" action={<Button variant="outline">See what failed</Button>}>Health check got no answer. The previous version is still running.</Alert>
       <Alert tone="warning" title="No backup yet" action={<Button variant="outline">Set up backups</Button>}>If this database is lost, its data cannot come back.</Alert>
@@ -136,7 +148,7 @@ export function PartsPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Tray title="Server" aside="CPU history">
           <Body className="space-y-4">
-            <div className="grid grid-cols-3 gap-4"><Meter label="CPU" percent={18} /><Meter label="Memory" percent={46} /><Meter label="Disk" percent={91} /></div>
+            <div className="grid grid-cols-3 gap-4"><Meter label="CPU" percent={18} /><Meter label="Memory" percent={46} value="3.7 GB" /><Meter label="Disk" percent={91} /></div>
             <History description="CPU use over one day, highest at 17:30 with 55 percent" points={cpu} max={60} unit="%" highlight={35} axis={["00:00", "12:00", "24:00"]} />
           </Body>
         </Tray>
