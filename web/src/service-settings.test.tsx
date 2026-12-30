@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type DeploymentDTO, type DNSGuidanceDTO, type DomainDTO, type EnvironmentVariableDTO, type ServiceDTO } from "@/api"
+import { api, APIError, type DeploymentDTO, type DNSGuidanceDTO, type DomainDTO, type EnvironmentVariableDTO, type ServiceDTO, type StorageFolderDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { dnsName, domainName } from "@/lib/domains"
 import { ThemeProvider } from "@/theme-provider"
@@ -28,20 +28,24 @@ type Setup = {
   connected?: boolean
   domains?: DomainDTO[]
   checks?: DNSGuidanceDTO["checks"]
+  folders?: StorageFolderDTO[]
+  /** A deploy runs, and it stopped the old version. */
+  updating?: boolean
 }
 
-function mockServer({ own = [], shared = [], replaces = false, connected = true, domains = [], checks = [] }: Setup = {}) {
+function mockServer({ own = [], shared = [], replaces = false, connected = true, domains = [], checks = [], folders = [], updating = false }: Setup = {}) {
   const binding = (environmentID: string, branch: string, active: string) => ({ service_id: "web", environment_id: environmentID, branch, auto_deploy: true, active_deployment_id: active, desired_state: "running" as const, ...times })
   const bindings = [binding("production", "main", "live"), binding("staging", "", "")]
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: { web: bindings }, database_instances: {} })
   vi.spyOn(api, "service").mockImplementation(async (id) => id === "db"
     ? { service: database, bindings: [], environment_states: [], database_bindings: { instance: connected ? [{ id: "link", database_instance_id: "instance", environment_id: "production", consumer_service_id: "web", variable_key: "DATABASE_URL", replace_existing: replaces }] : [] } }
-    : { service: web, bindings, environment_states: [{ ...bindings[0], active_deployment: live }] })
-  vi.spyOn(api, "deployments").mockImplementation(async (filter = {}) => ({ deployments: filter.environmentID === "staging" ? [] : [live], next_cursor: "" }))
+    : { service: web, bindings, environment_states: [{ ...bindings[0], active_deployment: live, ...(updating && { current_container: { id: "c", docker_container_id: "d", internal_port: 3000, host_port: 20000, status: "RUNNING", updated_at: times.updated_at, runtime: { state: "stopped" as const, restarts: 0 } } }) }] })
+  vi.spyOn(api, "deployments").mockImplementation(async (filter = {}) => ({ deployments: filter.environmentID === "staging" ? [] : updating ? [{ ...live, id: "new", status: "BUILDING", is_active: false, created_at: minutesAgo(1) }, live] : [live], next_cursor: "" }))
   vi.spyOn(api, "environmentVariables").mockImplementation(async (_, __, serviceID) => ({ variables: serviceID ? own : shared }))
   vi.spyOn(api, "domains").mockImplementation(async (_, __, ___, ____, checkDNS) => ({ domains, dns_guidance: { ipv4: "203.0.113.7", ipv4_source: "detected", ipv6_source: "omitted", records: [], checks: checkDNS ? checks : undefined } }))
   vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main", "next"], default_branch: "main" })
+  vi.spyOn(api, "serviceStorage").mockResolvedValue({ folders })
   vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: false })
   vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v1", checks: [] })
 }
@@ -250,6 +254,56 @@ describe("settings", () => {
     await user.click(await screen.findByRole("option", { name: "next" }))
     await user.click(within(choice.closest("form")!).getByRole("button", { name: "Save" }))
     expect(update).toHaveBeenCalledWith("web", "staging", { branch: "next", auto_deploy: true })
+  })
+
+  it("adds a storage folder, then asks for a deploy", async () => {
+    const add = vi.spyOn(api, "addServiceStorage").mockRejectedValueOnce(new APIError(422, "invalid_storage_path")).mockImplementation(async (_, path) => ({ folder: { id: "f", path, volumes: [], ...times } }))
+    const user = open("settings")
+    const field = await screen.findByLabelText("Folder to keep")
+    expect(screen.getByRole("button", { name: "Add folder" })).toBeDisabled()
+    await user.type(field, "/app")
+    await user.click(screen.getByRole("button", { name: "Add folder" }))
+    expect(field).toHaveAccessibleDescription(/Not \/app itself/)
+    await user.clear(field)
+    expect(field).not.toHaveAccessibleDescription(/Not \/app itself/)
+    await user.type(field, " /data{Enter}")
+    expect(add).toHaveBeenLastCalledWith("web", "/data")
+    expect(await screen.findByText("/data added.")).toBeInTheDocument()
+    expect(field).toHaveValue("")
+    expect(screen.getByText("Deploy to use the new settings")).toBeInTheDocument()
+  })
+
+  it("says how much each folder has, and asks for its name before the files go", async () => {
+    mockServer({ folders: [
+      { id: "a", path: "/data", created_at: times.created_at, volumes: [{ environment_id: "production", size_bytes: 1536 }, { environment_id: "staging" }] },
+      { id: "b", path: "/uploads", created_at: times.created_at, volumes: [] },
+    ] })
+    const remove = vi.spyOn(api, "deleteServiceStorage").mockResolvedValue({ status: "deleted" })
+    const user = open("settings")
+    const rows = within(await screen.findByRole("list", { name: "Storage folders" })).getAllByRole("listitem")
+    expect(rows[0]).toHaveTextContent("/dataProduction: 1.5 KB, Staging: size not known")
+    expect(rows[1]).toHaveTextContent("/uploadsProduction: from the next deploy")
+
+    await user.click(screen.getByRole("button", { name: "Remove /data" }))
+    const dialog = await screen.findByRole("alertdialog")
+    expect(dialog).toHaveTextContent("deletes its files in Production and Staging")
+    expect(within(dialog).getByRole("button", { name: "Remove folder" })).toBeDisabled()
+    await user.type(within(dialog).getByRole("textbox"), "/data")
+    await confirm(user, "Remove folder")
+    expect(remove).toHaveBeenCalledWith("web", "a")
+
+    await user.click(await screen.findByRole("button", { name: "Remove /uploads" }))
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent("no files are lost")
+    await confirm(user, "Remove folder")
+    expect(remove).toHaveBeenLastCalledWith("web", "b")
+  })
+
+  it("shows an app that a deploy stopped as updating, not as down", async () => {
+    mockServer({ updating: true })
+    open("settings")
+    expect(await screen.findByRole("button", { name: "Restart" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "Stop" })).toBeDisabled()
+    expect(screen.queryByText("Not running")).not.toBeInTheDocument()
   })
 
   it("names the databases and the variable each one fills", async () => {

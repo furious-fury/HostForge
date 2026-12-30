@@ -51,7 +51,7 @@ export function CleanupNow({ hours }: { hours?: number }) {
         : cleanup.isError ? <LoadError what="the last cleanup" onRetry={() => void cleanup.refetch()} /> : <LoadingRows label="Loading the last cleanup" rows={1} />}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t p-3.5">
         <Button variant="outline" busy={start.isPending || running} disabled={!cleanup.data} onClick={() => start.mutate()}>Clean up now</Button>
-        <p className="min-w-0 flex-1 basis-60 text-body text-muted-foreground">It never touches databases, backups or running apps.</p>
+        <p className="min-w-0 flex-1 basis-60 text-body text-muted-foreground">It never touches databases, backups, running apps or their stored files.</p>
         {start.isError && <p role="alert" className="w-full text-body text-bad">Could not start. {errorText(start.error)}</p>}
       </div>
     </Tray>
