@@ -12,8 +12,8 @@ const questions: [string, ReactNode][] = [
   [
     "What can it not do yet?",
     <>
-      It runs on one server, has one owner, and gets code from GitHub only. It does not run Docker Compose files, and it
-      backs up databases, but not the files of your apps.{" "}
+      It runs on one server, has one owner, and gets code from GitHub only. It backs up its
+      databases, but not the files of your apps or a database in a Docker Compose file.{" "}
       <a href={`${GITHUB_URL}/blob/main/docs/roadmap.md`} target="_blank" rel="noreferrer" className={link}>
         The roadmap
       </a>{" "}

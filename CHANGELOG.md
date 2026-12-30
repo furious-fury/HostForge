@@ -11,6 +11,14 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Docker Compose.** HostForge finds the `docker-compose.yml` in your repository and
+  shows what will run before anything starts. You choose which part gets the
+  address, and the other parts stay private. The page of the app shows each part
+  with its status, and its logs show all parts together or one of them. Named
+  volumes keep their files after a deploy. If one part fails, the old version
+  comes back with all its parts. HostForge refuses a file that asks for control
+  of the server or for its folders, and names the lines to change. It does not
+  back up a database inside a Compose file.
 - **Storage for apps.** Add a folder such as `/data` to an app, and its files stay
   after a deploy. The new Storage page lists the folders of every app with their
   size, and the settings of an app show its own. Each environment has its own files. A deploy of an

@@ -26,7 +26,7 @@ export function Stacks() {
       <Reveal className="flex flex-col gap-5 border-y border-line py-6 lg:flex-row lg:items-center lg:justify-between lg:gap-10">
         <p className="shrink-0 text-muted">
           It finds your language by itself,
-          <br className="max-lg:hidden" /> or uses your Dockerfile.
+          <br className="max-lg:hidden" /> or uses your Dockerfile or Compose file.
         </p>
         <ul className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap">
           {stacks.map(([name, logo]) => (
