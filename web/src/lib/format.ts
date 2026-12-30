@@ -22,6 +22,11 @@ export function formatGigabytes(bytes: number) {
 }
 
 /** Server error codes such as "stop_container_failed" are not sentences. */
+/** A small value must not read as zero. */
+export function percentText(value: number) {
+  return value > 0 && value < 1 ? "<1%" : `${Math.round(value)}%`
+}
+
 export function errorText(error: Error) {
   return `The server said: ${error.message.replaceAll("_", " ")}.`
 }
