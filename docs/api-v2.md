@@ -108,6 +108,8 @@ Database operations are claimed with renewable database-backed leases and expose
 
 Deployment filters are `application_id`, `service_id`, `environment_id`, `status`, `trigger`, `branch`, `date_from`, `date_to`, `cursor`, and `limit`. Collection responses include `next_cursor`. The cursor is an opaque deployment ID and preserves deterministic `(created_at, id)` ordering when timestamps are equal. A deployment stores its branch at queue time, so historical branch filters do not change when a binding is edited.
 
+`commit_message` is the first line of the deployed commit's message, up to 200 characters. It is empty until HostForge has the code, and on deployments from before this field existed.
+
 Rollback accepts only a successful deployment with a recorded commit. It queues a new health-checked release and records the source in `rollback_of`.
 
 The authenticated live-log WebSocket defaults to JSON frames. Its `hello` frame includes `deployment_id`, `application_id`, `service_id`, `environment_id`, source, resumability, and byte cursor metadata. Build clients reconnect with `cursor`; a truncated or rotated file emits `resync`. When a deployment becomes `SUCCESS`, `FAILED`, or `CANCELLED`, the server catches up any final bytes and emits an `end` frame containing the terminal status and final EOF offset. Container streams explicitly report `resume: false`.

@@ -235,18 +235,19 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 			return DeployResult{}, e
 		}
 	}
-	checkedOutCommit, err := git.HeadCommit(job.Worktree)
+	checkedOutCommit, commitMessage, err := git.HeadCommit(job.Worktree)
 	if err != nil {
 		e := ErrCode("commit_lookup_failed", err)
 		markFailed(e)
 		return DeployResult{}, e
 	}
-	if err := store.UpdateDeploymentCommitHash(ctx, job.Deployment.ID, checkedOutCommit); err != nil {
+	if err := store.UpdateDeploymentCommit(ctx, job.Deployment.ID, checkedOutCommit, commitMessage); err != nil {
 		e := ErrCode("deployment_commit_update_failed", err)
 		markFailed(e)
 		return DeployResult{}, e
 	}
 	job.Deployment.CommitHash = checkedOutCommit
+	job.Deployment.CommitMessage = commitMessage
 	msClone := time.Since(t0).Milliseconds()
 	log.Info("deploy step", "step", "clone_end", "status", "ok", "duration_ms", msClone)
 	recordDeployObs(ctx, log, job, "clone", "ok", t0, msClone, "")

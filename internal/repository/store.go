@@ -66,8 +66,8 @@ func (s *Store) UpdateDeploymentStatus(ctx context.Context, deploymentID, status
 	return tx.Commit()
 }
 
-func (s *Store) UpdateDeploymentCommitHash(ctx context.Context, deploymentID, commitHash string) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE deployments SET commit_hash=?,updated_at=? WHERE id=?`, strings.TrimSpace(commitHash), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(deploymentID))
+func (s *Store) UpdateDeploymentCommit(ctx context.Context, deploymentID, commitHash, commitMessage string) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE deployments SET commit_hash=?,commit_message=?,updated_at=? WHERE id=?`, strings.TrimSpace(commitHash), strings.TrimSpace(commitMessage), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(deploymentID))
 	return err
 }
 

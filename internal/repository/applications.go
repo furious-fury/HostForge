@@ -165,7 +165,7 @@ func (s *Store) ListApplicationSummaries(ctx context.Context) ([]ApplicationSumm
 			return nil, err
 		}
 		latest, err := scanServiceDeployment(s.db.QueryRowContext(ctx, `
-			SELECT d.id,d.service_id,d.environment_id,d.status,d.commit_hash,d.logs_path,d.image_ref,d.worktree,d.error_message,d.builder_kind,d.stack_kind,d.stack_label,d.trigger_kind,d.actor,d.cancelled_at,d.rollback_of,d.branch,d.created_at,d.updated_at FROM deployments d
+			SELECT d.id,d.service_id,d.environment_id,d.status,d.commit_hash,d.commit_message,d.logs_path,d.image_ref,d.worktree,d.error_message,d.builder_kind,d.stack_kind,d.stack_label,d.trigger_kind,d.actor,d.cancelled_at,d.rollback_of,d.branch,d.created_at,d.updated_at FROM deployments d
 			JOIN services svc ON svc.id=d.service_id
 			WHERE svc.application_id=? ORDER BY d.created_at DESC,d.id DESC LIMIT 1`, application.ID))
 		if err == nil {
