@@ -1,7 +1,7 @@
 import type { api, AppRuntimeDTO, DatabaseInstanceDTO, DeploymentDTO, DomainDTO, ServiceEnvironmentStateDTO } from "@/api"
 import type { Tone } from "@/components/status"
 import { isRunning } from "@/lib/deployments"
-import { oldTabPath, servicePath } from "@/lib/links"
+import { servicePath, serviceTabPath } from "@/lib/links"
 
 export type ProjectDetail = Awaited<ReturnType<typeof api.application>>
 export type ServiceDetail = Awaited<ReturnType<typeof api.service>>
@@ -84,7 +84,7 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
         url: detail?.public_url,
         domains: detail?.domains ?? [],
         href: servicePath(place),
-        logsHref: oldTabPath(place, "logs"),
+        logsHref: serviceTabPath(place, "logs"),
       }]
     })
   }))

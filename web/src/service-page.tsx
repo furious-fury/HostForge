@@ -33,9 +33,11 @@ export type ServicePageData = {
 
 const shownDeployments = 5
 
+const tabPaths = { Overview: "", Deployments: "/deployments", Logs: "/logs", Metrics: "/metrics" }
+
 type ServicePageProps = {
   place: ServicePlace
-  tab: "Overview" | "Deployments"
+  tab: keyof typeof tabPaths
   children: (data: ServicePageData) => ReactNode
 }
 
@@ -80,13 +82,12 @@ export function ServicePage({ place, tab, children }: ServicePageProps) {
   const latest = newestFirst(deploymentsQuery.data.deployments)
   const row = serviceRows([project], [serviceQuery.data!], latest).find((item) => item.serviceID === serviceID && item.environmentID === environmentID)
   const state = serviceQuery.data!.environment_states.find((item) => item.environment_id === environmentID)
-  const tabPath = tab === "Overview" ? "" : "/deployments"
 
   return (
     <Page>
       <PageHeader
         title={service.name}
-        context={<EnvironmentSwitch active={environment.name} environments={project.environments.map(({ id, name }) => ({ label: name, href: servicePath({ ...place, environmentID: id }) + tabPath }))} />}
+        context={<EnvironmentSwitch active={environment.name} environments={project.environments.map(({ id, name }) => ({ label: name, href: servicePath({ ...place, environmentID: id }) + tabPaths[tab] }))} />}
         actions={row && <ServiceActions row={row} />}
       />
       {row && <ServiceFacts row={row} live={state?.active_deployment} />}

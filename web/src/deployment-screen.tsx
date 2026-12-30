@@ -176,11 +176,10 @@ function useDeploymentLog(deployment: DeploymentDTO) {
   const noFile = saved.error instanceof APIError && saved.error.status === 404
   const text = saved.data?.text ?? live.text
   const lines = useMemo(() => logLines(text), [text])
-  const notes = { idle: "Waiting", connecting: "Connecting", connected: "Live", reconnecting: "Connection lost. Trying again.", ended: "Finished", error: live.error }
 
   return {
     lines,
-    note: running ? notes[live.connection] : lines.length >= savedLines ? `Last ${savedLines} lines` : undefined,
+    note: running ? live.note : lines.length >= savedLines ? `Last ${savedLines} lines` : undefined,
     pending: !running && saved.isPending && !text,
     failed: !running && saved.isError && !noFile && !text,
     retry: () => void saved.refetch(),

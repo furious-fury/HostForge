@@ -35,7 +35,9 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
     let reconnectTimer: number | undefined
     let stopped = false
     let attempts = 0
-    let connectedOnce = false
+    // An app log always starts again with its last lines. They replace the old
+    // text only when they arrive, so the page does not go empty in between.
+    let replaces = false
 
     const connect = () => {
       if (stopped) return
@@ -44,8 +46,7 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
       const params = new URLSearchParams({ source, format: "json", cursor: String(cursor.current) })
       socket = new WebSocket(`${protocol}//${window.location.host}/api/deployments/${encodeURIComponent(deploymentID)}/logs/live?${params}`)
       socket.onopen = () => {
-        if (source === "container" && connectedOnce) setText("")
-        connectedOnce = true
+        replaces = source === "container"
         attempts = 0
         setError("")
         setConnection("connected")
@@ -61,7 +62,11 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
         }
         if (message.t === "chunk") {
           if (typeof message.end === "number") cursor.current = message.end
-          if (message.d) setText((current) => (current + message.d).slice(-maxBufferedCharacters))
+          if (message.d) {
+            const before = replaces
+            replaces = false
+            setText((current) => ((before ? "" : current) + message.d).slice(-maxBufferedCharacters))
+          }
         } else if (message.t === "resync") {
           cursor.current = 0
           setText("")
@@ -99,5 +104,9 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
     }
   }, [deploymentID, enabled, source])
 
-  return { text, connection: enabled ? connection : "idle" as ConnectionState, error, clear: () => setText("") }
+  const state = enabled ? connection : "idle"
+  /** One line that says if new text can come. */
+  const note = { idle: "Waiting", connecting: "Connecting", connected: "Live", reconnecting: "Connection lost. Trying again.", ended: "Finished", error }[state]
+
+  return { text, connection: state, note, error, clear: () => setText("") }
 }

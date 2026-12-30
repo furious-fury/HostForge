@@ -12,6 +12,12 @@ export function formatMemory(bytes: number) {
   return bytes >= gibibyte ? formatGigabytes(bytes) : `${Math.round(bytes / 1024 ** 2)} MB`
 }
 
+/** "3.2 KB/s" */
+export function formatRate(bytesPerSecond: number) {
+  const [value, unit] = bytesPerSecond >= 1024 ** 2 ? [bytesPerSecond / 1024 ** 2, "MB/s"] : bytesPerSecond >= 1024 ? [bytesPerSecond / 1024, "KB/s"] : [bytesPerSecond, "B/s"]
+  return `${unit === "B/s" || value >= 10 ? Math.round(value) : value.toFixed(1)} ${unit}`
+}
+
 /** "48s" or "2m 05s", for work that runs now. */
 export function elapsedTime(milliseconds: number) {
   const seconds = Math.max(0, Math.floor(milliseconds / 1000))

@@ -46,7 +46,8 @@ export function Meter({ label, percent, value: text, selected = false, onSelect 
   )
 }
 
-type HistoryPoint = { label: string; value: number }
+/** A point without a value is a time without data. That is not zero. */
+export type HistoryPoint = { label: string; value?: number }
 
 type HistoryProps = {
   /** Says what the chart shows and its main point, for people who cannot see it. */
@@ -77,9 +78,9 @@ export function History({ description, points, max, unit = "", highlight, axis }
       <div className="min-w-0 flex-1">
         <div role="img" aria-label={description} className="flex gap-px sm:gap-0.5" style={{ height }}>
           {points.map((point, index) => {
-            const blocks = point.value > 0 ? Math.min(historyBlocks, Math.max(1, Math.round((point.value / max) * historyBlocks))) : 0
+            const blocks = point.value ? Math.min(historyBlocks, Math.max(1, Math.round((point.value / max) * historyBlocks))) : 0
             return (
-              <span key={point.label} title={`${point.label}: ${point.value}${unit}`} className="relative flex-1 text-muted blocks-column">
+              <span key={point.label} title={`${point.label}: ${point.value === undefined ? "no data" : `${point.value}${unit}`}`} className={cn("relative flex-1", point.value !== undefined && "text-muted blocks-column")}>
                 <span className={cn("absolute inset-x-0 bottom-0 blocks-column", index === highlight ? "text-accent-mark" : "text-foreground")} style={{ height: blocks * blockHeight }} />
               </span>
             )

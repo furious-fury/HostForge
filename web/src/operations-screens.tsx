@@ -1,24 +1,17 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { APIError, api, queryKeys, type DNSGuidanceDTO } from "@/api"
 import {
   ActivityIcon,
   ArrowSquareOutIcon,
   BracketsCurlyIcon,
-  CpuIcon,
   DownloadSimpleIcon,
   GlobeIcon,
-  HardDrivesIcon,
   KeyIcon,
-  MagnifyingGlassIcon,
-  MemoryIcon,
-  PauseIcon,
   PencilSimpleIcon,
-  PlayIcon,
   PlusIcon,
   TrashIcon,
   UploadSimpleIcon,
-  WifiHighIcon,
 } from "@/components/icons"
 
 import { AppSelect } from "@/components/app-select"
@@ -30,10 +23,7 @@ import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
-import "@/operations.css"
 import { useToast } from "@/toast-provider"
-import { useDeploymentLogStream } from "@/use-deployment-log-stream"
-import { formatRuntimeLogLine } from "@/runtime-log-format"
 import { envExample, MAX_ENV_FILE_BYTES, parseEnvFile, type EnvFileEntry } from "@/env-file"
 
 /** Links from the rebuilt pages say which environment they mean. */
@@ -50,95 +40,7 @@ function Panel({ title, subtitle, action, children, className = "" }: { title: s
   return <section className={`overflow-hidden rounded-xl border bg-card ${className}`}><header className="flex min-h-14 items-center gap-4 border-b bg-muted/75 px-5 py-3"><div><h2 className="text-sm font-semibold tracking-tight">{title}</h2>{subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}</div>{action && <div className="ml-auto">{action}</div>}</header>{children}</section>
 }
 
-export function ServiceLogs({ applicationID, service }: { applicationID: string; service: string }) {
-  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
-  const [streaming, setStreaming] = useState(true)
-  const [query, setQuery] = useState("")
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  const serviceQuery = useQuery({ queryKey: queryKeys.service(service), queryFn: ({ signal }) => api.service(service, signal) })
-  const environments = applicationQuery.data?.environments || []
-  const environment = environments.find((item) => item.name === environmentName) || environments[0]
-  const binding = serviceQuery.data?.bindings.find((item) => item.environment_id === environment?.id)
-  const deploymentID = binding?.active_deployment_id || ""
-  const stream = useDeploymentLogStream(deploymentID, streaming && Boolean(deploymentID), "container")
-  const logViewport = useRef<HTMLDivElement>(null)
-  const text = stream.text
-  const connection = stream.connection
-  const stackKind = serviceQuery.data?.service.stack_kind || ""
-  const staticRuntime = stackKind === "staticfile" || stackKind === "node_vite" || stackKind === "node_cra" || stackKind === "node_astro"
-  const lines = text.split(/\r?\n/).filter(Boolean).map(formatRuntimeLogLine).filter((line) => line.toLowerCase().includes(query.toLowerCase()))
-  useLayoutEffect(() => {
-    if (!streaming || query || !logViewport.current) return
-    logViewport.current.scrollTop = logViewport.current.scrollHeight
-  }, [text, streaming, query])
-  const base = "/projects/" + applicationID + "/services/" + service
-  function download() {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }))
-    const anchor = document.createElement("a")
-    anchor.href = url
-    anchor.download = service + "-" + (environment?.slug || "runtime") + ".log"
-    anchor.click()
-    URL.revokeObjectURL(url)
-  }
-
-  if (applicationQuery.isPending || serviceQuery.isPending) return <OperationLoading />
-  if (applicationQuery.isError || serviceQuery.isError) return <OperationError title="Runtime logs could not be loaded" retry={() => { applicationQuery.refetch(); serviceQuery.refetch() }} />
-
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9"><PageHeader title="Runtime logs" description="Live stdout and stderr from the active container." back={{ label: "Service overview", href: base }}><AppSelect aria-label="Runtime log environment" options={environments.map((item) => item.name)} value={environment?.name || environmentName} onValueChange={(value) => { setEnvironmentName(value); stream.clear() }} className="h-9 w-36 bg-card text-xs" /><Button variant="outline" disabled={!text} onClick={download}><DownloadSimpleIcon />Download</Button><Button disabled={!deploymentID} onClick={() => setStreaming((current) => !current)}>{streaming ? <PauseIcon /> : <PlayIcon />}{streaming ? "Pause stream" : "Resume stream"}</Button></PageHeader><ServiceTabs active="Logs" serviceID={service} applicationID={applicationID} />
-    {!deploymentID ? <StateCard title="No active container" description="Deploy this environment before opening runtime logs." /> : <section className="overflow-hidden rounded-xl border bg-card"><header className="flex flex-col gap-3 border-b bg-muted/75 p-4 sm:flex-row sm:items-center"><span className="flex items-center gap-2 text-xs font-semibold"><span className={`size-2 rounded-full ${connection === "connected" ? "bg-emerald-500" : connection === "error" ? "bg-red-500" : "animate-pulse bg-amber-500"}`} />{streaming ? connection : "paused"}</span><label className="relative sm:ml-auto sm:w-72"><MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={14} /><Input value={query} onChange={(event) => setQuery(event.target.value)} className="h-9 w-full bg-card pl-9 text-xs" placeholder="Search buffered logs" /></label><Button variant="outline" size="sm" onClick={stream.clear}>Clear buffer</Button></header>{staticRuntime && <p className="border-b bg-sky-500/5 px-4 py-2.5 text-[11px] leading-5 text-muted-foreground">This production build is served as static assets. Runtime output therefore shows HTTP access activity from the container web server, not Vite development-server or browser console logs.</p>}{stream.error && <p role="alert" className="border-b bg-destructive/5 px-4 py-2 text-xs text-destructive">{stream.error}</p>}<div ref={logViewport} className="hf-runtime-log" role="log" aria-label="Runtime log output">{lines.length ? lines.map((line, index) => <div key={index} className="hf-runtime-log-line"><span aria-hidden="true" className="select-none text-right font-mono text-[10px] text-neutral-500">{index + 1}</span><code className="whitespace-pre-wrap break-words font-mono text-xs leading-5 text-neutral-200">{line}</code></div>) : <p className="p-5 font-mono text-xs text-neutral-500">{connection === "connected" ? "Waiting for container output..." : connection === "error" ? "Runtime stream unavailable." : "Connecting to the runtime stream..."}</p>}</div><footer className="border-t bg-muted/30 px-4 py-2.5 text-[10px] text-muted-foreground">{lines.length} visible lines / buffer capped at 1 MB</footer></section>}
-  </main>
-}
-
-export function ServiceMetrics({ applicationID, service }: { applicationID: string; service: string }) {
-  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
-  const [range, setRange] = useState("1 hour")
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  const environments = applicationQuery.data?.environments || []
-  const environment = environments.find((item) => item.name === environmentName) || environments[0]
-  const points = range === "15 minutes" ? 90 : range === "2 hours" ? 720 : 360
-  const metricsQuery = useQuery({ queryKey: queryKeys.serviceMetrics(service, environment?.id || "", points), queryFn: ({ signal }) => api.serviceMetrics(service, environment.id, points, signal), enabled: Boolean(environment), refetchInterval: 10000, retry: false })
-  const base = "/projects/" + applicationID + "/services/" + service
-  if (applicationQuery.isPending) return <OperationLoading />
-  if (applicationQuery.isError) return <OperationError title="Service metrics could not be loaded" retry={() => applicationQuery.refetch()} />
-  if (!environment) return <main className="mx-auto w-full max-w-[1600px] px-4 py-12"><StateCard title="No environments available" description="Create an environment before collecting service metrics." /></main>
-  if (metricsQuery.isPending) return <OperationLoading />
-  if (metricsQuery.isError) return <OperationError title="Service metrics unavailable" retry={() => metricsQuery.refetch()} />
-  if (!metricsQuery.data.supported) return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9"><PageHeader title="Metrics" description="Container resource samples for this service." back={{ label: "Service overview", href: base }}><AppSelect options={environments.map((item) => item.name)} value={environment?.name || environmentName} onValueChange={setEnvironmentName} /></PageHeader><ServiceTabs active="Metrics" serviceID={service} applicationID={applicationID} /><StateCard title="No active container" description={metricsQuery.data.error_code || "Deploy this environment before collecting service metrics."} /></main>
-  const samples = metricsQuery.data.samples
-  const current = metricsQuery.data.sample || samples[samples.length - 1]
-  const rx = metricRates(samples, "network_rx_bytes")
-  const tx = metricRates(samples, "network_tx_bytes")
-  const sampleTime = current?.sampled_at ? new Date(current.sampled_at).toLocaleTimeString() : "No sample"
-  const times = samples.map((item) => item.sampled_at)
-  return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9"><PageHeader title="Metrics" description="Persisted Docker resource samples for the active container." back={{ label: "Service overview", href: base }}><AppSelect aria-label="Metric time range" options={["15 minutes", "1 hour", "2 hours"]} value={range} onValueChange={setRange} className="h-9 w-32 bg-card text-xs" /><AppSelect aria-label="Metric environment" options={environments.map((item) => item.name)} value={environment?.name || environmentName} onValueChange={setEnvironmentName} className="h-9 w-36 bg-card text-xs" /><Button variant="outline" onClick={() => metricsQuery.refetch()} disabled={metricsQuery.isFetching}><ActivityIcon />{metricsQuery.isFetching ? "Refreshing" : "Refresh"}</Button></PageHeader><ServiceTabs active="Metrics" serviceID={service} applicationID={applicationID} />
-    {metricsQuery.data.stale && <div role="status" className="mb-5 rounded-xl border bg-muted/40 p-4 text-xs text-muted-foreground">{metricsQuery.data.stale_reason === "service_stopped" ? "The service is stopped. Showing the last persisted samples." : "Metric collection is delayed. Showing the most recent persisted samples."}</div>}
-    {!current ? <StateCard title="Metric collector is warming up" description={`The server samples active containers every ${metricsQuery.data.sample_interval_seconds || 10} seconds.`} /> : <>
-      <section className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl border bg-card lg:grid-cols-4">{[{ label: "CPU", value: current.cpu_percent.toFixed(1) + "%", icon: CpuIcon }, { label: "Memory", value: formatBytes(current.memory_bytes), icon: MemoryIcon }, { label: "Network ingress", value: formatRate(rx[rx.length - 1] || 0), icon: WifiHighIcon }, { label: "Network egress", value: formatRate(tx[tx.length - 1] || 0), icon: HardDrivesIcon }].map((item) => { const Icon = item.icon; return <article key={item.label} className="hf-operation-summary"><div className="flex justify-between"><p className="text-xs text-muted-foreground">{item.label}</p><Icon size={16} /></div><p className="mt-4 text-2xl font-semibold">{item.value}</p><p className="mt-1 text-[11px] text-muted-foreground">Sampled {sampleTime}</p></article> })}</section>
-      <div className="grid gap-5 lg:grid-cols-2"><MetricChart title="CPU usage" subtitle="Percentage across available cores" value={current.cpu_percent.toFixed(1) + "%"} data={samples.map((item) => item.cpu_percent)} times={times} /><MetricChart title="Memory usage" subtitle="Container working-set megabytes" value={formatBytes(current.memory_bytes)} data={samples.map((item) => item.memory_bytes / 1024 / 1024)} times={times} /><MetricChart title="Network ingress" subtitle="Megabytes per second between samples" value={formatRate(rx[rx.length - 1] || 0)} data={rx} times={times.slice(1)} /><MetricChart title="Network egress" subtitle="Megabytes per second between samples" value={formatRate(tx[tx.length - 1] || 0)} data={tx} times={times.slice(1)} /></div>
-    </>}
-  </main>
-}
-
-function metricRates(samples: Array<{ sampled_at: string; network_rx_bytes: number; network_tx_bytes: number }>, field: "network_rx_bytes" | "network_tx_bytes") {
-  return samples.slice(1).map((item, index) => {
-    const previous = samples[index]
-    const seconds = Math.max(1, (new Date(item.sampled_at).getTime() - new Date(previous.sampled_at).getTime()) / 1000)
-    return Math.max(0, item[field] - previous[field]) / seconds / 1024 / 1024
-  })
-}
-function formatBytes(value: number) { return value >= 1024 ** 3 ? (value / 1024 ** 3).toFixed(2) + " GB" : (value / 1024 ** 2).toFixed(1) + " MB" }
-function formatRate(value: number) { return value.toFixed(2) + " MB/s" }
 function StateCard({ title, description, retry }: { title: string; description: string; retry?: () => unknown }) { return <div className="rounded-xl border bg-card p-10 text-center"><ActivityIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">{title}</p><p className="mt-1 text-xs text-muted-foreground">{description}</p>{retry && <Button className="mt-4" variant="outline" onClick={retry}>Retry</Button>}</div> }
-
-function MetricChart({ title, subtitle, value, data, times }: { title: string; subtitle: string; value: string; data: number[]; times: string[] }) {
-  const max = Math.max(...data, 1)
-  const first = times[0]
-  const middle = times[Math.floor((times.length - 1) / 2)]
-  const last = times[times.length - 1]
-  return <Panel title={title} subtitle={subtitle} action={<span className="text-xs font-semibold tabular-nums">{value}</span>}><div className="p-5">{data.length ? <><div className="flex h-44 items-end gap-1 border-b border-dashed pb-1">{data.map((point, index) => <div key={index} className="group relative flex-1 rounded-t-sm bg-primary/80 transition-opacity hover:opacity-65" style={{ height: `${Math.max(5, (point / max) * 100)}%` }}><span className="pointer-events-none absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 rounded bg-foreground px-1.5 py-1 text-[9px] text-background group-hover:block">{point.toFixed(2)}</span></div>)}</div><div className="mt-2 flex justify-between text-[9px] text-muted-foreground"><span>{formatMetricTime(first)}</span><span>{formatMetricTime(middle)}</span><span>{formatMetricTime(last)}</span></div></> : <p className="py-16 text-center text-xs text-muted-foreground">Waiting for a second sample to calculate network rate.</p>}</div></Panel>
-}
-
-function formatMetricTime(value?: string) { return value ? new Date(value).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "-" }
 
 export function EnvironmentScreen({ scope, applicationID, service = "" }: { scope: "application" | "service"; applicationID: string; service?: string }) {
   const queryClient = useQueryClient()

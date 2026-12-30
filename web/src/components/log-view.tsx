@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { ArrowDownIcon, CopyIcon, DownloadSimpleIcon, TextAlignLeftIcon } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
@@ -14,9 +14,11 @@ type LogViewProps = {
   fileName: string
   /** Shown when there are no lines at all. */
   empty: string
+  /** More buttons, before the others. */
+  actions?: ReactNode
 }
 
-export function LogView({ label, lines, fileName, empty }: LogViewProps) {
+export function LogView({ label, lines, fileName, empty, actions }: LogViewProps) {
   const [search, setSearch] = useState("")
   const [wrap, setWrap] = useState(false)
   const [following, setFollowing] = useState(true)
@@ -56,6 +58,7 @@ export function LogView({ label, lines, fileName, empty }: LogViewProps) {
     <div>
       <div className="flex flex-wrap items-center gap-2 border-b p-2">
         <Input type="search" aria-label={`Search ${label}`} placeholder="Search" value={search} onChange={(event) => setSearch(event.target.value)} className="min-w-0 flex-1 basis-40" />
+        {actions}
         <Button variant="ghost" aria-pressed={wrap} onClick={() => setWrap(!wrap)} className="px-3 aria-pressed:bg-tray"><TextAlignLeftIcon />Wrap</Button>
         {/* Browsers allow copying only over HTTPS or on localhost. */}
         {window.isSecureContext && <Button variant="ghost" onClick={copy} className="px-3"><CopyIcon /><span aria-live="polite">{copied ? "Copied" : "Copy"}</span></Button>}
