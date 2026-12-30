@@ -4,14 +4,6 @@ import reactHooks from "eslint-plugin-react-hooks"
 import reactRefresh from "eslint-plugin-react-refresh"
 import tseslint from "typescript-eslint"
 
-// Screens from before docs/design-system.md. A file leaves this list when its
-// screen is rebuilt. Do not add a file.
-const oldScreens = [
-  "src/app-error-boundary.tsx",
-  "src/applications-app.tsx",
-  "src/protected-route.tsx",
-]
-
 const hues = "slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose"
 
 const designRules = [
@@ -53,13 +45,9 @@ export default tseslint.config(
   {
     // docs/design-system.md, section 11.
     files: ["src/**/*.tsx"],
-    ignores: ["**/*.test.tsx", ...oldScreens],
+    ignores: ["**/*.test.tsx"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        ...designRules,
-        { selector: "JSXOpeningElement[name.name='Button'] JSXAttribute[name.name='size'][value.value=/^(?:sm|lg)$/]", message: "New screens use the default button size." },
-      ],
+      "no-restricted-syntax": ["error", ...designRules],
     },
   },
 )

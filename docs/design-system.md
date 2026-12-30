@@ -5,7 +5,7 @@ If a screen needs something that is not here, add it here first, then use it.
 
 The screens themselves are listed in [ui-revamp-plan.md](ui-revamp-plan.md).
 
-Status: the tokens, themes and shared parts are in `web/`. Old screens use the new colours and fonts, but keep their old layouts until they are rebuilt.
+Status: the tokens, themes and shared parts are in `web/`. Every screen uses them.
 
 To see every part, run the UI and open `/dev/parts`.
 
@@ -167,6 +167,7 @@ They are in `web/src/components`.
 | **Empty state** | One sentence on what goes here, and the button that adds the first one. |
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |
 | **Load error** | What could not load, a Retry button, and the request ID to copy when there is one. |
+| **Message page** | A whole page with one message, for when the menu cannot be shown: the server does not answer, or the page stopped working. It says if apps are affected, and has the button that helps. |
 | **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
 | **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every project, service and setting. |
 
@@ -245,7 +246,7 @@ These are in `web/`:
 
 - **One file for all tokens:** `web/src/index.css`.
 - **A parts page** at `/dev/parts`, in development only, that shows every part in every state.
-- **A lint rule** in `web/eslint.config.js` that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
+- **A lint rule** in `web/eslint.config.js` that fails on palette classes, raw colours, and text sizes outside the five. It has no exceptions.
 - **A test**, `web/src/tokens.test.ts`, that runs the first three accent checks on every accent. It also checks that pills are readable and stand out from a card, a tray and the menu. The fourth check is yours.
 
 A screen is ready when the checklist at the end of [ui-revamp-plan.md](ui-revamp-plan.md#ready-checklist) passes.

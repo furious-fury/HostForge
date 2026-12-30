@@ -4,7 +4,7 @@ import { Link, Navigate, useLocation } from "react-router-dom"
 import { api, queryKeys } from "@/api"
 import { Button } from "@/components/ui/button"
 import { AppShell } from "@/app-shell"
-import { Page } from "@/components/page"
+import { Page, PageLoading } from "@/components/page"
 import { EmptyState } from "@/components/states"
 import { Tray } from "@/components/tray"
 import { oldProjectPages, type ServicePlace } from "@/lib/links"
@@ -70,10 +70,6 @@ const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => 
 const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
 const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
 const SettingsScreen = lazy(() => loadSettings().then((module) => ({ default: module.SettingsScreen })))
-
-function ScreenLoading() {
-  return <main className="mx-auto w-full max-w-[1600px] animate-pulse px-4 py-7 sm:px-6 lg:px-8 lg:py-9" aria-busy="true" aria-label="Loading page"><div className="mb-7 h-8 w-52 rounded-md bg-muted" /><div className="h-72 rounded-xl border bg-card" /></main>
-}
 
 function NotFoundScreen() {
   return (
@@ -164,7 +160,7 @@ export default function ApplicationsApp() {
 
   return (
     <AppShell>
-      <Suspense fallback={<ScreenLoading />}>
+      <Suspense fallback={<PageLoading />}>
         {screenAt(path) ?? <NotFoundScreen />}
       </Suspense>
     </AppShell>

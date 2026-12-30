@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react"
 import { Navigate, useLocation } from "react-router-dom"
 
+import { PageLoading } from "@/components/page"
 import { ProtectedRoute } from "@/protected-route"
 
 const ApplicationsApp = lazy(() => import("@/applications-app"))
@@ -9,10 +10,6 @@ const SetupScreen = lazy(() => import("@/setup-screen").then((module) => ({ defa
 
 // Vite drops this import from a build, so the page never ships.
 const PartsPage = import.meta.env.DEV ? lazy(() => import("@/parts-page").then((module) => ({ default: module.PartsPage }))) : null
-
-function RouteLoading() {
-  return <main className="min-h-svh bg-background p-6 text-foreground" aria-busy="true" aria-label="Loading page"><div className="mx-auto max-w-[1600px] animate-pulse"><div className="mb-8 h-8 w-48 rounded-md bg-muted" /><div className="h-64 rounded-xl border bg-card" /></div></main>
-}
 
 export default function AppRouter() {
   const { pathname, search, hash } = useLocation()
@@ -25,10 +22,10 @@ export default function AppRouter() {
   const oldPath = pathname.match(/^\/applications(\/.*)?$/)
   if (oldPath) return <Navigate replace to={{ pathname: "/projects" + (oldPath[1] || ""), search, hash }} />
 
-  if (PartsPage && pathname === "/dev/parts") return <Suspense fallback={<RouteLoading />}><PartsPage /></Suspense>
+  if (PartsPage && pathname === "/dev/parts") return <Suspense fallback={<PageLoading />}><PartsPage /></Suspense>
 
-  if (pathname === "/login") return <Suspense fallback={<RouteLoading />}><SignInScreen /></Suspense>
-  if (pathname === "/setup") return <ProtectedRoute><Suspense fallback={<RouteLoading />}><SetupScreen /></Suspense></ProtectedRoute>
+  if (pathname === "/login") return <Suspense fallback={<PageLoading />}><SignInScreen /></Suspense>
+  if (pathname === "/setup") return <ProtectedRoute><Suspense fallback={<PageLoading />}><SetupScreen /></Suspense></ProtectedRoute>
 
-  return <ProtectedRoute><Suspense fallback={<RouteLoading />}><ApplicationsApp /></Suspense></ProtectedRoute>
+  return <ProtectedRoute><Suspense fallback={<PageLoading />}><ApplicationsApp /></Suspense></ProtectedRoute>
 }

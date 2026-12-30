@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { act, render, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 
@@ -46,5 +47,14 @@ describe("ProtectedRoute", () => {
     expect(await screen.findByText("Protected content")).toBeInTheDocument()
     act(() => window.dispatchEvent(new Event(unauthorizedEvent)))
     expect(await screen.findByTestId("location")).toHaveTextContent("/login?returnTo=%2Fdeployments%2Fdeploy-1")
+  })
+
+  it("says when the server does not answer, and tries again", async () => {
+    const session = vi.spyOn(api, "session").mockRejectedValue(new TypeError("Failed to fetch"))
+    renderProtected("/")
+    expect(await screen.findByRole("heading", { name: "HostForge does not answer" })).toBeInTheDocument()
+    session.mockResolvedValue({ authenticated: true })
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }))
+    expect(await screen.findByText("Protected content")).toBeInTheDocument()
   })
 })

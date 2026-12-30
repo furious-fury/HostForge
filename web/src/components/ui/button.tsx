@@ -27,10 +27,6 @@ const buttonVariants = cva(
       size: {
         default: "h-(--control) px-4",
         icon: "size-(--control)",
-        /** Old screens only. New screens use the default size. */
-        sm: "h-8 px-3 text-small",
-        /** Old screens only. New screens use the default size. */
-        lg: "h-10 px-6",
       },
     },
     defaultVariants: {
