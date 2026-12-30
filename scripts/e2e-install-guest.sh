@@ -4,7 +4,6 @@
 set -euo pipefail
 
 E2E=/srv/e2e
-SECRET_FILE=/root/e2e-admin-secret
 ENV_FILE=/etc/hostforge/hostforge.env
 
 fail() {
@@ -57,28 +56,24 @@ WantedBy=multi-user.target
 UNIT
   systemctl daemon-reload
   systemctl enable --now e2e-public-ip.service
-  head -c 18 /dev/urandom | base64 >"${SECRET_FILE}"
 }
 
-# install_hostforge runs the documented command on a terminal and types the
-# admin secret when asked. Any other question, or a long silence, fails. With
-# settings kept from an earlier install, the secret must not be asked for.
+# install_hostforge runs the documented command on a terminal. Any question, or
+# a long silence, fails. Only a release from before the sign-in links may ask
+# for an admin secret.
 install_hostforge() {
-  local command kept=no
-  [[ -f "${ENV_FILE}" ]] && kept=yes
+  local command
   case "$1" in
     source) command="cat ${E2E}/bootstrap.sh | sudo bash -s -- --from-source" ;;
     release) command="curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash" ;;
     *) fail "unknown install mode $1" ;;
   esac
-  python3 - "${command}" "${SECRET_FILE}" "${kept}" <<'PYTHON'
-import os, pty, re, select, sys
+  # In an `if`, a failure here would not stop the function by itself.
+  python3 - "${command}" "$1" <<'PYTHON' || return 1
+import os, pty, re, secrets, select, sys
 
-command, secret_file, kept = sys.argv[1:]
-secret = open(secret_file, "rb").read().strip() + b"\n"
-answers = [b"Choose HostForge admin login secret", b"Confirm HostForge admin login secret"]
-if kept == "yes":
-    answers = []
+command, mode = sys.argv[1:]
+secret = secrets.token_hex(16).encode() + b"\n"
 
 pid, terminal = pty.fork()
 if pid == 0:
@@ -100,8 +95,7 @@ while True:
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
     recent = (recent + data)[-500:]
-    if answers and re.search(re.escape(answers[0]) + rb"[^\n]*: $", recent):
-        answers.pop(0)
+    if mode == "release" and re.search(rb"(Choose|Confirm) HostForge admin login secret[^\n]*: $", recent):
         os.write(terminal, secret)
         recent = b""
     elif re.search(rb"\([yY]/[nN]\) ?$|\[[yY]/[nN]\] ?$|login secret[^\n]*: $", recent):
@@ -110,9 +104,25 @@ while True:
 status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 if status:
     give_up(f"the installer exited with status {status}")
-if answers:
-    give_up("the installer never asked for the admin secret")
 PYTHON
+  [[ "$1" == release || -x /usr/local/bin/hostforge ]] || fail "there is no hostforge command"
+}
+
+# check_login_link signs in with the link that the command prints.
+check_login_link() {
+  local link code
+  link="$(/usr/local/bin/hostforge login | sed -n 's/^ *\(https:.*\)$/\1/p' | head -n1)"
+  [[ "${link}" == "https://$(env_value HOSTFORGE_BOOTSTRAP_PUBLIC_IP)/login#"* ]] || fail "hostforge login printed no link to this server: ${link}"
+  printf '{"code":"%s"}' "${link##*#}" >/root/e2e-code
+  use_link() { status_of /auth/session -X POST -H 'Content-Type: application/json' --data @/root/e2e-code "$@"; }
+  code="$(use_link --cookie-jar /root/e2e-link-cookies)"
+  [[ "${code}" == 200 ]] || fail "the sign-in link got status ${code}, want 200"
+  code="$(status_of /api/system/status --cookie /root/e2e-link-cookies)"
+  [[ "${code}" == 200 ]] || fail "the API after the sign-in link got status ${code}, want 200"
+  code="$(use_link)"
+  [[ "${code}" == 401 ]] || fail "the sign-in link worked twice (status ${code}, want 401)"
+  code="$(status_of /api/system/status --cookie /root/e2e-cookies)"
+  [[ "${code}" == 401 ]] || fail "the sign-in link left another browser signed in"
 }
 
 check() {
@@ -139,10 +149,13 @@ check() {
   code="$(status_of /api/system/status)"
   [[ "${code}" == 401 ]] || fail "the API without a session got status ${code}, want 401"
   # The header comes from a file, so the secret stays out of the process list.
-  code="$(sed 's/^/Authorization: Bearer /' "${SECRET_FILE}" | status_of /auth/session -X POST -H @- --cookie-jar /root/e2e-cookies)"
+  code="$(env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' | status_of /auth/session -X POST -H @- --cookie-jar /root/e2e-cookies)"
   [[ "${code}" == 200 ]] || fail "the admin secret got status ${code}, want 200"
   code="$(status_of /api/system/status --cookie /root/e2e-cookies)"
   [[ "${code}" == 200 ]] || fail "the API with a session got status ${code}, want 200"
+  if [[ -x /usr/local/bin/hostforge ]]; then
+    check_login_link
+  fi
 
   [[ "$(stat -c '%U:%G %a' "${ENV_FILE}")" == "root:hostforge 640" ]] || fail "${ENV_FILE} is not private"
   ufw status | grep -q '^Status: active' || fail "the firewall is off"
@@ -210,7 +223,7 @@ problem() {
 check_removed() {
   local path
   for path in /etc/systemd/system/hostforge-server.service /etc/systemd/system/buildkitd.service \
-    /usr/local/bin/hostforge-server /usr/local/bin/railpack /usr/local/bin/buildctl \
+    /usr/local/bin/hostforge-server /usr/local/bin/hostforge /usr/local/bin/railpack /usr/local/bin/buildctl \
     /opt/hostforge; do
     [[ ! -e "${path}" ]] || problem "${path} is still there"
   done

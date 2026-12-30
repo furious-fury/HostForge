@@ -14,7 +14,7 @@ On a fresh Ubuntu 24.04 host, as root:
 curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash
 ```
 
-This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest HostForge release: a checksum-verified prebuilt binary and UI. Nothing is compiled on your server, so it needs neither the Go nor the Node toolchain. You are prompted once for an admin login secret.
+This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest HostForge release: a checksum-verified prebuilt binary and UI. Nothing is compiled on your server, so it needs neither the Go nor the Node toolchain. It asks no questions. At the end it prints a link that signs you in once. Run `sudo hostforge login` for a new link.
 
 Pin a specific release instead of the latest:
 
