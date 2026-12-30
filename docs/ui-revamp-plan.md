@@ -80,7 +80,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/:svc/domains` | 18 Domains | `.../domains` |
 | `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
-| `/observability` | 22 Observability | same |
+| `/observability`, `/observability/deploys`, `/observability/requests` | 22 Observability | same |
 | `/settings/address`, `/settings/github`, `/settings/general` | 23 Settings | `/settings` |
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
@@ -471,7 +471,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - **Requests:** requests to HostForge itself. Call them "HostForge requests", so nobody reads them as visits to their apps.
 - Time range and filters in the page address.
 
-**Phone:** works. **Server:** ready. Visits to apps need G4.
+**Phone:** works. **Server:** ready. It saves the use of the server once a minute and keeps it for 30 days. It does the same for the number of requests and their response time. Of the requests themselves it keeps the last 5,000. Visits to apps need G4.
 
 ### 23. Settings
 
@@ -574,7 +574,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G1** | A free sslip.io address for the dashboard, and finishing setup without your own domain | Setup |
 | **G2 (done)** | The commit message on a deployment. The server saves the first line, up to 200 characters | Service, Deployments, Deployment |
 | **G3** | One request that returns everything Overview shows | Overview |
-| **G4** | Visits to your apps. Only requests to HostForge are recorded | Overview, Observability |
+| **G4 (later)** | Visits to your apps. Only requests to HostForge are recorded. See "Later: better analytics per service" | Overview, Observability |
 | **G5** | "Cancelling", and which deploy a waiting one waits for | Deployment |
 | **G6** | The start of a step. Only its end is saved | Deployment |
 | **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
@@ -599,7 +599,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
-8. ▶️ **Activity, Observability and Health** (21, 22, 28). Activity and Health are done.
+8. ✅ **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 
@@ -610,6 +610,14 @@ In step 1, today's screens get the new colours and fonts, but keep their layouts
 Light mode looks like a sketch board: white cards on a white page, with thin lines. The old design had a background texture, and that depth is missing now.
 
 Show a few options first, on real pages, then build one. It does not have to be the old texture. The contrast tests in `web/src/tokens.test.ts` must still pass.
+
+## Later: better analytics per service
+
+Not part of the revamp, and not part of the core product today. It closes G4.
+
+**Wanted:** the Metrics tab of an app also shows its visits, response times (p50, p95 and p99) and failed visits.
+
+**How it can work:** visits go through Caddy and never reach HostForge. Caddy can log each visit, and HostForge can add them up per minute and per app. Save only totals, no visitor addresses or full URLs, and limit the size of the log.
 
 ## After the UI: a better sign-in
 

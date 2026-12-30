@@ -41,6 +41,10 @@ changes, since the API has not yet reached 1.0 stability.
   domains, databases, backups and settings, with what failed and why. Filter it
   by project, service, type, result and date. It replaces the Activity tab of a
   project.
+- **A clearer Observability page.** The history of CPU, memory, disk and network
+  goes back 30 days and survives a restart. Before, it was 30 minutes. The page
+  also shows how long deploys take, how many fail and the slowest step, and the
+  requests to HostForge itself with their response time.
 
 ### Changed
 
@@ -136,6 +140,9 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
+- **Requests count as failed only when HostForge failed.** The numbers also
+  counted the health check of the webhook address, every 20 seconds, and
+  requests that the browser stopped because you left the page.
 - **"Sync routes" repairs a changed route file.** It did nothing when no route
   had changed in HostForge, even if somebody had edited or deleted the Caddy
   file. It now always writes the file and reloads Caddy.

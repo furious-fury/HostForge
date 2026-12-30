@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom"
 import { expect, it, vi } from "vitest"
 
 import { ConfirmationAction } from "@/components/confirmation-action"
+import { History } from "@/components/blocks"
 import { DataTable } from "@/components/data-table"
 import { Field } from "@/components/field"
 import { FolderIcon } from "@/components/icons"
@@ -43,6 +44,13 @@ it("keeps the table roles that the phone layout would remove", () => {
   const table = screen.getByRole("table", { name: "Services" })
   expect(within(table).getByRole("rowheader", { name: "web" })).toBeInTheDocument()
   expect(within(table).getByRole("cell", { name: "Running" })).toBeInTheDocument()
+})
+
+it("draws the background of a chart also where there is no data", () => {
+  render(<History description="CPU" points={[{ label: "10:00" }, { label: "10:01", value: 40 }]} max={100} axis={["10:00", "10:01"]} />)
+
+  expect(screen.getByTitle("10:00: no data")).toHaveClass("blocks-column")
+  expect(screen.getByTitle("10:01: 40")).toHaveClass("blocks-column")
 })
 
 it("searches a log and says when nothing matches", async () => {

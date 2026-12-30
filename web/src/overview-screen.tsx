@@ -126,6 +126,11 @@ function ServerTray({ sample, pending, failed, onRetry }: { sample?: HostSampleD
   const [shown, setShown] = useState<ServerUse>("CPU")
   const samples = history.data?.samples ?? []
   const use = samples.map(serverUse[shown])
+  // After a restart there are few samples. The empty columns before them keep the chart at its full width.
+  const first = Date.parse(samples[0]?.at)
+  const step = (Date.parse(samples.at(-1)?.at ?? "") - first) / (samples.length - 1)
+  const waiting = Math.max(0, historyPoints - samples.length)
+  const time = (index: number) => new Date(first + (index - waiting) * step)
   const names = (Object.keys(serverUse) as ServerUse[]).filter((name) => name !== "Disk" || (sample && rootDisk(sample)))
 
   return (
@@ -144,11 +149,14 @@ function ServerTray({ sample, pending, failed, onRetry }: { sample?: HostSampleD
                 {samples.length > 1 && (
                   <History
                     description={`${shown} use since ${relativeTime(samples[0].at)}. The highest was ${percentText(Math.max(...use))}.`}
-                    points={samples.map(({ at }, index) => ({ label: new Date(at).toLocaleTimeString(), value: Number(use[index].toFixed(2)) }))}
+                    points={[
+                      ...Array.from({ length: waiting }, (_, index) => ({ label: time(index).toLocaleTimeString() })),
+                      ...samples.map(({ at }, index) => ({ label: new Date(at).toLocaleTimeString(), value: Number(use[index].toFixed(2)) })),
+                    ]}
                     max={100}
                     unit="%"
-                    highlight={samples.length - 1}
-                    axis={[relativeTime(samples[0].at), "now"]}
+                    highlight={waiting + samples.length - 1}
+                    axis={[relativeTime(time(0).toISOString()), "now"]}
                   />
                 )}
               </div>

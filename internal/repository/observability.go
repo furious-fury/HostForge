@@ -52,11 +52,13 @@ type HTTPRequestFilter struct {
 	ServiceID     string
 	EnvironmentID string
 	Method        string
-	StatusClass   string
-	DateFrom      string
-	DateTo        string
-	Cursor        int64
-	Limit         int
+	// Path is a part of the path, such as "/hooks".
+	Path        string
+	StatusClass string
+	DateFrom    string
+	DateTo      string
+	Cursor      int64
+	Limit       int
 }
 
 type DeployStepFilter struct {
@@ -76,8 +78,12 @@ type ObservabilitySummary struct {
 
 	HTTPRequestCount int64 `json:"http_request_count"`
 	HTTPErrorCount   int64 `json:"http_error_count"`
-	HTTPDurationP50  int64 `json:"http_duration_p50_ms"`
-	HTTPDurationP95  int64 `json:"http_duration_p95_ms"`
+	// HTTPServerErrorCount is the part of the errors that is the fault of HostForge.
+	HTTPServerErrorCount int64 `json:"http_server_error_count"`
+	// HTTPOldestAt is the oldest request that is still kept, in any window.
+	HTTPOldestAt    string `json:"http_oldest_at,omitempty"`
+	HTTPDurationP50 int64  `json:"http_duration_p50_ms"`
+	HTTPDurationP95 int64  `json:"http_duration_p95_ms"`
 
 	DeployCount       int64 `json:"deploy_count"`
 	DeployFailedCount int64 `json:"deploy_failed_count"`
@@ -307,6 +313,9 @@ FROM http_requests WHERE 1=1`
 	if value := strings.ToUpper(strings.TrimSpace(filter.Method)); value != "" {
 		add("method=?", value)
 	}
+	if value := strings.TrimSpace(filter.Path); value != "" {
+		add("instr(lower(path),lower(?))>0", value)
+	}
 	switch strings.TrimSpace(filter.StatusClass) {
 	case "success":
 		query += " AND status>=200 AND status<400"
@@ -366,6 +375,13 @@ SELECT COUNT(1) FROM http_requests WHERE datetime(started_at) >= datetime('now',
 	if err := s.db.QueryRowContext(ctx, `
 SELECT COUNT(1) FROM http_requests WHERE datetime(started_at) >= datetime('now', ?) AND status >= 400`, cut).Scan(&out.HTTPErrorCount); err != nil {
 		return out, fmt.Errorf("http errors: %w", err)
+	}
+	if err := s.db.QueryRowContext(ctx, `
+SELECT COUNT(1) FROM http_requests WHERE datetime(started_at) >= datetime('now', ?) AND status >= 500`, cut).Scan(&out.HTTPServerErrorCount); err != nil {
+		return out, fmt.Errorf("http server errors: %w", err)
+	}
+	if err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MIN(started_at),'') FROM http_requests`).Scan(&out.HTTPOldestAt); err != nil {
+		return out, fmt.Errorf("oldest http request: %w", err)
 	}
 	durs, err := s.queryInt64Slice(ctx, `
 SELECT duration_ms FROM http_requests WHERE datetime(started_at) >= datetime('now', ?) AND duration_ms >= 0`, cut)

@@ -489,13 +489,39 @@ export type HTTPRequestDTO = {
 export type ObservabilitySummaryDTO = {
   window_hours: number
   http_request_count: number
+  /** Every answer from 400 up. */
   http_error_count: number
+  /** The part of the errors from 500 up, which is the fault of HostForge. */
+  http_server_error_count: number
   http_duration_p50_ms: number
   http_duration_p95_ms: number
-  deploy_count: number
-  deploy_failed_count: number
-  deploy_duration_p50_ms: number
-  deploy_duration_p95_ms: number
+  /** The oldest request that is still kept. */
+  http_oldest_at?: string
+}
+
+/** The average use of the server in one minute. Of a long time, the busiest minutes. */
+export type HostMinuteDTO = {
+  at: string
+  cpu_pct: number
+  memory_pct: number
+  disk_pct: number
+  rx_bps: number
+  tx_bps: number
+}
+
+/** One minute of requests to HostForge. Without requests, there is no time. */
+export type RequestMinuteDTO = { at: string; requests: number; p95_ms: number | null }
+
+export type DeployStepStatsDTO = { step: string; failed: number; typical_ms: number; longest_ms: number }
+
+/** Times are of deploys and steps that worked. */
+export type DeployStatsDTO = {
+  ended: number
+  failed: number
+  typical_ms: number
+  longest_ms: number
+  steps: DeployStepStatsDTO[]
+  times: Array<{ at: string; duration_ms: number }>
 }
 
 export type HostSampleDTO = {
@@ -647,38 +673,13 @@ export type SettingsDTO = {
   platform: { domain: string; configured: boolean; managed_domain_count: number }
 }
 
-export type ObservabilityFilter = {
-  applicationID?: string
-  serviceID?: string
-  environmentID?: string
+export type RequestFilter = {
+  method?: string
+  path?: string
+  statusClass?: "success" | "client_error" | "server_error"
   dateFrom?: string
-  dateTo?: string
   cursor?: string
   limit?: number
-}
-
-export type RequestObservabilityFilter = ObservabilityFilter & {
-  method?: string
-  statusClass?: "success" | "client_error" | "server_error"
-}
-
-export type DeployStepObservabilityFilter = ObservabilityFilter & {
-  status?: string
-}
-
-function observabilityQuery(filters: ObservabilityFilter & { method?: string; statusClass?: string; status?: string }) {
-  const params = new URLSearchParams()
-  if (filters.applicationID) params.set("application_id", filters.applicationID)
-  if (filters.serviceID) params.set("service_id", filters.serviceID)
-  if (filters.environmentID) params.set("environment_id", filters.environmentID)
-  if (filters.method) params.set("method", filters.method)
-  if (filters.statusClass) params.set("status_class", filters.statusClass)
-  if (filters.status) params.set("status", filters.status)
-  if (filters.dateFrom) params.set("date_from", filters.dateFrom)
-  if (filters.dateTo) params.set("date_to", filters.dateTo)
-  if (filters.cursor) params.set("cursor", filters.cursor)
-  if (filters.limit) params.set("limit", String(filters.limit))
-  return params.size ? "?" + params.toString() : ""
 }
 
 export const api = {
@@ -890,14 +891,25 @@ export const api = {
     const payload = await apiRequest<{ supported: boolean; stale?: boolean; stale_reason?: "service_stopped" | "collector_delayed"; error_code?: string; deployment_id?: string; sample?: ServiceMetricDTO; samples: ServiceMetricDTO[] | null; sample_interval_seconds?: number }>("/api/services/" + encodeURIComponent(serviceID) + "/environments/" + encodeURIComponent(environmentID) + "/metrics?points=" + points, { signal })
     return { ...payload, samples: payload.samples ?? [] }
   },
-  observabilitySummary: (signal?: AbortSignal) => apiRequest<{ summary: ObservabilitySummaryDTO; system: unknown }>("/api/observability/summary", { signal }),
-  observabilityRequests: async (filters: RequestObservabilityFilter = {}, signal?: AbortSignal) => {
-    const payload = await apiRequest<{ requests: HTTPRequestDTO[] | null; next_cursor: string }>("/api/observability/requests" + observabilityQuery(filters), { signal })
-    return { ...payload, requests: payload.requests ?? [] }
+  observabilitySummary: (hours: number, signal?: AbortSignal) => apiRequest<{ summary: ObservabilitySummaryDTO }>("/api/observability/summary?hours=" + hours, { signal }),
+  serverHistory: (hours: number, signal?: AbortSignal) => apiRequest<{ supported: boolean; samples: HostMinuteDTO[] }>("/api/observability/server?hours=" + hours, { signal }),
+  requestHistory: (hours: number, signal?: AbortSignal) => apiRequest<{ minutes: RequestMinuteDTO[] }>("/api/observability/request-history?hours=" + hours, { signal }),
+  deployStats: ({ hours, applicationID, serviceID }: { hours: number; applicationID?: string; serviceID?: string }, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ hours: String(hours) })
+    if (applicationID) params.set("application_id", applicationID)
+    if (serviceID) params.set("service_id", serviceID)
+    return apiRequest<{ deploys: DeployStatsDTO }>("/api/observability/deploys?" + params, { signal })
   },
-  observabilityDeploySteps: async (filters: DeployStepObservabilityFilter = {}, signal?: AbortSignal) => {
-    const payload = await apiRequest<{ deploy_steps: DeploymentStepDTO[] | null; next_cursor: string }>("/api/observability/deploy-steps" + observabilityQuery(filters), { signal })
-    return { ...payload, deploy_steps: payload.deploy_steps ?? [] }
+  observabilityRequests: async (filters: RequestFilter = {}, signal?: AbortSignal) => {
+    const params = new URLSearchParams()
+    if (filters.method) params.set("method", filters.method)
+    if (filters.path) params.set("path", filters.path)
+    if (filters.statusClass) params.set("status_class", filters.statusClass)
+    if (filters.dateFrom) params.set("date_from", filters.dateFrom)
+    if (filters.cursor) params.set("cursor", filters.cursor)
+    if (filters.limit) params.set("limit", String(filters.limit))
+    const payload = await apiRequest<{ requests: HTTPRequestDTO[] | null; next_cursor: string }>("/api/observability/requests" + (params.size ? "?" + params : ""), { signal })
+    return { ...payload, requests: payload.requests ?? [] }
   },
   hostSnapshot: (signal?: AbortSignal) => apiRequest<{ supported: boolean; error_code?: string; sample?: HostSampleDTO }>("/api/system/host/snapshot", { signal }),
   hostHistory: async (points = 120, signal?: AbortSignal) => {
@@ -998,13 +1010,10 @@ export const queryKeys = {
   databaseExternalAccess: (instanceID: string) => ["database-external-access", instanceID] as const,
   application: (id: string) => ["applications", id] as const,
   serviceMetrics: (serviceID: string, environmentID: string, points = 120) => ["service-metrics", serviceID, environmentID, points] as const,
-  observabilitySummary: ["observability-summary"] as const,
-  observabilityRequests: (filters: RequestObservabilityFilter = {}) => ["observability-requests", filters] as const,
-  observabilityDeploySteps: (filters: DeployStepObservabilityFilter = {}) => ["observability-deploy-steps", filters] as const,
+  observability: (part: "server" | "deploys" | "summary" | "request-history" | "requests", ...filters: unknown[]) => ["observability", part, ...filters] as const,
   hostSnapshot: ["host-snapshot"] as const,
   hostHistory: (points = 120) => ["host-history", points] as const,
   eventList: (filter: EventFilter) => ["events", filter] as const,
-  events: (applicationID = "", serviceID = "", type = "") => ["events", applicationID, serviceID, type] as const,
   githubApp: ["github-app"] as const,
   githubInstallations: ["github-installations"] as const,
   githubRepositories: (installationID: number) => ["github-repositories", installationID] as const,

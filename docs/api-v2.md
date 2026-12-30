@@ -135,7 +135,10 @@ Domain collection responses include DNS record guidance and optional certificate
 ## Events, observability, and metrics
 
 - `GET /api/events` lists what happened, newest first. Filters: `application_id`, `service_id`, `type`, `date_from`, `date_to`, `group` (`projects`, `domains`, `databases`, `backups` or `settings`) and `result` (`ok` or `failed`). `feed=activity` leaves out deployments and database work that only waits. `cursor` opens the next page.
-- `GET /api/observability/summary`
+- `GET /api/observability/summary?hours=24`: requests to HostForge, up to 720 hours
+- `GET /api/observability/server?hours=24`: CPU, memory, disk and network history of the server, one number per minute, kept for 30 days
+- `GET /api/observability/request-history?hours=24`: requests to HostForge per minute and their p95 time, kept for 30 days
+- `GET /api/observability/deploys?hours=24`: how many deploys ended and failed, and how long they and their steps took. Filters: `application_id` and `service_id`
 - `GET /api/observability/requests`
 - `GET /api/observability/deploy-steps`
 - `GET /api/services/:serviceID/environments/:environmentID/metrics?points=360`

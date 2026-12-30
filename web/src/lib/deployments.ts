@@ -1,4 +1,4 @@
-import type { DeploymentDTO, DeploymentStepDTO } from "@/api"
+import type { DeploymentDTO, DeploymentStepDTO, DeployStepStatsDTO } from "@/api"
 import type { LogLine } from "@/components/log-view"
 import type { Step } from "@/components/steps"
 import type { Tone } from "@/components/status"
@@ -54,6 +54,16 @@ function currentStep(records: readonly DeploymentStepDTO[]) {
   const failed = records.find((record) => record.status === "failed" && stepOf(record) >= 0)
   if (failed) return stepOf(failed)
   return stepsOnScreen.reduce((next, { end }, index) => records.some((record) => record.step === end && record.status === "ok") ? index + 1 : next, 0)
+}
+
+/** The records of the server, in the steps on screen. A step that never ran has no row. */
+export function stepStats(records: readonly DeployStepStatsDTO[]) {
+  return stepsOnScreen.flatMap(({ label, records: names, end }) => {
+    const own = records.filter(({ step }) => names.includes(step))
+    if (!own.length) return []
+    const main = own.find(({ step }) => step === end)
+    return [{ label, typical: main?.typical_ms ?? 0, longest: main?.longest_ms ?? 0, failed: own.reduce((sum, { failed }) => sum + failed, 0) }]
+  })
 }
 
 /**

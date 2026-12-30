@@ -98,6 +98,9 @@ function newScreen(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
   if (path === "/databases/new") return <AddDatabaseScreen />
+  if (path === "/observability") return <ObservabilityScreen tab="Server" />
+  if (path === "/observability/deploys") return <ObservabilityScreen tab="Deploys" />
+  if (path === "/observability/requests") return <ObservabilityScreen tab="Requests" />
   if (path === "/activity") return <ActivityScreen />
   if (path === "/health") return <HealthScreen />
   if (path === "/domains") return <DomainsScreen />
@@ -155,12 +158,10 @@ export default function ApplicationsApp() {
     const id = globalThis.setTimeout(warmRoutes, 250)
     return () => globalThis.clearTimeout(id)
   }, [])
-  const observability = path === "/observability"
   const globalSettings = path === "/settings"
 
   // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
   const oldScreen = globalSettings ? <GlobalSettings />
-    : observability ? <ObservabilityScreen />
     : undefined
 
   return (
