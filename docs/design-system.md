@@ -85,6 +85,8 @@ The accent appears in these places only:
 
 It is not used for other buttons, links, body text or a finished state.
 
+**The logo** is an H made of seven blocks on an accent tile, in `BrandMark`. The blocks sit on whole pixels, so draw it for a new size instead of scaling it. Below 24 px the blocks run together: use the joined H of `icons/favicon.svg`. That icon and the website are always lime.
+
 **Adding an accent.** It must pass all four checks in both modes, or it does not go in:
 
 1. `accent-foreground` on `accent` has a contrast of 4.5:1 or more, also with the mouse over the main button, where the accent is at 90%.

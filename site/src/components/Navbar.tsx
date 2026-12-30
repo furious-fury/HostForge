@@ -1,6 +1,7 @@
 import { Link, NavLink } from "react-router-dom";
 
 import { useSiteTheme } from "../hooks/useSiteTheme";
+import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
@@ -13,9 +14,7 @@ export function Navbar() {
   return (
     <header className="relative z-20 flex shrink-0 items-center justify-between border-b border-border bg-bg/95 px-6 py-4 backdrop-blur md:px-12 lg:px-20">
       <Link to="/" className="flex items-center gap-2 font-mono text-lg font-semibold tracking-tight text-text">
-        <span className="text-primary" aria-hidden>
-          ✦
-        </span>
+        <BrandMark />
         <span>HostForge</span>
       </Link>
       <nav className="hidden items-center gap-8 md:flex">

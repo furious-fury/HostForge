@@ -6,6 +6,7 @@ import type { TocItem } from "../lib/mdRender";
 import { DocsSidebar } from "./DocsSidebar";
 import { DocsTOC } from "./DocsTOC";
 import { Prose } from "./Prose";
+import { BrandMark } from "./BrandMark";
 import { ThemeToggle } from "./ThemeToggle";
 
 type DocsLayoutProps = {
@@ -23,9 +24,7 @@ export function DocsLayout({ meta, slug, headings, html }: DocsLayoutProps) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <div className="flex items-center gap-4">
             <Link to="/" className="flex items-center gap-2 font-mono text-lg font-semibold tracking-tight text-text">
-              <span className="text-primary" aria-hidden>
-                ✦
-              </span>
+              <BrandMark />
               HostForge
             </Link>
             <span className="hidden font-mono text-xs font-medium uppercase tracking-wide text-muted sm:inline">
