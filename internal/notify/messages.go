@@ -40,6 +40,7 @@ var deployReasons = map[string]string{
 	"railpack_build_failed":              "The build stopped.",
 	"health_check_failed":                "The app started but did not answer on its health path.",
 	"run_container_failed":               "The app did not start.",
+	"app_storage_failed":                 "The server could not prepare the storage of the app.",
 	"database_binding_variable_conflict": "A database and a variable use the same name.",
 	"low_disk_space":                     "There is not enough free space to build.",
 	"interrupted":                        "HostForge stopped before this deploy ended.",

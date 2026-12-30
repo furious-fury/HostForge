@@ -134,6 +134,14 @@ func (w *problemWatch) checkApps(ctx context.Context, now time.Time) {
 			// Docker did not answer, which says nothing about the app.
 			continue
 		}
+		if runtime.State == docker.AppStopped {
+			// A deploy stops the old version of an app with storage. The deploy
+			// has its own message when it fails.
+			if deploying, err := w.store.ServiceIsDeploying(ctx, target.ServiceID, target.EnvironmentID); err != nil || deploying {
+				app.downSince = time.Time{}
+				continue
+			}
+		}
 		w.checkApp(ctx, target, app, runtime, now)
 	}
 	// An app that was stopped or deleted on purpose starts over.

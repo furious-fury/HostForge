@@ -56,6 +56,8 @@ type RunOptions struct {
 	PidsLimit        int64
 	// MaxLogBytes limits what Docker keeps of the output. 0 is no limit.
 	MaxLogBytes int64
+	// Volumes keep their files when the container goes.
+	Volumes []VolumeMount
 }
 
 // RunContainer creates and starts a container with host->container port mapping.
@@ -124,6 +126,7 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 			},
 			Resources: resources,
 			LogConfig: logLimit(opts.MaxLogBytes),
+			Mounts:    volumeMounts(opts.Volumes),
 			// CapDrop/SecurityOpt/tmpfs mirror the database-gateway hardening
 			// profile (ADR-0002 §14.4). ReadonlyRootfs is deliberately not set
 			// here — arbitrary application images are not safe under it by
@@ -147,6 +150,8 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 		}
 	}
 	if _, err := cli.ContainerStart(ctx, resp.ID, client.ContainerStartOptions{}); err != nil {
+		// Nothing knows this container yet, so nothing else would remove it.
+		_, _ = cli.ContainerRemove(context.WithoutCancel(ctx), resp.ID, client.ContainerRemoveOptions{Force: true})
 		return "", fmt.Errorf("start container %s: %w", shortID(resp.ID), err)
 	}
 	return resp.ID, nil

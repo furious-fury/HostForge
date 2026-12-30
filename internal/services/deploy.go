@@ -347,7 +347,26 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
 		return DeployResult{}, e
 	}
-	containerID, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, hostPortValue, extraEnv)
+	volumes, err := prepareAppStorage(ctx, store, dockerClient, job)
+	resumeOld := func() {}
+	if err == nil {
+		resumeOld, err = pauseForStorage(ctx, log, store, dockerClient, job, volumes)
+	}
+	if err != nil {
+		e := ErrCode("app_storage_failed", err)
+		markFailed(e)
+		_, _ = fmt.Fprintf(combinedOut, "hostforge: could not prepare the storage: %v\n", err)
+		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
+		return DeployResult{}, e
+	}
+	// Every way to fail from here on removes the new container first, so the
+	// two versions never have the files at the same time.
+	defer func() {
+		if err != nil {
+			resumeOld()
+		}
+	}()
+	containerID, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, hostPortValue, extraEnv, volumes)
 	if err != nil {
 		e := ErrCode("run_container_failed", err)
 		markFailed(e)
@@ -363,6 +382,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		Status:            "RUNNING",
 	})
 	if err != nil {
+		_ = docker.StopAndRemove(context.WithoutCancel(ctx), dockerClient, containerID)
 		e := ErrCode("container_attach_failed", err)
 		markFailed(e)
 		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
@@ -472,7 +492,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 
 // runApplicationContainer starts the new container of an app with the limits
 // that Settings has now.
-func runApplicationContainer(ctx context.Context, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, hostPort int, env []string) (string, error) {
+func runApplicationContainer(ctx context.Context, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, hostPort int, env []string, volumes []docker.VolumeMount) (string, error) {
 	settings, err := ServerSettings(ctx, store, cfg)
 	if err != nil {
 		return "", err
@@ -496,6 +516,7 @@ func runApplicationContainer(ctx context.Context, cfg *config.Config, store *rep
 		CPULimitMillis:   settings.AppCPUMillis,
 		PidsLimit:        cfg.AppContainerPidsLimit,
 		MaxLogBytes:      settings.AppLogBytes,
+		Volumes:          volumes,
 	})
 }
 

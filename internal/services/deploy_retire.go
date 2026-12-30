@@ -63,6 +63,7 @@ func (r *containerRetirer) pass(ctx context.Context, now time.Time) {
 		}
 		return
 	}
+	retired := false
 	due := make(map[string]time.Time, len(candidates))
 	for _, candidate := range candidates {
 		if r.routes.RoutesTo(candidate.HostPort) {
@@ -73,6 +74,7 @@ func (r *containerRetirer) pass(ctx context.Context, now time.Time) {
 			at = now.Add(retireGrace)
 		} else if !now.Before(at) {
 			if removeOwnedDeployContainer(ctx, r.log, r.store, r.docker, candidate) {
+				retired = true
 				continue
 			}
 			at = now.Add(retireRetry)
@@ -80,4 +82,10 @@ func (r *containerRetirer) pass(ctx context.Context, now time.Time) {
 		due[candidate.ContainerRowID] = at
 	}
 	r.due = due
+	if retired {
+		// The old container may have been the last one with a removed folder.
+		if _, err := RemoveDeletedAppVolumes(ctx, r.log, r.store, r.docker); err != nil {
+			r.log.Warn("delete removed app storage failed", "error", err)
+		}
+	}
 }

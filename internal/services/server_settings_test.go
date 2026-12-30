@@ -37,7 +37,7 @@ func TestApplicationContainerGetsTheLimitsFromSettings(t *testing.T) {
 	})
 	run := func() *container.HostConfig {
 		t.Helper()
-		if _, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, 20001, nil); err != nil {
+		if _, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, 20001, nil, nil); err != nil {
 			t.Fatal(err)
 		}
 		return created.HostConfig

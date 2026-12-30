@@ -165,9 +165,10 @@ func (c *Cleaner) clean(ctx context.Context, settings repository.ServerSettings,
 		return err
 	})
 	part(cleanupFolders, func() error {
+		volumes, volumeErr := RemoveDeletedAppVolumes(ctx, c.log, c.store, c.dockerClient)
 		removed, freed, err := c.removeLeftoverFolders(ctx, now.Add(-leftoverAge))
-		result.Folders, result.FreedBytes = removed, result.FreedBytes+freed
-		return err
+		result.Folders, result.FreedBytes = volumes+removed, result.FreedBytes+freed
+		return errors.Join(volumeErr, err)
 	})
 	part(cleanupBuildCache, func() error {
 		freed, err := c.pruneCache(ctx, settings.BuildCacheBytes)

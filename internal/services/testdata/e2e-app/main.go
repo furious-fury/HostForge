@@ -2,7 +2,8 @@
 // with the contents of version.txt, which the tests rewrite between deploys.
 // The version "unhealthy" answers 500, so it starts but fails its health check.
 // A "sleep" query parameter, such as ?sleep=2s, delays the answer. A request to
-// /crash ends the application with exit code 3.
+// /crash ends the application with exit code 3. A POST to /data/note saves its
+// body in that file, and a GET reads it.
 package main
 
 import (
@@ -27,6 +28,16 @@ func main() {
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 		_, _ = io.WriteString(w, version)
+	})
+	http.HandleFunc("GET /data/note", func(w http.ResponseWriter, r *http.Request) { http.ServeFile(w, r, "/data/note") })
+	http.HandleFunc("POST /data/note", func(w http.ResponseWriter, r *http.Request) {
+		note, err := io.ReadAll(r.Body)
+		if err == nil {
+			err = os.WriteFile("/data/note", note, 0o600)
+		}
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+		}
 	})
 	http.HandleFunc("/crash", func(http.ResponseWriter, *http.Request) { os.Exit(3) })
 	log.Fatal(http.ListenAndServe(":"+os.Getenv("PORT"), nil))
