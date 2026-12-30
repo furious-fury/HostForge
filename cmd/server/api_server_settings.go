@@ -18,6 +18,12 @@ const (
 	minAppCPUMillis      = 100
 	minSessionTTLMinutes = 15
 	maxSessionTTLMinutes = 90 * 24 * 60
+	maxCleanupHours      = 31 * 24
+	maxImagesKept        = 1000
+	maxBuildLogDays      = 3650
+	// A build with less cache than this starts from nothing every time.
+	minBuildCacheBytes = 1 << 30
+	minAppLogBytes     = 1 << 20
 )
 
 // handleServerSettingsUpdate saves the values in the request, and leaves the
@@ -71,6 +77,21 @@ func serverSettingsProblems(change repository.ServerSettingsChange, cores int) m
 	}
 	if value := change.SessionTTLMinutes; value != nil && (*value < minSessionTTLMinutes || *value > maxSessionTTLMinutes) {
 		fields["session_ttl_minutes"] = "out_of_range"
+	}
+	if value := change.CleanupHours; value != nil && (*value < 0 || *value > maxCleanupHours) {
+		fields["cleanup_hours"] = "out_of_range"
+	}
+	if value := change.ImagesKept; value != nil && (*value < 1 || *value > maxImagesKept) {
+		fields["images_kept"] = "out_of_range"
+	}
+	if value := change.BuildLogDays; value != nil && (*value < 0 || *value > maxBuildLogDays) {
+		fields["build_log_days"] = "out_of_range"
+	}
+	if value := change.BuildCacheBytes; value != nil && *value < minBuildCacheBytes {
+		fields["build_cache_bytes"] = "too_low"
+	}
+	if value := change.AppLogBytes; value != nil && *value != 0 && *value < minAppLogBytes {
+		fields["app_log_bytes"] = "too_low"
 	}
 	return fields
 }

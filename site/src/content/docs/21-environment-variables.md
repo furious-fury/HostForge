@@ -44,8 +44,10 @@ You change these in **Settings**. The file only gives the first value, and a sav
 |---|---|
 | `HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES` | 10 GB. A deploy does not start with less free space |
 | `HOSTFORGE_DATABASE_MIN_FREE_DISK_BYTES` | 5 GB. The same for a new database, a backup and a restore |
-| `HOSTFORGE_IMAGE_RETENTION_PER_BINDING` | `3` old images kept for each app and environment |
-| `HOSTFORGE_IMAGE_GC_INTERVAL_SECONDS` | `3600`. How often old images are deleted. `0` turns it off |
+| `HOSTFORGE_IMAGE_RETENTION_PER_BINDING` | `3` images kept for each app and environment |
+| `HOSTFORGE_IMAGE_GC_INTERVAL_SECONDS` | `3600`. Seconds between two cleanups, rounded up to hours. `0` turns them off |
+
+The last two are only the first values. After you save them in [Settings > Cleanup](/docs/settings#cleanup), the saved ones win.
 
 ## Copies of the HostForge database
 

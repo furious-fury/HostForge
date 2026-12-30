@@ -58,6 +58,10 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 		s.handleNotifications(w, r, strings.TrimPrefix(rest, "/"))
 		return
 	}
+	if p == "/api/settings/cleanup" {
+		s.handleCleanup(w, r)
+		return
+	}
 	if strings.HasPrefix(p, "/api/settings/actions/") {
 		if r.Method != http.MethodPost {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})

@@ -46,5 +46,5 @@ Open the deployment that worked and choose **Roll back to this version**. HostFo
 ## When a deploy fails
 
 - **Get code.** Check that HostForge may read the repository in [Settings > Git providers](/docs/settings#git-providers).
-- **Build.** The last lines of the log have the reason. Too little free disk also stops here: the build needs 10 GB free.
+- **Build.** The last lines of the log have the reason. Too little free disk also stops here: the build needs 10 GB free. **Settings > Cleanup** frees some.
 - **Start or Health check.** The app crashed or did not answer. Check that it listens on `PORT`, that its variables are there, and that the health check path answers.

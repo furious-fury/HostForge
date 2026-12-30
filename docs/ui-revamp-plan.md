@@ -481,7 +481,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Job:** see and change how HostForge is set up.
 
-One page with five tabs. The link to the documentation is at the top.
+One page with six tabs. The link to the documentation is at the top.
 
 | Tab | Must have |
 |---|---|
@@ -489,6 +489,7 @@ One page with five tabs. The link to the documentation is at the top.
 | Git providers | GitHub: connected or not, accounts, sync, disconnect. Other providers can join later. |
 | Notifications | A card with a logo for each service: Slack, Discord, Telegram and email. Each has its own form. Below, the channels, each with its messages, a test, and why the last message did not arrive. No secret is shown again. |
 | General | Light, dark, system and accent. Editable: memory and CPU for each app and deploys at the same time. The version. No file paths, ports or other values that you cannot change here. |
+| Cleanup | The last cleanup: when, the space it freed, what it removed, the next one, and what failed. A button that cleans up at once. How often, and how much stays: app images, build cache, build logs and app logs. |
 | Access | Your name, and a new password. Your GitHub account, with "Change". The browsers that are signed in, with "Sign out" for each one and for all others. How long you stay signed in. If GitHub does not know this address, what to add there. |
 
 The config file gives a new server its first values. A value that you save on General wins from then on, without a restart.

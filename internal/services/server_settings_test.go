@@ -35,22 +35,25 @@ func TestApplicationContainerGetsTheLimitsFromSettings(t *testing.T) {
 			return dockertest.Response(request, http.StatusOK, `{"Id":"shared","Labels":{"dev.hostforge.managed":"true","dev.hostforge.resource-type":"shared-network"}}`), nil
 		}
 	})
-	run := func() container.Resources {
+	run := func() *container.HostConfig {
 		t.Helper()
 		if _, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, 20001, nil); err != nil {
 			t.Fatal(err)
 		}
-		return created.HostConfig.Resources
+		return created.HostConfig
 	}
 
 	if got := run(); got.Memory != 512<<20 || got.NanoCPUs != 1_000_000_000 {
 		t.Fatalf("limits=%d/%d, want the ones of the config file", got.Memory, got.NanoCPUs)
 	}
-	memory, cpu := int64(2<<30), 0
-	if err := store.SaveServerSettings(ctx, repository.ServerSettingsChange{AppMemoryBytes: &memory, AppCPUMillis: &cpu}); err != nil {
+	if got := run().LogConfig; got.Type != "json-file" || got.Config["max-size"] != "26214400" || got.Config["max-file"] != "4" {
+		t.Fatalf("log=%+v, want 100 MB in 4 files", got)
+	}
+	memory, cpu, logs := int64(2<<30), 0, int64(0)
+	if err := store.SaveServerSettings(ctx, repository.ServerSettingsChange{AppMemoryBytes: &memory, AppCPUMillis: &cpu, AppLogBytes: &logs}); err != nil {
 		t.Fatal(err)
 	}
-	if got := run(); got.Memory != memory || got.NanoCPUs != 0 {
+	if got := run(); got.Memory != memory || got.NanoCPUs != 0 || got.LogConfig.Type != "" {
 		t.Fatalf("limits=%d/%d, want the saved ones", got.Memory, got.NanoCPUs)
 	}
 }

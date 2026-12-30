@@ -102,7 +102,7 @@ function Deployment({ deployment }: { deployment: DeploymentDTO }) {
               ? <LoadError what="the log" onRetry={log.retry} />
               : log.pending
                 ? <LoadingRows label="Loading the log" rows={5} />
-                : <LogView label="deployment log" lines={log.lines} fileName={`${deployment.service_name ?? "deployment"}-${deployment.id.slice(0, 8)}.log`} empty={running ? "The first lines show here when the deploy starts." : "This deploy wrote no log."} />}
+                : <LogView label="deployment log" lines={log.lines} fileName={`${deployment.service_name ?? "deployment"}-${deployment.id.slice(0, 8)}.log`} empty={running ? "The first lines show here when the deploy starts." : "This deploy has no log. Old logs go away in the cleanup."} />}
           </Tray>
         </section>
         <Details deployment={deployment} repository={service.data?.service.repo_url} />

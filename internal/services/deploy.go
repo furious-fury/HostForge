@@ -495,6 +495,7 @@ func runApplicationContainer(ctx context.Context, cfg *config.Config, store *rep
 		MemoryLimitBytes: settings.AppMemoryBytes,
 		CPULimitMillis:   settings.AppCPUMillis,
 		PidsLimit:        cfg.AppContainerPidsLimit,
+		MaxLogBytes:      settings.AppLogBytes,
 	})
 }
 
