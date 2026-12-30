@@ -34,6 +34,7 @@ import (
 	"github.com/furious-fury/HostForge/internal/logging"
 	logsapi "github.com/furious-fury/HostForge/internal/logs"
 	"github.com/furious-fury/HostForge/internal/models"
+	"github.com/furious-fury/HostForge/internal/notify"
 	"github.com/furious-fury/HostForge/internal/obs"
 	reconcilecaddy "github.com/furious-fury/HostForge/internal/reconcile/caddy"
 	"github.com/furious-fury/HostForge/internal/redact"
@@ -353,6 +354,8 @@ func runServer(log *slog.Logger, args []string) int {
 	services.StartDatabaseBackupRetentionLoop(shutdownCtx, log, store, envSealer)
 	gatewayWG := services.StartDatabaseGatewayOperationLoop(shutdownCtx, log, cfg, store, envSealer, dockerClient, caddyReconciler)
 	services.StartProblemWatch(shutdownCtx, log, cfg, store, dockerClient)
+	handler.notifier = notify.New(log, store, envSealer, notify.NewSender(nil), handler.dashboardURL)
+	handler.notifier.Start(shutdownCtx)
 	services.StartControlPlaneSnapshotLoop(shutdownCtx, log, cfg, store, envSealer)
 	services.StartImageGarbageCollectionLoop(shutdownCtx, log, store, dockerClient, cfg.ImageRetentionPerBinding, time.Duration(cfg.ImageGCIntervalSeconds)*time.Second)
 
@@ -505,6 +508,8 @@ type server struct {
 	githubSignIn githubapp.SignIn
 	// updates knows if a newer release exists. A nil one knows of none.
 	updates *updates.Checker
+	// notifier sends messages, such as to Slack or by email.
+	notifier *notify.Notifier
 }
 
 type githubPushPayload struct {

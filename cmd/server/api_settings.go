@@ -54,6 +54,10 @@ func (s *server) handleSettingsRoutes(w http.ResponseWriter, r *http.Request) {
 		s.handleSettingsPlatformDNS(w, r)
 		return
 	}
+	if rest, ok := strings.CutPrefix(p, "/api/settings/notifications"); ok && (rest == "" || rest[0] == '/') {
+		s.handleNotifications(w, r, strings.TrimPrefix(rest, "/"))
+		return
+	}
 	if strings.HasPrefix(p, "/api/settings/actions/") {
 		if r.Method != http.MethodPost {
 			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
