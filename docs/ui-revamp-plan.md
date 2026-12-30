@@ -39,7 +39,7 @@ The menu has three groups. Each item opens a page you can work on.
 - No two items do the same job. Deployments shows deploys. Activity shows everything else.
 - The whole menu fits on a screen 900 px high without scrolling.
 - It folds down to icons on desktop. The browser remembers the choice.
-- Below the menu: server health, the version, "Update available" (G13) and Sign out.
+- Below the menu: server health, the version, "Update available" when there is a newer release, and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
 
 **Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, and Sandboxes in Workspace. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
@@ -590,7 +590,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G10** | Short names for projects and services in addresses | All addresses |
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | Done: one request for every database (`GET /api/databases`) and one for every domain (`GET /api/domains`) | All databases, All domains |
-| **G13** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
+| **G13 (done)** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
 | **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
 
 ## Order of work
@@ -605,10 +605,10 @@ Each step is one pull request or a few small ones. The app works after every ste
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
 8. ✅ **Activity, Observability and Health** (21, 22, 28).
-9. ✅ **Settings** (23). G13 is still open and gets its own change.
+9. ✅ **Settings** (23).
 10. ✅ **Clean up.** The old screens, old styles and the lint exception list are gone. One thing waits for the release with the new names: change "application" to "project" on the website and in the README.
 
-**Next, in this order:** more depth in light mode. Still open: a run on a real server, with a real sign-in through GitHub, and the "Update available" notice (G13).
+**Next, in this order:** more depth in light mode. Still open: a run on a real server, with a real sign-in through GitHub.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
 

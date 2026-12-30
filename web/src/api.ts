@@ -676,6 +676,8 @@ export type GitHubWebhookDTO = { state: "reached" | "failed" | "unknown" | "loca
 export type SystemStatusDTO = {
   version: string
   checks: Array<{ id: string; label: string; status: string; detail?: string; error_code?: string }>
+  /** The newest release, only when it is newer than this server. */
+  update?: { version: string; url: string } | null
 }
 
 /** What you can change in Settings. A limit of 0 is no limit. */

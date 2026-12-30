@@ -40,6 +40,16 @@ sudo hostforge login
 
 It prints a link that signs you in. The link works once, for 15 minutes, and signs out every other browser. Then set a new password in Settings > Access.
 
+## Updating
+
+The menu shows "Update available" when a newer release exists. Let running deploys finish, then run this on the server:
+
+```bash
+sudo hostforge update
+```
+
+It installs the newest release and restarts HostForge. Your apps keep running. Reload the dashboard when it is done.
+
 ## Installing from source
 
 To run unreleased code — testing a branch, or developing against a real host — install from source instead. This mode clones the repository and builds on the server, so it also installs Go, Node.js, and git:

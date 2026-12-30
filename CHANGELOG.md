@@ -43,6 +43,11 @@ changes, since the API has not yet reached 1.0 stability.
 - **`sudo hostforge login`.** It prints a link that signs you in once, for 15
   minutes, such as when you lost the password. The link signs out every other
   browser.
+- **HostForge tells you when a new version is out.** The menu then shows "Update
+  available" with the command and a link to what is new. The server asks GitHub
+  for the newest release when it starts and every 6 hours.
+- **`sudo hostforge update`.** It installs the newest release and restarts
+  HostForge. A server installed from source pulls and builds instead.
 - **Sessions that really end.** Signing out ends the session on the server, not
   only in the browser, and you can end the session of another device. Everyone
   signs in once more after this update.

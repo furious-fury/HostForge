@@ -19,6 +19,7 @@ import { Search } from "@/search"
 import { useServerTime } from "@/server-clock"
 import { ThemeSwitcher } from "@/theme-switcher"
 import { useToast } from "@/toast-provider"
+import { UpdateNotice } from "@/update-notice"
 
 const foldedKey = "hostforge-menu"
 const searchKeys = navigator.userAgent.includes("Mac") ? "⌘ K" : "Ctrl K"
@@ -179,6 +180,7 @@ function MenuFooter({ folded = false }: { folded?: boolean }) {
           <span className="font-mono text-small text-muted-foreground">{status.data?.version}</span>
         </div>
       )}
+      <UpdateNotice status={status.data} folded={folded} />
       <Button variant="ghost" size={folded ? "icon" : "default"} className={cn("text-muted-foreground", !folded && "justify-start px-3")} aria-label="Sign out" title={folded ? "Sign out" : undefined} busy={signOut.isPending} onClick={() => signOut.mutate()}>
         {!signOut.isPending && <SignOutIcon />}
         {!folded && "Sign out"}
