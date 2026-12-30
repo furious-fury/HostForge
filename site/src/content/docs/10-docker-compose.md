@@ -11,12 +11,17 @@ An app can have several parts: a website, a worker and a cache, for example. A `
 ## Add the app
 
 1. Open your project and choose **Add service**, then **App**.
-2. Choose the repository and the branch. When HostForge finds a Compose file, **Run it with** shows **Docker Compose**.
+2. Choose the repository and the branch. In **Build type**, choose **Docker Compose**.
 3. Read **What will run**. It lists each part, where it comes from, and the files it keeps.
 4. Choose the part that gets the address, and check its port.
 5. Add the variables that the file needs, then choose **Deploy**.
 
-HostForge looks for `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml`, in the root folder of the app. For a file that has only a database for your own computer, choose **A normal build**.
+HostForge looks for `compose.yaml`, `compose.yml`, `docker-compose.yaml` and `docker-compose.yml`. You can also say where the file is:
+
+- **Root folder:** the folder of the app, for a repository with more than one app.
+- **Compose file:** the path of the file from the root folder, such as `deploy/compose.prod.yml`.
+
+Paths inside the file start at the folder of the file, as in Docker.
 
 This file works after you add the variable `CACHE_PASSWORD`:
 

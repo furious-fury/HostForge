@@ -19,7 +19,7 @@ You can change these in the **Settings** tab of the app. They are the same in pr
 | Setting | When to change it |
 |---|---|
 | Root folder | The repository has more than one app |
-| Run it with | You want Bun, or [Docker Compose](/docs/docker-compose) |
+| Build type | You want Bun, or [Docker Compose](/docs/docker-compose) |
 | Port | Your app listens on another port than 3000 |
 | Install, build and start command | Railpack picks the wrong one |
 | Health check path | `/` does not answer with a normal page |

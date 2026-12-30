@@ -11,9 +11,9 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
-- **Docker Compose.** HostForge finds the `docker-compose.yml` in your repository and
-  shows what will run before anything starts. You choose which part gets the
-  address, and the other parts stay private. The page of the app shows each part
+- **Docker Compose.** Choose it when you add an app, and HostForge reads the
+  `docker-compose.yml` in your repository, or the file that you name, and shows
+  what will run before anything starts. You choose which part gets the address. The other parts open no port. The page of the app shows each part
   with its status, and its logs show all parts together or one of them. Named
   volumes keep their files after a deploy. If one part fails, the old version
   comes back with all its parts. HostForge refuses a file that asks for control

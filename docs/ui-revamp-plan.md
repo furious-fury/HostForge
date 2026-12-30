@@ -239,8 +239,8 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - Service name, filled in from the repository.
 - Automatic deploy on push, on or off.
 - Variables, or paste a `.env` file.
-- **Docker Compose, when the branch has a Compose file:** "Run it with" says which file it found, and a normal build is one click away. "What will run" lists each part, where it comes from and which files it keeps, before anything runs. People choose the part with the address and its port. A database in the file gets a note that it has no backups. A file that HostForge refuses shows each line to change, with "Check again".
-- **Build settings, folded away:** root folder, runtime, port, install, build and start commands, health check path. Empty means "work it out".
+- **Build type:** Automatic, Bun or Docker Compose, with one line that says what it does. It is always there and starts on Automatic. People choose Docker Compose themselves; HostForge never switches to it because it found a file. Only then does it read the file, and it says so when the folder has none. "Root folder" and "Compose file" are beside the choice. An empty file field means that HostForge looks for the usual names. "What will run" lists each part, where it comes from and which files it keeps, before anything runs. People choose the part with the address and its port. A database in the file gets a note that it has no backups. A file that HostForge refuses shows each line to change, with "Check again".
+- **Build settings, folded away:** root folder, port, install, build and start commands, health check path. Empty means "work it out".
 - "Deploy" creates the service and opens the deployment.
 - Clear help when GitHub is not connected, or a repository is missing from the list.
 
@@ -415,7 +415,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 
 **Must have**
 - Name.
-- Build and run: the way to run it (a normal build or Docker Compose), root folder, port, commands, health check path. Empty means "work it out".
+- Build and run: build type (Automatic, Bun or Docker Compose), root folder, Compose file, port, commands, health check path. Empty means "work it out".
 - For each environment: branch, and automatic deploy.
 - Storage: the folders that keep their files after a deploy, with their size in each environment. Say that a deploy then makes the app go offline for a moment, and that these files have no backup. Removing a folder with files asks for its name.
 - Connected databases, and the variable each one fills.
