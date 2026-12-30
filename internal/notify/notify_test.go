@@ -299,7 +299,9 @@ func TestAMessageThatDoesNotArriveIsTriedAgain(t *testing.T) {
 		t.Fatalf("tries=%d last_error=%q", tries, test.saved().LastError)
 	}
 
+	// The tries above take a while, and a message waits from the real time on.
 	test.deploy("FAILED", "clone_failed")
+	now = time.Now()
 	test.work(now)
 	test.sendErr = nil
 	if got := test.work(now.Add(2 * time.Minute)); len(got) != 1 || test.saved().LastError != "" {
@@ -309,6 +311,7 @@ func TestAMessageThatDoesNotArriveIsTriedAgain(t *testing.T) {
 	// A deleted webhook does not come back.
 	test.deploy("FAILED", "clone_failed")
 	test.sendErr = errors.New(ErrWebhookGone)
+	now = time.Now()
 	if first, second := test.work(now), test.work(now.Add(time.Hour)); len(first) != 1 || len(second) != 0 || test.saved().LastError != ErrWebhookGone {
 		t.Fatalf("first=%d second=%d last_error=%q", len(first), len(second), test.saved().LastError)
 	}
