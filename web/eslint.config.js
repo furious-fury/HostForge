@@ -14,7 +14,6 @@ const oldScreens = [
   "src/database-external-access.tsx",
   "src/initial-database-credentials.tsx",
   "src/observability-screen.tsx",
-  "src/operations-screens.tsx",
   "src/platform-screens.tsx",
   "src/protected-route.tsx",
   "src/services-router.tsx",

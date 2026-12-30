@@ -67,9 +67,9 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env` | 6 Project | `/applications/:id`, `.../services` |
 | `/projects/:project/:env/domains` | 7 Project domains | `/applications/:id/domains` |
 | `/projects/:project/:env/variables` | 8 Project variables | `/applications/:id/environment` |
-| `/projects/:project/:env/settings` | 9 Project settings | `/applications/:id/settings` |
-| `/projects/:project/:env/new` | 10 Add a service | `.../services/new` |
-| `/projects/:project/:env/new/database` | 11 Add a database | `.../services/new` |
+| `/projects/:project/settings` | 9 Project settings | `/applications/:id/settings` |
+| `/projects/:project/services/new` | 10 Add a service | `.../services/new` |
+| `/projects/:project/services/new?type=database` | 11 Add a database | `.../services/new` |
 | `/projects/:project/:env/:svc` | 12 Service, or 20 Database | `.../services/:id` |
 | `/projects/:project/:env/:svc/deployments` | 13 Deployments | `.../deployments` |
 | `/projects/:project/:env/:svc/deployments/:dep` | 14 Deployment | `/deployments/:id` |
@@ -88,7 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 6, 12 to 19 and 26 are at their new addresses. The tabs Domains, Variables and Settings of a project open the old screens until 7 to 9 are built. A database keeps its old address until step 7.
+Screens 4 to 10, 12 to 19 and 26 are at their new addresses. A database keeps its old address until step 7.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -217,8 +217,8 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Must have**
 - Name and description.
 - The display names of the environments.
-- Archive and restore.
-- Delete, with a list of what goes with it: services, databases, deployments, domains and variables.
+- Archive and restore. An archived project is only hidden: its apps run, and a push still deploys them. Say so.
+- Delete, with a list of what goes with it: apps, deployments, domains and variables. The server refuses while the project has a database, so name the databases that must go first.
 
 **Phone:** works. **Server:** ready.
 
@@ -591,7 +591,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 3. **Deployment and service (done)** (12 to 14, 26), with G2.
 4. **The other service tabs (done)** (15 to 19).
 5. **Setup and sign in** (1, 2), with G1 and G7.
-6. **Projects.** The list, New project and the project page (4 to 6) and Add a service (10) are done. Domains, variables and settings (7 to 9) are next.
+6. **Projects.** The list, New project and the project page Done (4 to 10). A database still opens its old form and page until step 7.
 7. **Databases, Backups and Domains** (11, 20, 24, 25, 27), with G12.
 8. **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.

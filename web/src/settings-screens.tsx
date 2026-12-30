@@ -13,10 +13,9 @@ import {
   WrenchIcon,
 } from "@/components/icons"
 
-import { api, APIError, queryKeys, type BackupDestinationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
+import { api, APIError, queryKeys, type BackupDestinationDTO, type ServiceDTO } from "@/api"
 import { docsURL } from "@/lib/links"
 import { AppSelect } from "@/components/app-select"
-import { ProjectTabs } from "@/components/project-tabs"
 import { DatabaseServiceTabs } from "@/components/database-service-tabs"
 import { DatabaseExternalAccess } from "@/database-external-access"
 import { ConfirmationAction } from "@/components/confirmation-action"
@@ -25,14 +24,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/toast-provider"
-import { Textarea } from "@/components/ui/textarea"
 
 function Loading() {
   return <main className="mx-auto w-full max-w-[1400px] animate-pulse px-4 py-8 sm:px-6 lg:px-8"><div className="h-9 w-48 rounded bg-muted" /><div className="mt-7 h-96 rounded-xl border bg-card" /></main>
-}
-
-function DeletingApplication({ name }: { name: string }) {
-  return <main className="grid min-h-[calc(100svh-4rem)] place-items-center px-4 py-12"><section className="w-full max-w-md rounded-xl border bg-card p-8 text-center shadow-sm" role="status" aria-live="polite"><span className="mx-auto grid size-12 place-items-center rounded-xl bg-destructive/10 text-destructive"><TrashIcon className="animate-pulse" size={22} /></span><h1 className="mt-4 text-base font-semibold">Deleting {name}</h1><p className="mt-2 text-xs leading-5 text-muted-foreground">Removing services, environments, deployments, domains, and configuration. You’ll return to the projects list when deletion is complete.</p><div className="mx-auto mt-5 h-1.5 w-48 overflow-hidden rounded-full bg-muted"><span className="block h-full w-2/3 animate-pulse rounded-full bg-destructive" /></div></section></main>
 }
 
 function ErrorState({ retry }: { retry: () => void }) {
@@ -268,68 +262,6 @@ function platformDomainError(error: unknown) {
   if (error.code === "expected_public_ipv4_unavailable") return "HostForge cannot determine the server IPv4. Configure HOSTFORGE_DNS_SERVER_IPV4 first."
   if (error.code === "platform_caddy_update_failed" || error.code === "platform_routes_update_failed") return "Caddy could not apply the new platform domain. HostForge restored the previous domain and routes."
   return error.message.replaceAll("_", " ")
-}
-
-export function ApplicationSettings({ applicationID }: { applicationID: string }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const toast = useToast()
-  const query = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  const [draft, setDraft] = useState<{ name: string; description: string } | null>(null)
-  const update = useMutation({
-    mutationFn: (input: { name?: string; description?: string; archived?: boolean }) => api.updateApplication(applicationID, input),
-    onSuccess: async () => { setDraft(null); await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) }); await queryClient.invalidateQueries({ queryKey: queryKeys.applications }) },
-  })
-  const remove = useMutation({
-    mutationFn: () => api.deleteApplication(applicationID),
-    onSuccess: async () => {
-      navigate("/projects", { replace: true })
-      await queryClient.cancelQueries({ queryKey: queryKeys.application(applicationID) })
-      queryClient.removeQueries({ queryKey: queryKeys.application(applicationID) })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.applications })
-      toast("Project deleted.")
-    },
-  })
-  if (query.isPending) return <Loading />
-  if (query.isError) return <ErrorState retry={() => query.refetch()} />
-  const application = query.data.application
-  if (remove.isPending) return <DeletingApplication name={application.name} />
-  const form = draft || { name: application.name, description: application.description }
-
-  return <Page title="Project settings" description={`Manage ${application.name} identity and lifecycle.`}>
-    <ProjectTabs active="Settings" projectID={applicationID} />
-    <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-      <Section title="General" description="Project identity shared by every environment and service." footer={<Button disabled={update.isPending || !form.name.trim()} onClick={() => update.mutate({ name: form.name.trim(), description: form.description.trim() })}>{update.isPending ? "Saving..." : "Save changes"}</Button>}>
-        <Field label="Project name"><Input value={form.name} onChange={(event) => setDraft({ ...form, name: event.target.value })} className="h-10 bg-background text-xs" /></Field>
-        <Field label="Description"><Textarea value={form.description} onChange={(event) => setDraft({ ...form, description: event.target.value })} className="min-h-28 resize-none bg-background text-xs" /></Field>
-        <div className="overflow-hidden rounded-lg border"><Row label="Services" value={query.data.services.length} /><Row label="Created" value={new Date(application.created_at).toLocaleString()} /></div>
-        <div><p className="text-xs font-semibold">Environment labels</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Rename labels shown to operators without changing stable environment IDs or deployment targeting.</p><div className="mt-3 space-y-3">{query.data.environments.map((environment) => <EnvironmentNameEditor key={environment.id + environment.updated_at} applicationID={applicationID} environment={environment} />)}</div></div>
-        {update.isError && <p role="alert" className="text-xs text-destructive">{mutationMessage(update.error)}</p>}
-      </Section>
-      <Section title="Lifecycle" description="Archive or permanently remove this project.">
-        <div className="rounded-lg border p-4"><HardDrivesIcon size={18} /><p className="mt-3 text-xs font-semibold">{application.archived ? "Project is archived" : "Archive project"}</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Archiving removes it from active workflows without deleting deployment history.</p><Button className="mt-4" variant="outline" disabled={update.isPending} onClick={() => update.mutate({ archived: !application.archived })}>{application.archived ? "Restore project" : "Archive project"}</Button></div>
-        <div className="rounded-lg border border-destructive/30 p-4"><TrashIcon className="text-destructive" size={18} /><p className="mt-3 text-xs font-semibold">Delete project</p><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Permanently deletes its services, environments, deployment records, variables, domains, metrics, and events.</p><ConfirmationAction title={`Delete ${application.name} permanently?`} description="This cascades through every service and environment record and cannot be undone." confirmLabel="Delete project" destructive onConfirm={() => remove.mutate()} trigger={<Button className="mt-4" variant="destructive">Delete project</Button>} /></div>
-        {remove.isError && <p role="alert" className="text-xs text-destructive">{mutationMessage(remove.error)}</p>}
-      </Section>
-    </div>
-  </Page>
-}
-
-function EnvironmentNameEditor({ applicationID, environment }: { applicationID: string; environment: EnvironmentDTO }) {
-  const queryClient = useQueryClient()
-  const toast = useToast()
-  const [name, setName] = useState(environment.name)
-  const update = useMutation({
-    mutationFn: () => api.updateEnvironment(applicationID, environment.id, { name: name.trim() }),
-    onSuccess: async (result) => {
-      setName(result.environment.name)
-      toast(`${result.environment.kind === "production" ? "Production" : "Staging"} environment renamed.`)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) })
-    },
-  })
-  const dirty = Boolean(name.trim()) && name.trim() !== environment.name
-
-  return <div className="rounded-lg border bg-muted/20 p-3"><div className="mb-2 flex items-center justify-between gap-3"><span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{environment.kind}</span><StatusBadge tone="neutral">{environment.slug}</StatusBadge></div><div className="flex flex-col gap-2 sm:flex-row"><Input value={name} onChange={(event) => setName(event.target.value)} className="h-9 min-w-0 flex-1 bg-background text-xs" aria-label={`${environment.kind} environment name`} /><Button size="sm" variant="outline" disabled={!dirty || update.isPending} onClick={() => update.mutate()}>{update.isPending ? "Saving..." : "Save label"}</Button></div>{update.isError && <p role="alert" className="mt-2 text-[11px] text-destructive">{mutationMessage(update.error)}</p>}</div>
 }
 
 export function DatabaseSettings({ applicationID, serviceID }: { applicationID: string; serviceID: string }) {

@@ -18,6 +18,7 @@ import { errorText } from "@/lib/format"
 import { type ServicePlace, textLink } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
 import { useConnectedDatabases, useRefreshServices } from "@/project-queries"
+import { SaveRow } from "@/save-row"
 import { ServicePage, type ServicePageData } from "@/service-page"
 import { DeployToUse, Repository } from "@/service-parts"
 import { useToast } from "@/toast-provider"
@@ -50,15 +51,7 @@ const knownErrors: Record<string, string> = {
   repository_branches_list_failed: "GitHub did not answer. Try again.",
 }
 
-function SaveRow({ busy, changed, valid = true, error, onReset }: { busy: boolean; changed: boolean; valid?: boolean; error: Error | null; onReset: () => void }) {
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-t p-3.5">
-      <Button type="submit" busy={busy} disabled={!changed || !valid}>Save</Button>
-      {changed && <Button type="button" variant="quiet" disabled={busy} onClick={onReset}>Undo changes</Button>}
-      {error && <p role="alert" className="w-full text-body text-bad">Not saved. {knownErrors[error.message] ?? errorText(error)}</p>}
-    </div>
-  )
-}
+const saveError = (error: Error | null) => error && (knownErrors[error.message] ?? errorText(error))
 
 function Branch({ service, environment, environmentID, binding, onSaved }: { service: ServiceDTO; environment: string; environmentID: string; binding?: ServiceEnvironmentDTO; onSaved: () => void }) {
   const toast = useToast()
@@ -92,7 +85,7 @@ function Branch({ service, environment, environmentID, binding, onSaved }: { ser
             {(control) => <Switch {...control} checked={auto_deploy} disabled={!branch} onCheckedChange={(value) => setDraft({ ...draft, auto_deploy: value })} />}
           </Field>
         </div>
-        <SaveRow busy={save.isPending} changed={branch !== saved.branch || auto_deploy !== saved.auto_deploy} valid={Boolean(branch)} error={save.error} onReset={() => { save.reset(); setDraft({}) }} />
+        <SaveRow busy={save.isPending} changed={branch !== saved.branch || auto_deploy !== saved.auto_deploy} valid={Boolean(branch)} error={saveError(save.error)} onReset={() => { save.reset(); setDraft({}) }} />
       </form>
     </Tray>
   )
@@ -135,7 +128,7 @@ function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () =>
           </Field>
           <BuildFields text={text} errors={errors} onChange={(change) => setDraft({ ...draft, ...change })} />
         </div>
-        <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!nameError && !Object.keys(errors).length} error={save.error} onReset={() => { save.reset(); setDraft({}) }} />
+        <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!nameError && !Object.keys(errors).length} error={saveError(save.error)} onReset={() => { save.reset(); setDraft({}) }} />
       </form>
     </Tray>
   )

@@ -1,14 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query"
-import { Link, Navigate } from "react-router-dom"
+import type { ReactNode } from "react"
+import { Link } from "react-router-dom"
 
-import { api, APIError, type DatabaseBackupDTO, type DatabaseInstanceDTO, queryKeys, type ServiceDTO } from "@/api"
+import { api, type DatabaseBackupDTO, type DatabaseInstanceDTO, type EnvironmentDTO, queryKeys, type ServiceDTO } from "@/api"
 import { DataTable } from "@/components/data-table"
 import { DatabaseIdentity } from "@/components/database-identity"
-import { EnvironmentSwitch } from "@/components/environment-switch"
 import { PlusIcon } from "@/components/icons"
-import { Page } from "@/components/page"
-import { PageHeader } from "@/components/page-header"
-import { ProjectTabs } from "@/components/project-tabs"
 import { StackIdentity } from "@/components/stack-identity"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status } from "@/components/status"
@@ -16,54 +13,33 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { isRunning } from "@/lib/deployments"
-import { newServicePath, projectPath, servicePath, textLink } from "@/lib/links"
-import { newestFirst, type ServiceDetail, type ServiceRow, serviceRows } from "@/lib/services"
+import { newServicePath, servicePath, textLink } from "@/lib/links"
+import { newestFirst, type ProjectDetail, type ServiceDetail, type ServiceRow, serviceRows } from "@/lib/services"
+import { ProjectPage } from "@/project-page"
 import { useRefreshAfterDeploys } from "@/project-queries"
 import { LastDeploy, RowActions, ServiceAddress } from "@/service-parts"
 
 /** docs/ui-revamp-plan.md, screen 6. Without an environment it opens Production. */
 export function ProjectScreen({ projectID, environmentID }: { projectID: string; environmentID?: string }) {
-  const filter = { applicationID: projectID, environmentID, limit: 100 }
-  const projectQuery = useQuery({ queryKey: queryKeys.application(projectID), queryFn: ({ signal }) => api.application(projectID, signal), refetchInterval: 15_000 })
-  const project = projectQuery.data
-  const environment = project?.environments.find(({ id }) => id === environmentID)
+  const addService = (environment: EnvironmentDTO) => <Button asChild><Link to={newServicePath(projectID, environment.id)}><PlusIcon />Add service</Link></Button>
+  return (
+    <ProjectPage projectID={projectID} environmentID={environmentID} tab="Overview" actions={({ services }, environment) => services.length > 0 && addService(environment)}>
+      {(project, environment) => <Services project={project} environment={environment} addService={addService(environment)} />}
+    </ProjectPage>
+  )
+}
+
+function Services({ project, environment, addService }: { project: ProjectDetail; environment: EnvironmentDTO; addService: ReactNode }) {
+  const projectID = project.application.id
+  const { services } = project
+  const filter = { applicationID: projectID, environmentID: environment.id, limit: 100 }
   const deploymentsQuery = useQuery({
     queryKey: queryKeys.deploymentList(filter),
     queryFn: ({ signal }) => api.deployments(filter, signal),
-    enabled: Boolean(environment),
     refetchInterval: ({ state }) => state.data?.deployments.some(isRunning) ? 3_000 : 15_000,
   })
-  const services = project?.services ?? []
   const serviceQueries = useQueries({ queries: services.map(({ id }) => ({ queryKey: queryKeys.service(id), queryFn: ({ signal }: { signal: AbortSignal }) => api.service(id, signal), refetchInterval: 15_000 })) })
   useRefreshAfterDeploys()
-
-  if (!project) {
-    const gone = projectQuery.error instanceof APIError && projectQuery.error.status === 404
-    return (
-      <Page>
-        <PageHeader title="Project" />
-        <Tray title="Services">
-          {gone
-            ? <EmptyState action={<Button asChild variant="outline"><Link to="/projects">Open projects</Link></Button>}>This project does not exist any more.</EmptyState>
-            : projectQuery.isError
-              ? <LoadError what="this project" onRetry={() => void projectQuery.refetch()} />
-              : <LoadingRows label="Loading the project" rows={5} />}
-        </Tray>
-      </Page>
-    )
-  }
-
-  const { application, environments } = project
-  if (!environment) {
-    const first = environments.find(({ kind }) => kind === "production") ?? environments[0]
-    if (first) return <Navigate replace to={projectPath({ projectID, environmentID: first.id })} />
-    return (
-      <Page>
-        <PageHeader title={application.name} />
-        <Tray title="Services"><EmptyState>This project has no environment, so nothing can run in it.</EmptyState></Tray>
-      </Page>
-    )
-  }
 
   const details = serviceQueries.flatMap(({ data }) => data ?? [])
   const rows = serviceRows([project], details, newestFirst(deploymentsQuery.data?.deployments ?? []))
@@ -85,18 +61,9 @@ export function ProjectScreen({ projectID, environmentID }: { projectID: string;
   const loading = queries.some((query) => query.isPending && !query.isError)
   const failed = queries.some((query) => query.isError && !query.data)
   const retry = failed && <LoadError what="everything here" onRetry={() => queries.forEach((query) => query.isError && void query.refetch())} />
-  const addService = <Button asChild><Link to={newServicePath(projectID, environment.id)}><PlusIcon />Add service</Link></Button>
 
   return (
-    <Page>
-      <PageHeader
-        title={application.name}
-        context={<><EnvironmentSwitch active={environment.name} environments={environments.map(({ id, name }) => ({ label: name, href: projectPath({ projectID, environmentID: id }) }))} />{application.archived && <Status tone="off">Archived</Status>}</>}
-        actions={services.length > 0 && addService}
-      />
-      {application.description && <p className="max-w-prose text-body text-muted-foreground">{application.description}</p>}
-      <ProjectTabs active="Overview" projectID={projectID} environment={environment} className="mb-0" />
-
+    <>
       {!services.length && (
         <Tray title="Services">
           <EmptyState action={addService}>Nothing in this project yet. Add an app from GitHub, or a database.</EmptyState>
@@ -119,7 +86,7 @@ export function ProjectScreen({ projectID, environmentID }: { projectID: string;
           <DataTable label="Deleted databases" columns={deletedColumns} rows={deleted} rowKey={({ service }) => service.id} />
         </Tray>
       )}
-    </Page>
+    </>
   )
 }
 

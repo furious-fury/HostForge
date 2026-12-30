@@ -2,14 +2,58 @@ import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, type ReactNode, useRef, useState } from "react"
 
 import type { EnvironmentVariableDTO } from "@/api"
+import { ConfirmationAction } from "@/components/confirmation-action"
+import { CopyButton } from "@/components/copy-button"
 import { Field } from "@/components/field"
+import { PencilSimpleIcon, PlusIcon, TrashIcon, UploadSimpleIcon } from "@/components/icons"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
-import { type EnvFileEntry, envKey, envKeyError, MAX_ENV_FILE_BYTES, parseEnvFile } from "@/env-file"
+import { envExample, type EnvFileEntry, envKey, envKeyError, MAX_ENV_FILE_BYTES, parseEnvFile } from "@/env-file"
 import { textLink } from "@/lib/links"
 import { cn } from "@/lib/utils"
+
+export type OpenForm = { kind: "add" } | { kind: "replace"; name: string } | { kind: "import" }
+
+type Open = { onOpen: (form: OpenForm) => void }
+
+/** For the empty list. */
+export function AddVariables({ onOpen }: Open) {
+  return <span className="flex flex-wrap justify-center gap-2"><Button variant="outline" onClick={() => onOpen({ kind: "add" })}><PlusIcon />Add variable</Button><Button variant="outline" onClick={() => onOpen({ kind: "import" })}><UploadSimpleIcon />Import .env</Button></span>
+}
+
+/** Above the list. */
+export function VariableTools({ names, onOpen }: Open & { names: string[] }) {
+  return (
+    <div className="flex flex-wrap gap-2 border-b p-2">
+      <Button variant="quiet" onClick={() => onOpen({ kind: "add" })} className="px-3"><PlusIcon />Add variable</Button>
+      <Button variant="quiet" onClick={() => onOpen({ kind: "import" })} className="px-3"><UploadSimpleIcon />Import .env</Button>
+      <CopyButton text={envExample(names)} label="Copy the names">Copy names</CopyButton>
+    </div>
+  )
+}
+
+export function VariableButtons({ name, busy, warning, onReplace, onDelete }: { name: string; busy: boolean; warning: string; onReplace: () => void; onDelete: () => void }) {
+  return (
+    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
+      <Button variant="ghost" size="icon" title="Replace" aria-label={`Replace ${name}`} onClick={onReplace}><PencilSimpleIcon /></Button>
+      <ConfirmationAction destructive title={`Delete ${name}?`} description={warning} confirmLabel="Delete" onConfirm={onDelete} trigger={<Button variant="ghost" size="icon" title="Delete" aria-label={`Delete ${name}`} disabled={busy}><TrashIcon /></Button>} />
+    </span>
+  )
+}
+
+/** The form that is open now. It closes when everything is saved. */
+export function VariableForms({ form, onSave, ...props }: FormProps & { form?: OpenForm }) {
+  if (!form) return null
+  const save = async (entries: EnvFileEntry[]) => {
+    await onSave(entries)
+    props.onClose()
+  }
+  if (form.kind === "import") return <ImportForm {...props} onSave={save} />
+  const replaces = form.kind === "replace" ? form.name : undefined
+  return <VariableForm key={replaces ?? "new"} {...props} replaces={replaces} onSave={save} />
+}
 
 type FormProps = {
   existing: EnvironmentVariableDTO[]
@@ -18,7 +62,7 @@ type FormProps = {
   onClose: () => void
 }
 
-export function VariableForm({ existing, onSave, onClose, replaces }: FormProps & { replaces?: string }) {
+function VariableForm({ existing, onSave, onClose, replaces }: FormProps & { replaces?: string }) {
   const [name, setName] = useState(replaces ?? "")
   const [value, setValue] = useState("")
   const save = useMutation({ mutationFn: onSave })
@@ -48,7 +92,7 @@ export function VariableForm({ existing, onSave, onClose, replaces }: FormProps 
   )
 }
 
-export function ImportForm({ existing, onSave, onClose }: FormProps) {
+function ImportForm({ existing, onSave, onClose }: FormProps) {
   const [text, setText] = useState("")
   const save = useMutation({ mutationFn: onSave })
   const { entries } = parseEnvFile(text)

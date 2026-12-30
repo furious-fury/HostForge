@@ -21,12 +21,14 @@ const loadServiceMetrics = () => import("@/service-metrics-screen")
 const loadServiceVariables = () => import("@/service-variables-screen")
 const loadServiceDomains = () => import("@/service-domains-screen")
 const loadServiceSettings = () => import("@/service-settings-screen")
-const loadOperations = () => import("@/operations-screens")
+const loadProjectDomains = () => import("@/project-domains-screen")
+const loadProjectVariables = () => import("@/project-variables-screen")
+const loadProjectSettings = () => import("@/project-settings-screen")
 const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadServices = () => import("@/services-router")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadServices, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
@@ -43,12 +45,12 @@ const ServiceMetricsScreen = lazy(() => loadServiceMetrics().then((module) => ({
 const ServiceVariablesScreen = lazy(() => loadServiceVariables().then((module) => ({ default: module.ServiceVariablesScreen })))
 const ServiceDomainsScreen = lazy(() => loadServiceDomains().then((module) => ({ default: module.ServiceDomainsScreen })))
 const ServiceSettingsScreen = lazy(() => loadServiceSettings().then((module) => ({ default: module.ServiceSettingsScreen })))
-const DomainsScreen = lazy(() => loadOperations().then((module) => ({ default: module.DomainsScreen })))
-const EnvironmentScreen = lazy(() => loadOperations().then((module) => ({ default: module.EnvironmentScreen })))
+const ProjectDomainsScreen = lazy(() => loadProjectDomains().then((module) => ({ default: module.ProjectDomainsScreen })))
+const ProjectVariablesScreen = lazy(() => loadProjectVariables().then((module) => ({ default: module.ProjectVariablesScreen })))
+const ProjectSettingsScreen = lazy(() => loadProjectSettings().then((module) => ({ default: module.ProjectSettingsScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
 const SystemStatusScreen = lazy(() => loadPlatform().then((module) => ({ default: module.SystemStatusScreen })))
 const ServicesRouter = lazy(() => loadServices().then((module) => ({ default: module.ServicesRouter })))
-const ApplicationSettings = lazy(() => loadSettings().then((module) => ({ default: module.ApplicationSettings })))
 const GlobalSettings = lazy(() => loadSettings().then((module) => ({ default: module.GlobalSettings })))
 
 function ScreenLoading() {
@@ -80,8 +82,14 @@ function newScreen(path: string) {
   if (projectID === "new") return environmentID ? undefined : <NewProjectScreen />
   if (!environmentID) return <ProjectScreen projectID={projectID} />
   if (environmentID === "services" && serviceID === "new" && !tab) return <AddServiceScreen projectID={projectID} />
+  if (!serviceID && environmentID === "settings") return <ProjectSettingsScreen projectID={projectID} />
+  // These two had no environment in the address. They open the right one.
+  if (!serviceID && environmentID === "domains") return <ProjectDomainsScreen projectID={projectID} />
+  if (!serviceID && environmentID === "environment") return <ProjectVariablesScreen projectID={projectID} />
   if (oldProjectPages.includes(environmentID)) return undefined
   if (!serviceID) return <ProjectScreen projectID={projectID} environmentID={environmentID} />
+  if (!tab && serviceID === "domains") return <ProjectDomainsScreen projectID={projectID} environmentID={environmentID} />
+  if (!tab && serviceID === "variables") return <ProjectVariablesScreen projectID={projectID} environmentID={environmentID} />
   const place = { projectID, environmentID, serviceID }
   if (!tab) return <ServiceScreen place={place} />
   if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
@@ -111,20 +119,14 @@ export default function ApplicationsApp() {
   const applicationMatch = path.match(/^\/projects\/([^/]+)/)
   const applicationID = applicationMatch?.[1]
   const applicationBase = applicationID ? "/projects/" + applicationID : ""
-  const applicationSettings = path === applicationBase + "/settings"
   const applicationActivity = path === applicationBase + "/activity"
-  const applicationEnvironment = path === applicationBase + "/environment"
-  const applicationDomains = path === applicationBase + "/domains"
   const serviceArea = Boolean(applicationBase) && path.startsWith(applicationBase + "/services")
 
   // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
   const oldScreen = systemStatus ? <SystemStatusScreen />
     : globalSettings ? <GlobalSettings />
-    : applicationSettings ? <ApplicationSettings applicationID={applicationID!} />
     : observability ? <ObservabilityScreen />
     : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
-    : applicationEnvironment ? <EnvironmentScreen applicationID={applicationID!} />
-    : applicationDomains ? <DomainsScreen applicationID={applicationID!} />
     : serviceArea ? <ServicesRouter path={path} />
     : undefined
 
