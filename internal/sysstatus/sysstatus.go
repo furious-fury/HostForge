@@ -133,15 +133,49 @@ func checkCaddy(ctx context.Context, cfg *config.Config) Row {
 			ErrorCode: "caddy_validate_failed",
 		}
 	}
-	if !tcpOpen(ctx, "127.0.0.1:443", 600*time.Millisecond) && !tcpOpen(ctx, "127.0.0.1:80", 600*time.Millisecond) {
+	if webPortsOpen(ctx) {
+		return Row{ID: "caddy", Label: "Caddy (HTTPS)", Status: "READY"}
+	}
+	// A new server has no address yet, and Caddy opens its ports with the first one.
+	// When this cannot be known, the warning stays.
+	serves, err := caddy.RootServesSites(ctx, cfg.CaddyBin, root)
+	if err == nil && !serves && caddyAnswers(ctx, cfg.CaddyAdminURL) {
 		return Row{
 			ID:     "caddy",
 			Label:  "Caddy (HTTPS)",
-			Status: "WARNING",
-			Detail: "caddy validate passed, but nothing accepted TCP on localhost :80 or :443. Start caddy (e.g. systemctl start caddy) so browsers can connect.",
+			Status: "READY",
+			Detail: "Caddy is running. It has no address to serve yet, so it opens ports 80 and 443 with your first app.",
 		}
 	}
-	return Row{ID: "caddy", Label: "Caddy (HTTPS)", Status: "READY"}
+	return Row{
+		ID:     "caddy",
+		Label:  "Caddy (HTTPS)",
+		Status: "WARNING",
+		Detail: "The Caddy config is valid, but nothing answers on port 80 or 443 of this server. Start Caddy (for example, systemctl start caddy) so browsers can connect.",
+	}
+}
+
+// webPortsOpen is a variable, so tests do not depend on the ports of the machine.
+var webPortsOpen = func(ctx context.Context) bool {
+	return tcpOpen(ctx, "127.0.0.1:443", 600*time.Millisecond) || tcpOpen(ctx, "127.0.0.1:80", 600*time.Millisecond)
+}
+
+// caddyAnswers asks the admin API, which is there even when Caddy serves nothing.
+func caddyAnswers(ctx context.Context, adminURL string) bool {
+	base := strings.TrimSuffix(strings.TrimSpace(adminURL), "/")
+	if base == "" {
+		return false
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+"/config/", nil)
+	if err != nil {
+		return false
+	}
+	res, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+	if err != nil {
+		return false
+	}
+	defer res.Body.Close()
+	return res.StatusCode == http.StatusOK
 }
 
 func checkWebhookRoute(ctx context.Context, cfg *config.Config) Row {

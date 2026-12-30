@@ -2,14 +2,72 @@ package sysstatus
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/config"
 )
+
+const fakeCaddyConfig = "HOSTFORGE_TEST_CADDY_CONFIG"
+
+// The test program is also its own Caddy: "adapt" prints the config from the
+// environment, and "validate" passes.
+func TestMain(m *testing.M) {
+	if adapted, ok := os.LookupEnv(fakeCaddyConfig); ok {
+		if len(os.Args) > 1 && os.Args[1] == "adapt" {
+			if adapted == "fails" {
+				os.Exit(1)
+			}
+			fmt.Print(adapted)
+		}
+		os.Exit(0)
+	}
+	os.Exit(m.Run())
+}
+
+// A new server has nothing to serve, so Caddy opens no web port. That is not a
+// fault, but a Caddy that is stopped or has lost its sites is one.
+func TestCheckCaddyWithClosedPorts(t *testing.T) {
+	const noSites = "{}"
+	const oneSite = `{"apps":{"http":{"servers":{"srv0":{"listen":[":443"]}}}}}`
+	tests := []struct {
+		name      string
+		adapted   string
+		running   bool
+		portsOpen bool
+		want      string
+	}{
+		{"running without an address", noSites, true, false, "READY"},
+		{"stopped without an address", noSites, false, false, "WARNING"},
+		{"running, but its site is not served", oneSite, true, false, "WARNING"},
+		{"stopped with a site", oneSite, false, false, "WARNING"},
+		{"config cannot be read", "fails", true, false, "WARNING"},
+		{"serving", oneSite, true, true, "READY"},
+	}
+	original := webPortsOpen
+	t.Cleanup(func() { webPortsOpen = original })
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, "null") }))
+			defer admin.Close()
+			if !tt.running {
+				admin.Close()
+			}
+			webPortsOpen = func(context.Context) bool { return tt.portsOpen }
+			t.Setenv(fakeCaddyConfig, tt.adapted)
+
+			row := checkCaddy(context.Background(), &config.Config{CaddyRootConfig: "Caddyfile", CaddyBin: os.Args[0], CaddyAdminURL: admin.URL})
+			if row.Status != tt.want {
+				t.Fatalf("status = %s (%s), want %s", row.Status, row.Detail, tt.want)
+			}
+		})
+	}
+}
 
 // A browser cancels its request when the user reloads or leaves the page. The
 // next reader must not get that as a failed check.

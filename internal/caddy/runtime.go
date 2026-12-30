@@ -3,6 +3,7 @@ package caddy
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -183,6 +184,31 @@ func ValidateRoot(ctx context.Context, caddyBin, rootConfig string) error {
 		bin = "caddy"
 	}
 	return runCaddy(ctx, bin, "validate", "--config", root)
+}
+
+// RootServesSites reports whether the root Caddyfile has an address to serve.
+// Caddy opens no web port without one, so closed ports are then no fault.
+func RootServesSites(ctx context.Context, caddyBin, rootConfig string) (bool, error) {
+	bin := strings.TrimSpace(caddyBin)
+	if bin == "" {
+		bin = "caddy"
+	}
+	// Warnings go to stderr, so stdout has only the JSON.
+	out, err := exec.CommandContext(ctx, bin, "adapt", "--config", strings.TrimSpace(rootConfig)).Output()
+	if err != nil {
+		return false, fmt.Errorf("caddy adapt: %w", err)
+	}
+	var adapted struct {
+		Apps struct {
+			HTTP struct {
+				Servers map[string]json.RawMessage `json:"servers"`
+			} `json:"http"`
+		} `json:"apps"`
+	}
+	if err := json.Unmarshal(out, &adapted); err != nil {
+		return false, fmt.Errorf("read adapted caddy config: %w", err)
+	}
+	return len(adapted.Apps.HTTP.Servers) > 0, nil
 }
 
 // ValidateRootCapture runs `caddy validate` and returns separate stdout/stderr streams.
