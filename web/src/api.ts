@@ -341,6 +341,30 @@ export type DatabaseBackupDTO = {
 /** A backup of a database that is gone, with the names from before. */
 export type DeletedDatabaseBackupDTO = DatabaseBackupDTO & { service_name: string; application_id: string; application_name: string; environment_id: string; environment_name: string }
 
+/** One database in one environment, for a list of all of them. */
+export type ListedDatabaseDTO = {
+  instance_id: string
+  service_id: string
+  service_name: string
+  engine: string
+  engine_version: string
+  application_id: string
+  application_name: string
+  environment_id: string
+  environment_name: string
+  desired_state: DatabaseInstanceDTO["desired_state"]
+  status: DatabaseInstanceDTO["status"]
+  storage_used_bytes: number
+  created_at: string
+  /** The work that runs now, or that runs next. */
+  current_operation?: DatabaseOperationDTO["operation_type"]
+  /** The newest one, also when it failed. */
+  last_backup?: Pick<DatabaseBackupDTO, "status" | "created_at">
+  /** Missing when no schedule is on. */
+  backup_schedule?: string
+  outside_access: boolean
+}
+
 /** An app that has the address of a database in its variables. */
 export type DatabaseUserDTO = { service_id: string; service_name: string; application_id: string; application_name: string; environment_id: string; environment_name: string }
 
@@ -815,6 +839,7 @@ export const api = {
   databaseBackupPolicy: (instanceID: string, signal?: AbortSignal) => apiRequest<{ policy: DatabaseBackupPolicyDTO | null }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { signal }),
   saveDatabaseBackupPolicy: (instanceID: string, input: { destination_id: string; enabled: boolean; schedule: string; timezone: string; retention_days: number }) => apiRequest<{ policy: DatabaseBackupPolicyDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { method: "PUT", body: JSON.stringify(input) }),
   databaseBackups: (instanceID: string, signal?: AbortSignal) => apiRequest<{ backups: DatabaseBackupDTO[] }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { signal }),
+  databases: (signal?: AbortSignal) => apiRequest<{ databases: ListedDatabaseDTO[] }>("/api/databases", { signal }),
   deletedDatabaseBackups: (signal?: AbortSignal) => apiRequest<{ backups: DeletedDatabaseBackupDTO[] }>("/api/database-backups/deleted", { signal }),
   createDatabaseBackup: (instanceID: string) => apiRequest<{ backup: DatabaseBackupDTO; operation: DatabaseOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { method: "POST" }),
   restoreDatabaseBackup: (backupID: string, input: { mode?: "new_service" | "replace_current"; target_instance_id?: string; confirmation?: string; application_id?: string; environment_id?: string; name?: string }) =>
@@ -930,6 +955,7 @@ export const queryKeys = {
   systemStatus: ["system-status"] as const,
   settings: ["settings"] as const,
   applications: ["applications"] as const,
+  databases: ["databases"] as const,
   databaseEngines: ["database-engines"] as const,
   backupDestinations: ["backup-destinations"] as const,
   databaseOperation: (id: string) => ["database-operations", id] as const,

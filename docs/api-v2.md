@@ -47,6 +47,7 @@ consequences are visible through this API:
   working as before — but more than one operation can now be outstanding, so
   a client showing "the active operation" should prefer the `running` one.
 
+- `GET /api/databases` lists every database in every project and environment that is not deleted, in one request: status, `storage_used_bytes`, `last_backup`, `backup_schedule` (absent when no schedule is on), `outside_access`, and `current_operation` while work waits or runs.
 - `GET /api/database-engines`
 - `POST /api/applications/:applicationID/database-services`
 - `GET /api/services/:serviceID`

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 
+import type { DatabaseBackupDTO } from "@/api"
 import { Status } from "@/components/status"
 import { When } from "@/components/when"
 import { backupPill } from "@/lib/databases"
@@ -12,6 +13,11 @@ export function LastBackup({ instanceID, href }: { instanceID: string; href: str
   const { data: last, isPending, isError } = useQuery({ ...backupsQuery(instanceID), select: ({ backups }) => backups[0] ?? null })
   if (isPending) return "Loading"
   if (isError && last === undefined) return "Could not load"
+  return <BackupState last={last} href={href} />
+}
+
+/** The state and the age of a backup, or that there is none. */
+export function BackupState({ last, href }: { last?: Pick<DatabaseBackupDTO, "status" | "created_at"> | null; href: string }) {
   if (!last) return <Link to={href} className={textLink}>None yet</Link>
   const { tone, label } = backupPill(last.status)
   return (

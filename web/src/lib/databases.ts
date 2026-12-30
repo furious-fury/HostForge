@@ -113,7 +113,7 @@ const mostUrgent: DatabaseInstanceDTO["status"][] = ["failed", "unhealthy", "pro
  * One status for all environments of a database. The status of a job, such as
  * "running", is about the job and must never show as the status of the database.
  */
-export function databaseOverallPill(instances: readonly DatabaseInstanceDTO[], job?: DatabaseOperationDTO): Pill {
+export function databaseOverallPill(instances: readonly Pick<DatabaseInstanceDTO, "status">[], job?: Pick<DatabaseOperationDTO, "operation_type">): Pill {
   const change = job && changes[job.operation_type]
   if (change) return { tone: "running", label: change.pill }
   const status = mostUrgent.find((candidate) => instances.some((instance) => instance.status === candidate))

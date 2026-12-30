@@ -23,6 +23,9 @@ changes, since the API has not yet reached 1.0 stability.
   port, and list IP addresses if only those may connect. It needs no config
   file and no domain: without one it uses the free `sslip.io` address of the
   server.
+- **A Databases page.** It lists every database in every project with its state,
+  storage, last backup and outside access, and warns when a database has no
+  backup schedule.
 - **A Backups page.** It shows the last backup of every database. It also keeps
   the backups of deleted databases, and makes a new database from one.
 

@@ -35,6 +35,8 @@ function drawn(shape: ReactNode): ComponentType<Omit<IconProps, "menu">> {
   }
 }
 
+const DatabaseOutlineIcon = iconsax(Coin1)
+
 export const ActivityIcon = iconsax(Activity)
 export const ArchiveIcon = iconsax(Box)
 export const ArrowClockwiseIcon = iconsax(Refresh)
@@ -56,7 +58,17 @@ export const CodeIcon = iconsax(Code1)
 export const CopyIcon = iconsax(Copy)
 export const CpuIcon = iconsax(Cpu)
 export const CubeIcon = iconsax(Box1)
-export const DatabaseIcon = iconsax(Coin1)
+/** The menu versions of Iconsax's cylinder are coins with a money sign, so these two are drawn. */
+export const DatabaseIcon: Icon = ({ menu, ...props }) => {
+  if (!menu) return <DatabaseOutlineIcon {...props} />
+  const { size = "1em", className, ...rest } = props
+  return (
+    <svg aria-hidden={rest["aria-label"] ? undefined : true} viewBox="0 0 24 24" width={size} height={size} fill="currentColor" {...rest} className={cn("shrink-0", className)}>
+      <ellipse cx="12" cy="5.5" rx="8" ry="3.5" />
+      <path opacity={menu === "open" ? 1 : 0.4} d="M4 8.4c1.7 1.4 4.7 2.1 8 2.1s6.3-.7 8-2.1V12c0 1.9-3.6 3.5-8 3.5S4 13.9 4 12zM4 15c1.7 1.4 4.7 2.1 8 2.1s6.3-.7 8-2.1v3.5c0 1.9-3.6 3.5-8 3.5s-8-1.6-8-3.5z" />
+    </svg>
+  )
+}
 /** A deploy, everywhere. */
 export const DeployIcon = iconsax(Send2)
 export const DesktopIcon = iconsax(Monitor)
