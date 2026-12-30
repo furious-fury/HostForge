@@ -37,6 +37,10 @@ changes, since the API has not yet reached 1.0 stability.
 - **A clearer Health page.** Each server check says what it does and how to fix
   it. You check and sync routes there, no longer in Settings. It shows what uses
   the disk, and has a report to copy into a bug report.
+- **An Activity page.** One list of what changed on the server: projects,
+  domains, databases, backups and settings, with what failed and why. Filter it
+  by project, service, type, result and date. It replaces the Activity tab of a
+  project.
 
 ### Changed
 

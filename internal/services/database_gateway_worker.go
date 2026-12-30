@@ -241,7 +241,38 @@ func runDatabaseGatewayWorker(stopCtx context.Context, log *slog.Logger, cfg *co
 	}
 }
 
+// recordDatabaseGatewayOperationEvent tells the activity list how work on the
+// outside access of a database ended. Work on the gateway itself has no database.
+func recordDatabaseGatewayOperationEvent(ctx context.Context, store *repository.Store, operation repository.DatabaseGatewayOperation) {
+	completed, err := store.GetDatabaseGatewayOperation(ctx, operation.ID)
+	if err != nil || completed.ConnectionID == "" || (completed.Status != "success" && completed.Status != "failed" && completed.Status != "cancelled") {
+		return
+	}
+	connection, err := store.GetDatabaseExternalConnection(ctx, completed.ConnectionID)
+	if err != nil {
+		return
+	}
+	route, err := store.GetDatabaseGatewayRoute(ctx, connection.RouteID)
+	if err != nil {
+		return
+	}
+	instance, err := store.GetDatabaseInstance(ctx, route.DatabaseInstanceID)
+	if err != nil {
+		return
+	}
+	service, err := store.GetService(ctx, instance.ServiceID)
+	if err != nil {
+		return
+	}
+	_ = store.RecordPlatformEvent(ctx, repository.PlatformEventInput{
+		ApplicationID: service.ApplicationID, ServiceID: service.ID, EnvironmentID: instance.EnvironmentID,
+		EventType: "database_external_access", Status: completed.Status, Actor: completed.Actor,
+		Message: "Database " + strings.ReplaceAll(completed.OperationType, "_", " ") + " " + completed.Status, Detail: completed.ID,
+	})
+}
+
 func processDatabaseGatewayOperation(ctx context.Context, log *slog.Logger, cfg *config.Config, store *repository.Store, sealer *envcrypt.Sealer, dockerClient *mobyclient.Client, operation repository.DatabaseGatewayOperation, routeNotifier RouteNotifier) {
+	defer recordDatabaseGatewayOperationEvent(context.WithoutCancel(ctx), store, operation)
 	fail := func(code string, failure error) {
 		failure = safeDatabaseOperationError(failure)
 		_, _ = store.UpdateDatabaseGatewayOperation(context.WithoutCancel(ctx), operation.ID, "failed", "failed", operation.ProgressPercent, code, failure.Error())

@@ -10,7 +10,7 @@ import { Tray } from "@/components/tray"
 import { oldProjectPages, type ServicePlace } from "@/lib/links"
 
 const loadOverview = () => import("@/overview-screen")
-const loadApplicationActivity = () => import("@/application-activity")
+const loadActivity = () => import("@/activity-screen")
 const loadNewProject = () => import("@/new-project-screen")
 const loadProject = () => import("@/project-screen")
 const loadProjects = () => import("@/projects-screen")
@@ -38,11 +38,11 @@ const loadDatabaseBackups = () => import("@/database-backups-screen")
 const loadDatabaseSettings = () => import("@/database-settings-screen")
 const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
+const routeModuleLoaders = [loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
-const ApplicationActivity = lazy(() => loadApplicationActivity().then((module) => ({ default: module.ApplicationActivity })))
+const ActivityScreen = lazy(() => loadActivity().then((module) => ({ default: module.ActivityScreen })))
 const NewProjectScreen = lazy(() => loadNewProject().then((module) => ({ default: module.NewProjectScreen })))
 const ProjectScreen = lazy(() => loadProject().then((module) => ({ default: module.ProjectScreen })))
 const ProjectsScreen = lazy(() => loadProjects().then((module) => ({ default: module.ProjectsScreen })))
@@ -98,6 +98,7 @@ function newScreen(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
   if (path === "/databases/new") return <AddDatabaseScreen />
+  if (path === "/activity") return <ActivityScreen />
   if (path === "/health") return <HealthScreen />
   if (path === "/domains") return <DomainsScreen />
   if (path === "/backups") return <BackupsScreen />
@@ -108,8 +109,9 @@ function newScreen(path: string) {
 
   const [root, projectID, environmentID, serviceID, tab, deploymentID, ...more] = path.split("/").filter(Boolean)
   if (root === "deployments" && !environmentID) return projectID ? <DeploymentScreen deploymentID={projectID} /> : <AllDeploymentsScreen />
-  // The deployments of one project are a filter of all deployments.
+  // The deployments and the activity of one project are a filter of the full list.
   if (root === "projects" && environmentID === "deployments" && !serviceID) return <Navigate replace to={`/deployments?project=${projectID}`} />
+  if (root === "projects" && environmentID === "activity" && !serviceID) return <Navigate replace to={`/activity?project=${projectID}`} />
 
   if (root !== "projects" || more.length) return undefined
   if (!projectID) return <ProjectsScreen />
@@ -155,15 +157,10 @@ export default function ApplicationsApp() {
   }, [])
   const observability = path === "/observability"
   const globalSettings = path === "/settings"
-  const applicationMatch = path.match(/^\/projects\/([^/]+)/)
-  const applicationID = applicationMatch?.[1]
-  const applicationBase = applicationID ? "/projects/" + applicationID : ""
-  const applicationActivity = path === applicationBase + "/activity"
 
   // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
   const oldScreen = globalSettings ? <GlobalSettings />
     : observability ? <ObservabilityScreen />
-    : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
     : undefined
 
   return (

@@ -17,18 +17,17 @@ export function projectPath({ projectID, environmentID }: Omit<ServicePlace, "se
   return `/projects/${projectID}/${environmentID}`
 }
 
-// Activity gets its own page in step 8 of docs/ui-revamp-plan.md, and then leaves this row.
-const projectPages = { Overview: "", Domains: "/domains", Variables: "/variables", Activity: "/activity", Settings: "/settings" }
+const projectPages = { Overview: "", Domains: "/domains", Variables: "/variables", Settings: "/settings" }
 
 export type ProjectTab = keyof typeof projectPages
 
 export const projectTabs = Object.keys(projectPages) as ProjectTab[]
 
-/** Activity and Settings are for the whole project. They only remember the environment for the way back. */
+/** Settings is for the whole project. It only remembers the environment for the way back. */
 export function projectTabPath(projectID: string, tab: ProjectTab, environmentID?: string) {
   const base = `/projects/${projectID}`
   if (!environmentID) return base + (tab === "Variables" ? "/environment" : projectPages[tab])
-  if (tab === "Activity" || tab === "Settings") return `${base}${projectPages[tab]}?environment=${environmentID}`
+  if (tab === "Settings") return `${base}${projectPages[tab]}?environment=${environmentID}`
   return `${base}/${environmentID}${projectPages[tab]}`
 }
 

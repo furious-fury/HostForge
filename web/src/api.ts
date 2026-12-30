@@ -522,6 +522,28 @@ export type PlatformEventDTO = {
   message: string
   detail?: string
   created_at: string
+  application_name?: string
+  environment_name?: string
+  service_name?: string
+  /** Empty when the service does not exist any more. */
+  service_type?: ServiceDTO["service_type"]
+  application_deleted?: boolean
+  /** Why database work failed. */
+  error_code?: string
+}
+
+export type EventFilter = {
+  /** "activity" leaves out deploys, and database work that only waits. */
+  feed?: "activity"
+  applicationID?: string
+  serviceID?: string
+  type?: string
+  group?: string
+  result?: "ok" | "failed"
+  dateFrom?: string
+  dateTo?: string
+  cursor?: string
+  limit?: number
 }
 
 export type GitHubInstallationDTO = {
@@ -882,8 +904,11 @@ export const api = {
     const payload = await apiRequest<{ supported: boolean; error_code?: string; samples: HostSampleDTO[] | null }>("/api/system/host/history?points=" + points, { signal })
     return { ...payload, samples: payload.samples ?? [] }
   },
-  events: (filters: { applicationID?: string; serviceID?: string; type?: string; dateFrom?: string; dateTo?: string; cursor?: string; limit?: number } = {}, signal?: AbortSignal) => {
+  events: (filters: EventFilter = {}, signal?: AbortSignal) => {
     const params = new URLSearchParams()
+    if (filters.feed) params.set("feed", filters.feed)
+    if (filters.group) params.set("group", filters.group)
+    if (filters.result) params.set("result", filters.result)
     if (filters.applicationID) params.set("application_id", filters.applicationID)
     if (filters.serviceID) params.set("service_id", filters.serviceID)
     if (filters.type) params.set("type", filters.type)
@@ -978,6 +1003,7 @@ export const queryKeys = {
   observabilityDeploySteps: (filters: DeployStepObservabilityFilter = {}) => ["observability-deploy-steps", filters] as const,
   hostSnapshot: ["host-snapshot"] as const,
   hostHistory: (points = 120) => ["host-history", points] as const,
+  eventList: (filter: EventFilter) => ["events", filter] as const,
   events: (applicationID = "", serviceID = "", type = "") => ["events", applicationID, serviceID, type] as const,
   githubApp: ["github-app"] as const,
   githubInstallations: ["github-installations"] as const,

@@ -18,7 +18,7 @@ type ProjectPageProps = {
   projectID: string
   /** Without it, the page opens the one that `?environment=` names, or Production. */
   environmentID?: string
-  tab: Exclude<ProjectTab, "Settings" | "Activity">
+  tab: Exclude<ProjectTab, "Settings">
   actions?: (project: ProjectDetail, environment: EnvironmentDTO) => ReactNode
   children: (project: ProjectDetail, environment: EnvironmentDTO) => ReactNode
 }

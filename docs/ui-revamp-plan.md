@@ -43,7 +43,7 @@ The menu has four groups. Each item opens a page you can work on.
 - It folds down to icons on desktop. The browser remembers the choice.
 - Below the menu: server health, the version, "Update available" (G13) and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
-- Until their pages exist: Settings is one item in the Server group, and Deployments has the place of Activity in the bottom bar.
+- Until its pages exist, Settings is one item in the Server group.
 
 **Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, Sandboxes in Workspace, and Sign-in in Settings.
 
@@ -190,7 +190,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 - Services: what each does now, last deploy, address.
 - Databases: what each does now, last backup, which services use it.
 - "Add service", with two choices: app or database.
-- Tabs: Overview, Domains, Variables, Settings. Activity stays here until its own page exists (21).
+- Tabs: Overview, Domains, Variables, Settings. The activity of one project is a filter of Activity (21).
 - An app that is not set up in this environment stays in the list, with "Set up".
 - Databases that an older version deleted, with the date until which their data is kept. Hidden when there are none.
 
@@ -459,7 +459,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Must not:** show who did it, until there are real users.
 
-**Phone:** made for. **Server:** works for events today. G9 adds database work and backups.
+**Phone:** made for. **Server:** ready. `GET /api/events?feed=activity` leaves out deploys and database work that only waits, and adds names.
 
 ### 22. Observability
 
@@ -579,7 +579,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G6** | The start of a step. Only its end is saved | Deployment |
 | **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
 | **G8** | The request ID in every error answer | All screens |
-| **G9** | One list of events, backups and database work | Activity |
+| **G9** | One list of events, backups and database work. Done. | Activity |
 | **G10** | Short names for projects and services in addresses | All addresses |
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | Done: one request for every database (`GET /api/databases`) and one for every domain (`GET /api/domains`) | All databases, All domains |
@@ -599,7 +599,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
-8. ▶️ **Activity, Observability and Health** (21, 22, 28). Health is done.
+8. ▶️ **Activity, Observability and Health** (21, 22, 28). Activity and Health are done.
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 

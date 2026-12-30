@@ -96,7 +96,7 @@ describe("project shell with a newly created empty project", () => {
     expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/onboarding")
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     const menu = screen.getByRole("navigation", { name: "Main" })
-    expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Databases", "Domains", "Deployments", "Observability", "Backups", "Health", "Settings"])
+    expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Databases", "Domains", "Deployments", "Activity", "Observability", "Backups", "Health", "Settings"])
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page")
   })
 
@@ -155,7 +155,7 @@ describe("project shell with a newly created empty project", () => {
 
     expect(await screen.findByRole("heading", { name: activeTab === "Settings" ? "Details" : "Domains" })).toBeInTheDocument()
     const tabs = screen.getByRole("navigation", { name: "Project navigation" })
-    for (const label of ["Overview", "Domains", "Variables", "Activity", "Settings"]) {
+    for (const label of ["Overview", "Domains", "Variables", "Settings"]) {
       expect(within(tabs).getByRole("link", { name: label })).toBeInTheDocument()
     }
     expect(within(tabs).getByRole("link", { name: activeTab })).toHaveAttribute("aria-current", "page")

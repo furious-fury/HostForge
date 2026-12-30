@@ -120,7 +120,10 @@ func (s *server) handleEnvironmentVariables(w http.ResponseWriter, r *http.Reque
 		_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: applicationID, ServiceID: item.ServiceID, EnvironmentID: environmentID, EventType: "configuration", Status: "updated", Actor: "operator", Message: "Environment variable replaced", Detail: item.Key})
 		writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "variable": item})
 	case http.MethodDelete:
-		err := s.store.DeleteEnvironmentVariable(r.Context(), applicationID, environmentID, variableID)
+		item, err := s.store.GetEnvironmentVariableMeta(r.Context(), applicationID, environmentID, variableID)
+		if err == nil {
+			err = s.store.DeleteEnvironmentVariable(r.Context(), applicationID, environmentID, variableID)
+		}
 		if errorsIsNoRows(err) {
 			writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "variable_not_found"})
 			return
@@ -129,7 +132,7 @@ func (s *server) handleEnvironmentVariables(w http.ResponseWriter, r *http.Reque
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "delete_variable_failed"})
 			return
 		}
-		_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: applicationID, EnvironmentID: environmentID, EventType: "configuration", Status: "deleted", Actor: "operator", Message: "Environment variable deleted", Detail: variableID})
+		_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{ApplicationID: applicationID, ServiceID: item.ServiceID, EnvironmentID: environmentID, EventType: "configuration", Status: "deleted", Actor: "operator", Message: "Environment variable deleted", Detail: item.Key})
 		writeJSON(w, http.StatusOK, map[string]string{"status": "deleted"})
 	default:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})

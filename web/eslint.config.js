@@ -8,7 +8,6 @@ import tseslint from "typescript-eslint"
 // screen is rebuilt. Do not add a file.
 const oldScreens = [
   "src/app-error-boundary.tsx",
-  "src/application-activity.tsx",
   "src/applications-app.tsx",
   "src/auth-screens.tsx",
   "src/observability-screen.tsx",
