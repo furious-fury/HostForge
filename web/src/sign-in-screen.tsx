@@ -117,7 +117,7 @@ function SecretForm({ returnTo }: { returnTo: string }) {
       <Field label="Admin secret" error={signIn.error ? signInError(signIn.error) : undefined}>
         {(control) => (
           <div className="flex gap-2">
-            <Input {...control} autoFocus type={shown ? "text" : "password"} value={secret} onChange={(event) => { setSecret(event.target.value); signIn.reset() }} autoComplete="current-password" autoCapitalize="none" spellCheck={false} className={shown ? "font-mono" : undefined} />
+            <Input {...control} autoFocus type={shown ? "text" : "password"} value={secret} onChange={(event) => { setSecret(event.target.value); signIn.reset() }} autoComplete="new-password" autoCapitalize="none" spellCheck={false} className={shown ? "font-mono" : undefined} />
             <Button type="button" variant="quiet" aria-pressed={shown} aria-label="Show the admin secret" onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</Button>
           </div>
         )}

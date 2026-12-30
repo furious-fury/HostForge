@@ -52,6 +52,8 @@ describe("the admin secret", () => {
     const user = open()
     const field = await screen.findByLabelText("Admin secret")
     expect(field).toHaveAttribute("type", "password")
+    // Browsers ignore "off" on a password. This value stops the autofill.
+    expect(field).toHaveAttribute("autocomplete", "new-password")
     await user.click(screen.getByRole("button", { name: "Show the admin secret" }))
     expect(field).toHaveAttribute("type", "text")
   })
