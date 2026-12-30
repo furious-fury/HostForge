@@ -1,4 +1,4 @@
-import type { api, AppRuntimeDTO, DatabaseInstanceDTO, DeploymentDTO, DomainDTO, ServiceEnvironmentStateDTO } from "@/api"
+import type { api, ApplicationDTO, AppRuntimeDTO, DatabaseInstanceDTO, DeploymentDTO, DomainDTO, ServiceEnvironmentStateDTO } from "@/api"
 import type { Tone } from "@/components/status"
 import { isRunning } from "@/lib/deployments"
 import { servicePath, serviceTabPath } from "@/lib/links"
@@ -120,4 +120,23 @@ export function countServices(rows: readonly ServiceRow[]) {
 
 export function isDeploying(row: ServiceRow) {
   return Boolean(row.lastDeployment && isRunning(row.lastDeployment))
+}
+
+/**
+ * The health of one environment in the list of projects, or nothing when it is
+ * empty. The counts of the server miss a crash, so they are only for a project
+ * without rows, such as an archived one.
+ */
+export function environmentHealth(counts: Pick<NonNullable<ApplicationDTO["environment_health"]>[number], "configured_count" | "service_count" | "running_count">, rows: readonly ServiceRow[]): ServiceRow["status"] | undefined {
+  const count = (state: ServiceState) => rows.filter((row) => row.state === state).length
+  const total = rows.length || (counts.configured_count ?? counts.service_count)
+  const running = rows.length ? count("running") : counts.running_count
+  const down = count("down")
+  if (!total) return undefined
+  if (down) return { tone: "bad", label: `${down} failed` }
+  if (running === total) return { tone: "good", label: "Running" }
+  if (running) return { tone: "off", label: `${running} of ${total} running` }
+  if (count("changing")) return { tone: "running", label: "Starting" }
+  if (rows.length && count("not deployed") === total) return { tone: "off", label: "Not deployed" }
+  return { tone: "off", label: "Stopped" }
 }

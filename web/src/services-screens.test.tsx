@@ -5,7 +5,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { APIError, api, type ApplicationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
-import { AddService, ServiceOverview, ServicesList } from "@/services-screens"
+import { AddService, ServiceOverview } from "@/services-screens"
 import { ToastProvider } from "@/toast-provider"
 
 const application: ApplicationDTO = {
@@ -64,17 +64,6 @@ function renderOverview() {
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <ToastProvider><ServiceOverview applicationID={application.id} service={service.id} /></ToastProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  )
-}
-
-function renderServicesList() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <MemoryRouter>
-        <ToastProvider><ServicesList applicationID={application.id} /></ToastProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -388,89 +377,5 @@ describe("service overview", () => {
     expect(await screen.findByText("PostgreSQL application-user setup exited with code 2")).toBeInTheDocument()
     expect(screen.getByText(/failed container was removed by the earlier provisioning workflow/i)).toBeInTheDocument()
     expect(logs).not.toHaveBeenCalled()
-  })
-})
-
-describe("services list", () => {
-  it("separates retained databases from active services", async () => {
-    const user = userEvent.setup()
-    const deletedDatabase: ServiceDTO = { ...service, id: "database-deleted", service_type: "database", name: "Old Redis", repo_url: "", runtime: "database", stack_kind: "redis", stack_label: "Redis", internal_port: 6379 }
-    const failedDatabase: ServiceDTO = { ...service, id: "database-failed", service_type: "database", name: "Failed MySQL", repo_url: "", runtime: "database", stack_kind: "mysql", stack_label: "MySQL", internal_port: 3306 }
-    vi.spyOn(api, "application").mockResolvedValue({
-      application,
-      environments: [environment],
-      services: [service, failedDatabase, deletedDatabase],
-      service_bindings: { [service.id]: [] },
-      database_instances: {
-        [failedDatabase.id]: [{
-          id: "instance-failed", service_id: failedDatabase.id, environment_id: environment.id, engine_version: "8.4",
-          network_alias: "failed-mysql-production", internal_port: 3306, volume_name: "hostforge-db-failed-mysql", resource_preset: "development",
-          cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running", status: "failed",
-          created_at: "2026-07-17T09:00:00Z", updated_at: "2026-07-17T09:00:00Z",
-        }],
-        [deletedDatabase.id]: [{
-          id: "instance-deleted", service_id: deletedDatabase.id, environment_id: environment.id, engine_version: "8",
-          network_alias: "old-redis-production", internal_port: 6379, volume_name: "hostforge-db-old-redis", resource_preset: "development",
-          cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "deleted", status: "deleted",
-          purge_after: "2026-07-24T09:00:00Z", created_at: "2026-07-17T09:00:00Z", updated_at: "2026-07-17T09:00:00Z",
-        }],
-      },
-    })
-
-    renderServicesList()
-
-    expect(await screen.findByRole("link", { name: /API/ })).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Failed MySQL/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Old Redis/ })).not.toBeInTheDocument()
-    const categories = screen.getByRole("tablist", { name: "Service categories" })
-    await user.click(within(categories).getByRole("tab", { name: /Failed/ }))
-    expect(await screen.findByRole("link", { name: /Failed MySQL/ })).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /API/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Old Redis/ })).not.toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Failed services" })).toBeInTheDocument()
-    await user.click(within(categories).getByRole("tab", { name: /Deleted/ }))
-    expect(await screen.findByRole("link", { name: /Old Redis/ })).toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /API/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole("link", { name: /Failed MySQL/ })).not.toBeInTheDocument()
-    expect(screen.getByRole("heading", { name: "Deleted databases" })).toBeInTheDocument()
-  })
-
-  it("shows an active staging binding instead of an empty production binding", async () => {
-    const staging = { ...environment, id: "env-staging", name: "Staging", slug: "staging", kind: "staging" as const }
-    vi.spyOn(api, "application").mockResolvedValue({
-      application,
-      environments: [environment, staging],
-      services: [service],
-      service_bindings: {
-        [service.id]: [{
-          service_id: service.id,
-          environment_id: environment.id,
-          branch: "",
-          auto_deploy: false,
-          active_deployment_id: "",
-          desired_state: "running",
-          created_at: "2026-07-01T00:00:00Z",
-          updated_at: "2026-07-01T00:00:00Z",
-        }, {
-          service_id: service.id,
-          environment_id: staging.id,
-          branch: "develop",
-          auto_deploy: true,
-          active_deployment_id: "deployment-staging",
-          desired_state: "running",
-          created_at: "2026-07-01T00:00:00Z",
-          updated_at: "2026-07-01T00:00:00Z",
-        }],
-      },
-    })
-
-    renderServicesList()
-
-    expect(await screen.findByText("develop")).toBeInTheDocument()
-    expect(screen.getByText("deployment-staging")).toBeInTheDocument()
-    expect(screen.getAllByText("Staging")).toHaveLength(2)
-    expect(screen.getAllByText("Running").length).toBeGreaterThan(0)
-    expect(screen.queryByText("Configuration required")).not.toBeInTheDocument()
-    expect(screen.getAllByRole("img", { name: "Node.js · Vite stack icon" }).length).toBeGreaterThan(0)
   })
 })

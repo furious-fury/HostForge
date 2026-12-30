@@ -22,7 +22,7 @@ export function DatabaseIdentity({ engine, label, className, iconClassName, imag
   const name = label || engine || "Database"
   const iconPath = databaseIconPath(engine)
   return <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-card", iconClassName)} title={`${name} database`}>
+    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-card", iconPath && "dark:bg-foreground", iconClassName)} title={`${name} database`}>
       {iconPath ? <img src={iconPath} alt={`${name} database icon`} className={cn("size-6 object-contain", imageClassName)} /> : <DatabaseIcon className="size-5 text-muted-foreground" aria-hidden="true" />}
     </span>
     {showLabel && <span className="truncate text-small font-medium">{name}</span>}

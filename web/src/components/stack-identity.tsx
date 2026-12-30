@@ -30,11 +30,12 @@ function stackIconPath(kind = "", label = "") {
   return ""
 }
 
+/** Some logos are black, so in dark mode a logo stands on a light tile. */
 export function StackIdentity({ kind, label, className, iconClassName, showLabel = true }: StackIdentityProps) {
   const name = label || kind || "Not detected"
   const iconPath = stackIconPath(kind, label)
   return <span className={cn("inline-flex min-w-0 items-center gap-2", className)}>
-    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-card", iconClassName)} title={`${name} stack`}>
+    <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg border bg-card", iconPath && "dark:bg-foreground", iconClassName)} title={`${name} stack`}>
       {iconPath ? <img src={iconPath} alt={`${name} stack icon`} className="size-5 object-contain" /> : <FileCodeIcon className="size-[18px] text-muted-foreground" aria-hidden="true" />}
     </span>
     {showLabel && <span className="truncate text-small font-medium">{name}</span>}

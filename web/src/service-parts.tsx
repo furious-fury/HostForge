@@ -1,14 +1,17 @@
 import { useMutation } from "@tanstack/react-query"
 import type { ComponentProps, ReactElement } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 
 import { api } from "@/api"
 import { Alert } from "@/components/alert"
 import { ConfirmationAction } from "@/components/confirmation-action"
-import { DeployIcon } from "@/components/icons"
+import { ArrowClockwiseIcon, DeployIcon, PlayIcon, TextAlignLeftIcon } from "@/components/icons"
 import { Button } from "@/components/ui/button"
+import { WebAddress } from "@/components/web-address"
+import { When } from "@/components/when"
+import { DeploymentStatus } from "@/deployment-parts"
 import { errorText } from "@/lib/format"
-import { deploymentPath } from "@/lib/links"
+import { deploymentPath, textLink } from "@/lib/links"
 import { isDeploying, type ServiceRow } from "@/lib/services"
 import { useRefreshServices } from "@/project-queries"
 import { useToast } from "@/toast-provider"
@@ -96,5 +99,35 @@ export function DeployAction({ row, trigger, watch = false }: { row: ServiceRow;
       {!deploy.isPending && <DeployIcon />}
       {trigger.props.children}
     </trigger.type>
+  )
+}
+
+/** The cells of a table of services. */
+export function LastDeploy({ row }: { row: ServiceRow }) {
+  if (row.instanceID) return "None"
+  if (!row.lastDeployment) return row.liveDeploymentID ? <Link to={`/deployments/${row.liveDeploymentID}`} className={textLink}>Open</Link> : "None yet"
+  return (
+    <Link to={deploymentPath(row.lastDeployment)} className={`${textLink} inline-flex items-center gap-2 whitespace-nowrap`}>
+      <DeploymentStatus deployment={row.lastDeployment} />
+      <span className="font-mono text-small font-normal text-muted-foreground"><When at={row.lastDeployment.created_at} /></span>
+    </Link>
+  )
+}
+
+export function ServiceAddress({ row }: { row: ServiceRow }) {
+  if (row.url) return <WebAddress url={row.url} className="md:max-w-36 2xl:max-w-80" />
+  return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
+}
+
+export function RowActions({ row }: { row: ServiceRow }) {
+  const place = `${row.service}, ${row.environment}`
+  const restart = row.state === "stopped" ? "Start" : "Restart"
+
+  return (
+    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
+      <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
+      {row.state !== "not deployed" && !row.needsDeploy && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={restart} aria-label={`${restart} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
+      {row.canDeploy && <DeployAction row={row} trigger={<Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} />} />}
+    </span>
   )
 }

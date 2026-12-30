@@ -12,6 +12,14 @@ export function servicePath({ projectID, environmentID, serviceID }: ServicePlac
   return `/projects/${projectID}/${environmentID}/${serviceID}`
 }
 
+/** One environment of a project. */
+export function projectPath({ projectID, environmentID }: Omit<ServicePlace, "serviceID">) {
+  return `/projects/${projectID}/${environmentID}`
+}
+
+/** Old project pages have a name in the place of the environment: `/projects/:project/domains`. */
+export const oldProjectPages = ["services", "deployments", "domains", "environment", "activity", "settings"]
+
 export type ServiceTab = "deployments" | "logs" | "metrics" | "variables" | "domains" | "settings"
 
 export function serviceTabPath(place: ServicePlace, tab: ServiceTab) {
