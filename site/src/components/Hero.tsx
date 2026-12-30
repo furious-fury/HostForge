@@ -30,9 +30,8 @@ export function Hero() {
         initial={{ opacity: 0, y: 16 }}
         transition={{ duration: 0.6, delay: 0.2 }}
       >
-        HostForge maps GitHub App repositories and branches to production or staging, builds with Railpack and
-        BuildKit, keeps containers on private host ports, and publishes only validated Caddy routes. SQLite stores
-        applications, services, deployments, encrypted configuration, and observability data.
+        Connect a GitHub repository, and HostForge builds it, runs it and gives it an address with HTTPS. Add a database
+        with one form. Everything runs on one Linux server that you own.
       </motion.p>
 
       <motion.div

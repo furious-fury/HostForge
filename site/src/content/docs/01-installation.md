@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Build and configure HostForge with Railpack, BuildKit, Docker, and Caddy.
+description: Install HostForge on a new server, sign in, update it, and get back in when you are locked out.
 slug: installation
 group: Getting Started
 order: 2
@@ -19,7 +19,7 @@ This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest 
 Pin a specific release instead of the latest:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo HOSTFORGE_VERSION=v0.9.0 bash
+curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo HOSTFORGE_VERSION=v0.10.0 bash
 ```
 
 ## Prerequisites
@@ -64,7 +64,7 @@ The installer places binaries under `/usr/local/bin` by default. The systemd opt
 
 ## Required configuration
 
-Set the management/session/webhook secrets and writable data directory in the environment file. The active builder also requires:
+The one-line installer does all of this for you. For any other way to install, set the management/session/webhook secrets and writable data directory in the environment file. The active builder also requires:
 
 ```bash
 HOSTFORGE_RAILPACK_ENABLED=true

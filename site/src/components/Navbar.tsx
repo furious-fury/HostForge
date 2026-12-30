@@ -26,7 +26,7 @@ export function Navbar() {
           Docs
         </NavLink>
         <a
-          href="https://github.com/search?q=HostForge+PaaS&type=repositories"
+          href="https://github.com/furious-fury/HostForge"
           className="font-mono text-xs font-medium uppercase tracking-wide text-muted transition-colors hover:text-text"
           rel="noreferrer"
           target="_blank"

@@ -6,14 +6,14 @@ group: Reference
 order: 21
 ---
 
-The **`hostforge-server`** process reads configuration from the environment (and flags). This table is condensed from the main **README** — treat that file as canonical when in doubt.
+The **`hostforge-server`** process reads configuration from the environment (and flags). The installer sets the required ones. The full list, with comments, is in [`scripts/hostforge-server.env.example`](https://github.com/furious-fury/HostForge/blob/main/scripts/hostforge-server.env.example).
 
 ## Core server
 
 | Variable | Purpose |
 |----------|---------|
 | `HOSTFORGE_LISTEN` | Listen address for API, UI, auth, webhooks (default `:8080`). |
-| `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for scripts that call the management API. It also signs in a browser while no GitHub account is linked. |
+| `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for scripts that call the management API. It also signs in a browser while there is no password and no linked GitHub account. |
 | `HOSTFORGE_SESSION_SECRET` | **Required.** HMAC key for signed cookies (≥ **16** chars). |
 | `HOSTFORGE_SESSION_COOKIE_NAME` | Cookie name (default `hostforge_session`). |
 | `HOSTFORGE_SESSION_TTL_MINUTES` | Session lifetime (default `720`). A value saved in Settings > General wins. |
@@ -54,13 +54,13 @@ The **`hostforge-server`** process reads configuration from the environment (and
 
 | Variable | Purpose |
 |----------|---------|
-| `HOSTFORGE_DNS_SERVER_IPV4` | Fixed IPv4 for UI/CLI hints (skips auto-detect) and for free `sslip.io` app addresses. |
+| `HOSTFORGE_DNS_SERVER_IPV4` | Fixed IPv4 for hints in the UI (skips auto-detect) and for free `sslip.io` app addresses. |
 | `HOSTFORGE_DNS_SERVER_IPV6` | Fixed IPv6 for AAAA hints. |
 | `HOSTFORGE_DNS_DETECT_URL` | Plain-text IPv4 discovery URL. |
 | `HOSTFORGE_DNS_DETECT_IPV6_URL` | Plain-text IPv6 discovery URL. |
 | `HOSTFORGE_DNS_DETECT_TIMEOUT_MS` | Discovery timeout (default `2500`). |
 
-## Application and service variable encryption
+## Encryption
 
 | Variable | Purpose |
 |----------|---------|
