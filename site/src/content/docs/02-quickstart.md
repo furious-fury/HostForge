@@ -2,7 +2,7 @@
 title: Quickstart
 description: From a new server to your first live app.
 slug: quickstart
-group: Getting Started
+group: Getting started
 order: 3
 ---
 

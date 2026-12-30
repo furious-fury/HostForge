@@ -1,11 +1,15 @@
-import { Outlet } from "react-router-dom";
+import { MotionConfig } from "framer-motion";
+import { Outlet, ScrollRestoration } from "react-router-dom";
 
 import { SiteThemeProvider } from "../hooks/useSiteTheme";
 
 export function SiteRootLayout() {
   return (
     <SiteThemeProvider>
-      <Outlet />
+      <MotionConfig reducedMotion="user">
+        <Outlet />
+        <ScrollRestoration />
+      </MotionConfig>
     </SiteThemeProvider>
   );
 }

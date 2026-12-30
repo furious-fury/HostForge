@@ -1,13 +1,11 @@
-import { Link } from "react-router-dom";
-
 import type { DocMeta } from "../lib/docs";
-import { useSiteTheme } from "../hooks/useSiteTheme";
 import type { TocItem } from "../lib/mdRender";
-import { DocsSidebar } from "./DocsSidebar";
+import { page } from "../lib/ui";
+import { DocsPhoneMenu, DocsSidebar } from "./DocsSidebar";
 import { DocsTOC } from "./DocsTOC";
+import { Footer } from "./Footer";
 import { Prose } from "./Prose";
-import { BrandMark } from "./BrandMark";
-import { ThemeToggle } from "./ThemeToggle";
+import { SiteHeader } from "./SiteHeader";
 
 type DocsLayoutProps = {
   meta: DocMeta;
@@ -17,54 +15,30 @@ type DocsLayoutProps = {
 };
 
 export function DocsLayout({ meta, slug, headings, html }: DocsLayoutProps) {
-  const { preference, cycleTheme } = useSiteTheme();
   return (
-    <div className="min-h-screen bg-bg font-sans text-text">
-      <header className="border-b border-border bg-bg/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-6 py-4">
-          <div className="flex items-center gap-4">
-            <Link to="/" className="flex items-center gap-2 font-mono text-lg font-semibold tracking-tight text-text">
-              <BrandMark />
-              HostForge
-            </Link>
-            <span className="hidden font-mono text-xs font-medium uppercase tracking-wide text-muted sm:inline">
-              Documentation
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 font-mono text-xs md:gap-3">
-            <ThemeToggle onCycle={cycleTheme} preference={preference} />
-            <a
-              className="text-muted transition-colors hover:text-text"
-              href={`/docs/${slug}.md`}
-              rel="noreferrer"
-              target="_blank"
-            >
-              View raw .md
-            </a>
-            <Link
-              className="border border-border-strong bg-primary px-4 py-2 font-semibold uppercase tracking-wide text-primary-ink"
-              to="/"
-            >
-              Home
-            </Link>
-          </div>
-        </div>
-      </header>
-
-      <div className="mx-auto flex max-w-6xl gap-8 px-6 py-10">
+    <>
+      <SiteHeader />
+      <div className={`${page} flex gap-10`}>
         <DocsSidebar />
-        <div className="flex min-w-0 flex-1 gap-10">
-          <div className="min-w-0 flex-1">
-            <p className="font-mono text-xs font-semibold uppercase tracking-wide text-muted">{meta.group}</p>
-            <h1 className="mt-2 font-mono text-3xl font-semibold tracking-tight text-text md:text-4xl">{meta.title}</h1>
-            <p className="mt-2 text-sm text-muted">{meta.description}</p>
-            <div className="mt-8">
-              <Prose html={html} />
-            </div>
-          </div>
-          <DocsTOC items={headings} />
-        </div>
+        <main className="min-w-0 flex-1 pb-16 pt-4 md:pt-10">
+          <DocsPhoneMenu slug={slug} title={meta.title} />
+          <h1 className="text-balance text-[clamp(1.875rem,4vw,2.5rem)] font-semibold leading-[1.15] tracking-[-0.03em]">
+            {meta.title}
+          </h1>
+          <p className="mt-3 max-w-[68ch] text-pretty text-lg text-muted">{meta.description}</p>
+          <Prose html={html} />
+          <a
+            href={`/docs/${slug}.md`}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-12 inline-flex min-h-11 items-center text-sm text-muted hover:text-text"
+          >
+            View this page as Markdown
+          </a>
+        </main>
+        <DocsTOC items={headings} />
       </div>
-    </div>
+      <Footer />
+    </>
   );
 }

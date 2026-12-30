@@ -1,35 +1,31 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: ["class", '[data-theme="dark"]'],
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
     extend: {
       colors: {
-        bg: "var(--hf-bg)",
-        surface: "var(--hf-surface)",
-        "surface-alt": "var(--hf-surface-alt)",
-        border: "var(--hf-border)",
-        "border-strong": "var(--hf-border-strong)",
-        text: "var(--hf-text)",
-        muted: "var(--hf-muted)",
-        primary: "var(--hf-primary)",
-        "primary-ink": "var(--hf-primary-ink)",
-        success: "var(--hf-success)",
-        danger: "rgb(var(--hf-danger-rgb) / <alpha-value>)",
-        warning: "var(--hf-warning)",
-        info: "var(--hf-info)",
+        bg: "color-mix(in srgb, var(--bg) calc(<alpha-value> * 100%), transparent)",
+        tray: "var(--tray)",
+        card: "var(--card)",
+        block: "var(--block)",
+        text: "var(--text)",
+        muted: "var(--muted)",
+        line: "var(--line)",
+        button: "var(--button)",
+        "button-line": "var(--button-line)",
+        good: "var(--good)",
+        accent: "rgb(205 242 74 / <alpha-value>)",
+        "accent-ink": "#171c05",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "sans-serif"],
-        mono: ["JetBrains Mono", "SFMono-Regular", "Menlo", "monospace"],
+        sans: ['"Geist Variable"', "system-ui", "sans-serif"],
+        mono: ['"Geist Mono Variable"', "ui-monospace", "monospace"],
       },
       borderRadius: {
-        none: "0px",
-      },
-      boxShadow: {
-        dashboard: "var(--shadow-dashboard)",
+        control: "10px",
       },
     },
   },
-  plugins: [require("@tailwindcss/typography"), require("tailwindcss-animate")],
+  plugins: [require("@tailwindcss/typography")],
 };

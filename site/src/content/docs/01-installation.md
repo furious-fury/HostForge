@@ -2,7 +2,7 @@
 title: Installation
 description: Install HostForge on a new server, sign in, update it, and get back in when you are locked out.
 slug: installation
-group: Getting Started
+group: Getting started
 order: 2
 ---
 

@@ -2,7 +2,7 @@
 title: Introduction
 description: What HostForge is, and the few words you need to know.
 slug: introduction
-group: Getting Started
+group: Getting started
 order: 1
 ---
 

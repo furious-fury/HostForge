@@ -12,9 +12,8 @@ const rawSiteUrl =
 
 export const SITE_URL = rawSiteUrl.replace(/\/$/, "");
 export const SITE_NAME = "HostForge";
-export const SITE_TAGLINE = "Self-hosted PaaS from Git";
 export const SITE_DESCRIPTION =
-  "HostForge is a self-hosted PaaS that ships GitHub App repositories to Docker on one Linux host. Railpack and BuildKit produce releases that cut over through validated Caddy routes with live logs and first-class observability.";
+  "Push your code, and HostForge builds it, runs it and gives it an address with HTTPS. Apps, databases and backups on one Linux server that is yours. Free and open source.";
 
 export const DEFAULT_KEYWORDS = [
   "self-hosted PaaS",
