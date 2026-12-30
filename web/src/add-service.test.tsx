@@ -70,7 +70,7 @@ describe("the choice", () => {
   it("offers an app or a database, and nothing that does not exist yet", async () => {
     mockServer()
     const user = open("?environment=staging")
-    expect(await screen.findByRole("link", { name: /^Database/ })).toHaveAttribute("href", "/projects/shop/services/new?environment=staging&type=database")
+    expect(await screen.findByRole("link", { name: /^Database.*PostgreSQL/ })).toHaveAttribute("href", "/projects/shop/services/new?environment=staging&type=database")
     expect(screen.queryByText(/cron|planned/i)).not.toBeInTheDocument()
     expect(screen.getByRole("navigation", { name: "Breadcrumb" })).toHaveTextContent(/^ProjectsShopAdd a service$/)
     await user.click(screen.getByRole("link", { name: /^App/ }))

@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { api, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { BottomBar } from "@/components/bottom-bar"
-import { ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DeployIcon, FolderIcon, GearSixIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
+import { ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
 import { type MenuGroup, type MenuItem, SideMenu } from "@/components/side-menu"
 import { Status } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -48,10 +48,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const overview: MenuItem = { label: "Overview", href: "/", icon: SquaresFourIcon }
   const projects: MenuItem = { label: "Projects", href: "/projects", icon: FolderIcon }
+  const databases: MenuItem = { label: "Databases", href: "/databases", icon: DatabaseIcon }
   const deployments: MenuItem = { label: "Deployments", href: "/deployments", icon: DeployIcon, count: running.length }
   // An item joins when its page works. The full list is in the plan.
   const menu: MenuGroup[] = [
-    { label: "Workspace", items: [overview, projects] },
+    { label: "Workspace", items: [overview, projects, databases] },
     { label: "History", items: [deployments] },
     { label: "Server", items: [
       { label: "Observability", href: "/observability", icon: ChartBarIcon },
