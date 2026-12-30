@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/auth"
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/database"
 	"github.com/furious-fury/HostForge/internal/models"
@@ -51,7 +52,7 @@ func newAccessTest(t *testing.T) *accessTest {
 			challenges[code] = "used"
 			_, _ = w.Write([]byte(`{"access_token":"ghu_one"}`))
 		case "/user":
-			_ = json.NewEncoder(w).Encode(map[string]any{"id": test.github.id, "login": test.github.login})
+			_ = json.NewEncoder(w).Encode(map[string]any{"id": test.github.id, "login": test.github.login, "name": "Octo Cat"})
 		}
 	}))
 	t.Cleanup(github.Close)
@@ -141,7 +142,9 @@ func (b *browser) startTrip(body string) string {
 
 func (b *browser) linkGitHub() {
 	b.Helper()
-	b.want(http.StatusOK, http.MethodPost, "/auth/session", "", "correct-token")
+	if !b.signedIn() {
+		b.want(http.StatusOK, http.MethodPost, "/auth/session", "", "correct-token")
+	}
 	state := b.startTrip(`{"link":true}`)
 	b.want(http.StatusOK, http.MethodPost, "/auth/github/callback", `{"code":"code-`+state+`","state":"`+state+`"}`, "")
 }
@@ -229,7 +232,7 @@ func TestGitHubAccountSignsInAndEndsTheAdminSecret(t *testing.T) {
 	owner.linkGitHub()
 
 	stranger := test.browser()
-	if recorder := stranger.want(http.StatusForbidden, http.MethodPost, "/auth/session", "", "correct-token"); errorCode(recorder) != "github_sign_in_required" {
+	if recorder := stranger.want(http.StatusForbidden, http.MethodPost, "/auth/session", "", "correct-token"); errorCode(recorder) != "admin_secret_off" {
 		t.Fatalf("body=%s", recorder.Body)
 	}
 	// Scripts keep working.
@@ -344,11 +347,11 @@ func TestSignInMethodsNameNobody(t *testing.T) {
 	read := func(address string) string {
 		return strings.TrimSpace(test.browser().want(http.StatusOK, http.MethodGet, "/auth/methods?address="+url.QueryEscape(address), "", "").Body.String())
 	}
-	if got := read(testDashboard); got != `{"github":false,"github_knows_address":false,"secret":true,"setup_finished":false}` {
+	if got := read(testDashboard); got != `{"github":false,"github_knows_address":false,"password":false,"secret":true,"setup_finished":false}` {
 		t.Fatal(got)
 	}
 	browser.linkGitHub()
-	if got := read(testDashboard); got != `{"github":true,"github_knows_address":true,"secret":false,"setup_finished":false}` {
+	if got := read(testDashboard); got != `{"github":true,"github_knows_address":true,"password":false,"secret":false,"setup_finished":false}` {
 		t.Fatal(got)
 	}
 	if got := read("https://new.example.com"); !strings.Contains(got, `"github_knows_address":false`) {
@@ -361,6 +364,94 @@ func TestSignInMethodsNameNobody(t *testing.T) {
 	}
 	if got := read(testDashboard); !strings.Contains(got, `"github":false`) || !strings.Contains(got, `"secret":true`) {
 		t.Fatal(got)
+	}
+}
+
+func TestPasswordWorksBesideGitHub(t *testing.T) {
+	test := newAccessTest(t)
+	test.connectGitHub()
+	owner, old := test.browser(), test.browser()
+	owner.want(http.StatusOK, http.MethodPost, "/auth/session", "", "correct-token")
+	old.want(http.StatusOK, http.MethodPost, "/auth/session", "", "correct-token")
+
+	if recorder := owner.want(http.StatusUnauthorized, http.MethodPost, "/auth/session", `{"password":"not set yet"}`, ""); errorCode(recorder) != "wrong_password" {
+		t.Fatalf("body=%s", recorder.Body)
+	}
+	owner.want(http.StatusUnprocessableEntity, http.MethodPut, "/api/access/password", `{"password":"too short"}`, "")
+	test.browser().want(http.StatusUnauthorized, http.MethodPut, "/api/access/password", `{"password":"a stranger wrote this"}`, "")
+
+	owner.want(http.StatusOK, http.MethodPut, "/api/access/password", `{"password":" correct horse battery "}`, "")
+	if !owner.signedIn() || old.signedIn() {
+		t.Fatal("a new password must sign out every other browser, and only those")
+	}
+	if recorder := old.want(http.StatusForbidden, http.MethodPost, "/auth/session", "", "correct-token"); errorCode(recorder) != "admin_secret_off" {
+		t.Fatalf("body=%s", recorder.Body)
+	}
+	old.want(http.StatusUnauthorized, http.MethodPost, "/auth/session", `{"password":"wrong horse battery"}`, "")
+	old.want(http.StatusOK, http.MethodPost, "/auth/session", `{"password":"correct horse battery"}`, "")
+
+	owner.linkGitHub()
+	phone := test.browser()
+	phone.want(http.StatusOK, http.MethodPost, "/auth/session", `{"password":"correct horse battery"}`, "")
+	if !phone.signedIn() {
+		t.Fatal("the password must keep working after GitHub is linked")
+	}
+	body := owner.want(http.StatusOK, http.MethodGet, "/api/access", "", "").Body.String()
+	if strings.Contains(body, "pbkdf2") || !strings.Contains(body, `"password_set_at":"2`) || !strings.Contains(body, `"method":"password"`) || !strings.Contains(body, `"name":"Octo Cat"`) {
+		t.Fatalf("body=%s", body)
+	}
+}
+
+func TestOwnerName(t *testing.T) {
+	test := newAccessTest(t)
+	owner := test.browser()
+	owner.want(http.StatusOK, http.MethodPost, "/auth/session", "", "correct-token")
+	owner.want(http.StatusOK, http.MethodPut, "/api/access/name", `{"name":"  Zoë O'Neil "}`, "")
+	if body := owner.want(http.StatusOK, http.MethodGet, "/api/access", "", "").Body.String(); !strings.Contains(body, `"name":"Zoë O'Neil"`) {
+		t.Fatalf("body=%s", body)
+	}
+	for _, name := range []string{strings.Repeat("ë", 61), `two\nlines`} {
+		owner.want(http.StatusUnprocessableEntity, http.MethodPut, "/api/access/name", `{"name":"`+name+`"}`, "")
+	}
+	// The sign-in page is public, so it must not say who owns the server.
+	if body := test.browser().want(http.StatusOK, http.MethodGet, "/auth/methods", "", "").Body.String(); strings.Contains(body, "Neil") {
+		t.Fatalf("body=%s", body)
+	}
+	owner.want(http.StatusOK, http.MethodPut, "/api/access/name", `{"name":""}`, "")
+}
+
+func TestLoginCommandMakesTheFirstPasswordOnce(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(config.ListenEnv, "127.0.0.1:8080")
+	run := func() string {
+		t.Helper()
+		var out, problems bytes.Buffer
+		if status := runLogin([]string{"-new-server", "-data-dir", dir}, &out, &problems); status != 0 {
+			t.Fatalf("status=%d stderr=%s", status, problems.String())
+		}
+		return out.String()
+	}
+	first := run()
+	match := regexp.MustCompile(`Password:  (\S+)\n`).FindStringSubmatch(first)
+	if match == nil || !strings.Contains(first, "http://localhost:8080\n") {
+		t.Fatalf("no password in: %s", first)
+	}
+	// An install over kept data must not change the password.
+	if again := run(); strings.Contains(again, "Password") || !strings.Contains(again, "/login#") {
+		t.Fatalf("second run: %s", again)
+	}
+	cfg, err := config.Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	db, err := database.OpenSQLite(t.Context(), cfg.DBPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	profile, err := repository.New(db).GetOwnerProfile(t.Context())
+	if err != nil || !auth.PasswordMatches(profile.PasswordHash, match[1]) {
+		t.Fatalf("the printed password does not work: %v", err)
 	}
 }
 

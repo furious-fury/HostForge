@@ -32,6 +32,8 @@ type SignIn struct {
 type User struct {
 	ID    int64  `json:"id"`
 	Login string `json:"login"`
+	// Name is on the profile, and can be empty.
+	Name string `json:"name"`
 }
 
 func baseOr(raw, fallback string) string {

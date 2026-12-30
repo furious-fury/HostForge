@@ -390,11 +390,11 @@ cannot have a public certificate. That is expected. The setup gives HostForge an
 address without the warning in its first step.
 EOF
 
-# A release before the sign-in links has no such command. It asked for a secret.
+# A release before this command has none. It asked for a secret.
 if [[ -x /usr/local/bin/hostforge ]]; then
-  /usr/local/bin/hostforge login
+  /usr/local/bin/hostforge login --new-server
   echo
-  echo "Need a new link? Run: sudo hostforge login"
+  echo "Locked out later? Run: sudo hostforge login"
 else
   echo
   echo "Open HostForge:"

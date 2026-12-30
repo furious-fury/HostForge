@@ -5,6 +5,7 @@ set -euo pipefail
 
 E2E=/srv/e2e
 ENV_FILE=/etc/hostforge/hostforge.env
+PASSWORD_FILE=/root/e2e-password
 
 fail() {
   echo "FAIL: $*" >&2
@@ -59,8 +60,8 @@ UNIT
 }
 
 # install_hostforge runs the documented command on a terminal. Any question, or
-# a long silence, fails. Only a release from before the sign-in links may ask
-# for an admin secret.
+# a long silence, fails. Only a release from before the generated password may
+# ask for an admin secret. A printed password is kept for the check.
 install_hostforge() {
   local command
   case "$1" in
@@ -69,10 +70,10 @@ install_hostforge() {
     *) fail "unknown install mode $1" ;;
   esac
   # In an `if`, a failure here would not stop the function by itself.
-  python3 - "${command}" "$1" <<'PYTHON' || return 1
+  python3 - "${command}" "$1" "${PASSWORD_FILE}" <<'PYTHON' || return 1
 import os, pty, re, secrets, select, sys
 
-command, mode = sys.argv[1:]
+command, mode, password_file = sys.argv[1:]
 secret = secrets.token_hex(16).encode() + b"\n"
 
 pid, terminal = pty.fork()
@@ -82,7 +83,7 @@ if pid == 0:
 def give_up(reason):
     sys.exit("\nFAIL: " + reason)
 
-recent = b""
+recent = everything = b""
 while True:
     if not select.select([terminal], [], [], 420)[0]:
         give_up("the installer printed nothing for 7 minutes")
@@ -94,6 +95,7 @@ while True:
         break
     sys.stdout.buffer.write(data)
     sys.stdout.buffer.flush()
+    everything += data
     recent = (recent + data)[-500:]
     if mode == "release" and re.search(rb"(Choose|Confirm) HostForge admin login secret[^\n]*: $", recent):
         os.write(terminal, secret)
@@ -104,8 +106,13 @@ while True:
 status = os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1])
 if status:
     give_up(f"the installer exited with status {status}")
+password = re.search(rb"^ *Password: +(\S+?)\r*$", everything, re.M)
+if password:
+    with open(password_file, "wb") as out:
+        out.write(password[1])
 PYTHON
   [[ "$1" == release || -x /usr/local/bin/hostforge ]] || fail "there is no hostforge command"
+  [[ "$1" == release || -s "${PASSWORD_FILE}" ]] || fail "the installer printed no password"
 }
 
 # check_login_link signs in with the link that the command prints.
@@ -148,9 +155,16 @@ check() {
   [[ "${code}" == 401 ]] || fail "a wrong admin secret got status ${code}, want 401"
   code="$(status_of /api/system/status)"
   [[ "${code}" == 401 ]] || fail "the API without a session got status ${code}, want 401"
-  # The header comes from a file, so the secret stays out of the process list.
-  code="$(env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' | status_of /auth/session -X POST -H @- --cookie-jar /root/e2e-cookies)"
-  [[ "${code}" == 200 ]] || fail "the admin secret got status ${code}, want 200"
+  # Secrets come from a file, so they stay out of the process list. The password
+  # of the first install must still work after a reinstall over kept data.
+  if [[ -s "${PASSWORD_FILE}" ]]; then
+    code="$(env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' | status_of /auth/session -X POST -H @-)"
+    [[ "${code}" == 403 ]] || fail "the admin secret got status ${code} beside a password, want 403"
+    code="$(printf '{"password":"%s"}' "$(<"${PASSWORD_FILE}")" | status_of /auth/session -X POST -H 'Content-Type: application/json' --data @- --cookie-jar /root/e2e-cookies)"
+  else
+    code="$(env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' | status_of /auth/session -X POST -H @- --cookie-jar /root/e2e-cookies)"
+  fi
+  [[ "${code}" == 200 ]] || fail "the password or admin secret got status ${code}, want 200"
   code="$(status_of /api/system/status --cookie /root/e2e-cookies)"
   [[ "${code}" == 200 ]] || fail "the API with a session got status ${code}, want 200"
   if [[ -x /usr/local/bin/hostforge ]]; then

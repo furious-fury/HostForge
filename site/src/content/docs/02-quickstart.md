@@ -28,7 +28,7 @@ Vite proxies `/api`, `/auth`, and `/hooks` to the Go server.
 
 ## First deployment
 
-1. On a server, open the link that the installer printed, or run `sudo hostforge login` for a new one. While you develop, sign in with `HOSTFORGE_API_TOKEN`.
+1. On a server, open the address that the installer printed and sign in with the password below it. While you develop, sign in with `HOSTFORGE_API_TOKEN`.
 2. Follow the setup: choose an address for the dashboard, connect GitHub, and deploy your first app. The steps below do the same by hand.
 3. Create an application. Production and staging are created together.
 4. Add a service, select an installation/repository, choose an environment branch, and review build/runtime settings.

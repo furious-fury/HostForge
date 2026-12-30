@@ -14,6 +14,8 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/furious-fury/HostForge/internal/auth"
 	githubapp "github.com/furious-fury/HostForge/internal/github/app"
@@ -34,6 +36,10 @@ const (
 	signedGitHubSignIn = "github-sign-in"
 
 	maxUserAgentLength = 400
+
+	minPasswordLength = 12
+	maxPasswordLength = 200
+	maxNameLength     = 60
 )
 
 func randomToken(size int) string {
@@ -76,14 +82,16 @@ func (s *server) handleSessionRoutes(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// handleSessionCreate signs a browser in with the code of a one-time link, or
-// with the admin secret while no GitHub account is linked.
+// handleSessionCreate signs a browser in with the password or with the code of a
+// one-time link. The admin secret works while there is no password and no
+// GitHub account.
 func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 	if !s.allowSignIn(w, r) {
 		return
 	}
 	var in struct {
-		Code string `json:"code"`
+		Code     string `json:"code"`
+		Password string `json:"password"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in); err != nil && !errors.Is(err, io.EOF) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json"})
@@ -95,6 +103,21 @@ func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
+	profile, err := s.store.GetOwnerProfile(r.Context())
+	if err != nil {
+		s.requestLog(r).Error("read the password failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})
+		return
+	}
+	if in.Password != "" {
+		if len(in.Password) > maxPasswordLength || !auth.PasswordMatches(profile.PasswordHash, strings.TrimSpace(in.Password)) {
+			s.requestLog(r).Warn("login rejected", "reason", "wrong_password", "remote_ip", requestIP(r))
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "wrong_password"})
+			return
+		}
+		s.startSession(w, r, "password", s.store.CreateSession)
+		return
+	}
 	if !auth.BearerMatches(r.Header.Get("Authorization"), s.cfg.APIToken) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "invalid_api_token"})
 		return
@@ -102,8 +125,8 @@ func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 	if _, linked, err := s.owner(r.Context()); err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})
 		return
-	} else if linked {
-		writeJSON(w, http.StatusForbidden, map[string]string{"status": "error", "error": "github_sign_in_required"})
+	} else if linked || profile.PasswordHash != "" {
+		writeJSON(w, http.StatusForbidden, map[string]string{"status": "error", "error": "admin_secret_off"})
 		return
 	}
 	s.startSession(w, r, "secret", s.store.CreateSession)
@@ -240,6 +263,12 @@ func (s *server) handleSignInMethods(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "access_lookup_failed"})
 		return
 	}
+	profile, err := s.store.GetOwnerProfile(r.Context())
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "access_lookup_failed"})
+		return
+	}
+	password := profile.PasswordHash != ""
 	state, err := s.store.GetOnboardingState(r.Context())
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "access_lookup_failed"})
@@ -251,7 +280,8 @@ func (s *server) handleSignInMethods(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{
-		"github": linked, "secret": !linked, "github_knows_address": known, "setup_finished": !state.SetupFinishedAt.IsZero(),
+		"github": linked, "password": password, "secret": !linked && !password,
+		"github_knows_address": known, "setup_finished": !state.SetupFinishedAt.IsZero(),
 	})
 }
 
@@ -414,8 +444,8 @@ func (s *server) handleGitHubSignInCallback(w http.ResponseWriter, r *http.Reque
 		writeJSON(w, http.StatusForbidden, map[string]string{"status": "error", "error": "github_account_refused", "message": user.Login})
 		return
 	}
-	if owner.GitHubLogin != user.Login {
-		if err := s.store.SetOwnerAccount(ctx, user.ID, user.Login); err != nil {
+	if owner.GitHubLogin != user.Login || owner.GitHubName != user.Name {
+		if err := s.store.SetOwnerAccount(ctx, user.ID, user.Login, user.Name); err != nil {
 			s.requestLog(r).Warn("update the name of the owner failed", "error", err)
 		}
 	}
@@ -430,7 +460,7 @@ func (s *server) linkOwner(w http.ResponseWriter, r *http.Request, owner reposit
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "unauthorized"})
 		return
 	}
-	err := s.store.SetOwnerAccount(r.Context(), user.ID, user.Login)
+	err := s.store.SetOwnerAccount(r.Context(), user.ID, user.Login, user.Name)
 	if err == nil && linked && owner.GitHubUserID != user.ID {
 		err = s.store.DeleteOtherSessions(r.Context(), session.ID)
 	}
@@ -469,6 +499,10 @@ func (s *server) handleAccess(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"code": code})
+	case path == "name" && r.Method == http.MethodPut:
+		s.handleOwnerName(w, r)
+	case path == "password" && r.Method == http.MethodPut:
+		s.handleOwnerPassword(w, r)
 	case path == "sessions" && r.Method == http.MethodDelete:
 		current, _ := s.currentSession(r)
 		if err := s.store.DeleteOtherSessions(r.Context(), current.ID); err != nil {
@@ -482,7 +516,7 @@ func (s *server) handleAccess(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-	case path == "" || path == "link" || path == "sessions" || isSession:
+	case path == "" || path == "link" || path == "name" || path == "password" || path == "sessions" || isSession:
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
 	default:
 		writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "route_not_found"})
@@ -509,9 +543,67 @@ func (s *server) handleAccessGet(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: formatTime(session.CreatedAt), LastSeenAt: formatTime(session.LastSeenAt), Current: session.ID == current.ID,
 		})
 	}
-	body := map[string]any{"account": nil, "sessions": sessions}
+	profile, err := s.store.GetOwnerProfile(ctx)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "access_lookup_failed"})
+		return
+	}
+	body := map[string]any{"name": profile.Name, "account": nil, "password_set_at": nil, "sessions": sessions}
+	if profile.PasswordHash != "" {
+		body["password_set_at"] = formatTime(profile.PasswordSetAt)
+	}
 	if linked {
-		body["account"] = map[string]string{"login": owner.GitHubLogin, "linked_at": formatTime(owner.LinkedAt)}
+		body["account"] = map[string]string{"login": owner.GitHubLogin, "name": owner.GitHubName, "linked_at": formatTime(owner.LinkedAt)}
 	}
 	writeJSON(w, http.StatusOK, body)
+}
+
+func (s *server) handleOwnerName(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Name string `json:"name"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json"})
+		return
+	}
+	name := strings.TrimSpace(in.Name)
+	if utf8.RuneCountInString(name) > maxNameLength || strings.ContainsFunc(name, unicode.IsControl) {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "invalid_name"})
+		return
+	}
+	if err := s.store.SetOwnerName(r.Context(), name); err != nil {
+		s.requestLog(r).Error("save the name failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "name_save_failed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// handleOwnerPassword does not ask for the old password: somebody who came in
+// with GitHub or a link from the server can have forgotten it.
+func (s *server) handleOwnerPassword(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4<<10)).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json"})
+		return
+	}
+	password := strings.TrimSpace(in.Password)
+	if utf8.RuneCountInString(password) < minPasswordLength || len(password) > maxPasswordLength {
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "invalid_password"})
+		return
+	}
+	current, _ := s.currentSession(r)
+	hash, err := auth.HashPassword(password)
+	if err == nil {
+		err = s.store.SetOwnerPassword(r.Context(), hash, current.ID)
+	}
+	if err != nil {
+		s.requestLog(r).Error("save the password failed", "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "password_save_failed"})
+		return
+	}
+	s.recordAccessEvent(r.Context(), "Password changed", "")
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
