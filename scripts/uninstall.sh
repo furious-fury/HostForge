@@ -130,7 +130,7 @@ else
 fi
 
 echo "==> Removing HostForge binaries and Railpack/BuildKit helpers"
-rm -f "${PREFIX}/bin/hostforge-server"
+rm -f "${PREFIX}/bin/hostforge-server" "${PREFIX}/bin/hostforge"
 rm -f /usr/local/bin/railpack /usr/local/bin/buildctl
 rm -rf /usr/local/lib/hostforge
 

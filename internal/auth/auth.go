@@ -2,23 +2,11 @@ package auth
 
 import (
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
-	"encoding/json"
-	"fmt"
 	"strings"
-	"time"
 )
-
-// SessionClaims are embedded in signed UI session cookies.
-type SessionClaims struct {
-	Subject string `json:"sub"`
-	Issued  int64  `json:"iat"`
-	Expires int64  `json:"exp"`
-	Nonce   string `json:"n"`
-}
 
 // BearerToken extracts token from an Authorization header.
 func BearerToken(authHeader string) (string, bool) {
@@ -46,57 +34,24 @@ func BearerMatches(authHeader, expectedToken string) bool {
 	return hmac.Equal([]byte(provided), []byte(strings.TrimSpace(expectedToken)))
 }
 
-// NewSignedSession encodes and signs session claims using HMAC-SHA256.
-func NewSignedSession(secret string, ttl time.Duration) (string, SessionClaims, error) {
-	if ttl <= 0 {
-		return "", SessionClaims{}, fmt.Errorf("session ttl must be > 0")
-	}
-	nonce := make([]byte, 12)
-	if _, err := rand.Read(nonce); err != nil {
-		return "", SessionClaims{}, fmt.Errorf("session nonce: %w", err)
-	}
-	now := time.Now().UTC()
-	claims := SessionClaims{
-		Subject: "admin",
-		Issued:  now.Unix(),
-		Expires: now.Add(ttl).Unix(),
-		Nonce:   hex.EncodeToString(nonce),
-	}
-	payload, err := json.Marshal(claims)
-	if err != nil {
-		return "", SessionClaims{}, fmt.Errorf("marshal session claims: %w", err)
-	}
-	enc := base64.RawURLEncoding.EncodeToString(payload)
-	sig := sign(secret, payload)
-	return enc + "." + base64.RawURLEncoding.EncodeToString(sig), claims, nil
+// Sign adds a signature to a value that a cookie carries. The purpose is part
+// of the signature, so a value from one cookie does not count in another.
+func Sign(secret, purpose, value string) string {
+	signature := sign(secret, []byte(purpose+"\n"+value))
+	return value + "." + base64.RawURLEncoding.EncodeToString(signature)
 }
 
-// VerifySignedSession validates signature and expiry for a signed session value.
-func VerifySignedSession(secret, raw string, now time.Time) (SessionClaims, error) {
-	parts := strings.Split(strings.TrimSpace(raw), ".")
-	if len(parts) != 2 {
-		return SessionClaims{}, fmt.Errorf("invalid session token format")
+// Verify returns the value of Sign when its signature is good.
+func Verify(secret, purpose, signed string) (string, bool) {
+	value, encoded, ok := strings.Cut(strings.TrimSpace(signed), ".")
+	if !ok || value == "" {
+		return "", false
 	}
-	payload, err := base64.RawURLEncoding.DecodeString(parts[0])
-	if err != nil {
-		return SessionClaims{}, fmt.Errorf("decode session payload: %w", err)
+	signature, err := base64.RawURLEncoding.DecodeString(encoded)
+	if err != nil || !hmac.Equal(signature, sign(secret, []byte(purpose+"\n"+value))) {
+		return "", false
 	}
-	receivedSig, err := base64.RawURLEncoding.DecodeString(parts[1])
-	if err != nil {
-		return SessionClaims{}, fmt.Errorf("decode session signature: %w", err)
-	}
-	expectedSig := sign(secret, payload)
-	if !hmac.Equal(receivedSig, expectedSig) {
-		return SessionClaims{}, fmt.Errorf("invalid session signature")
-	}
-	var claims SessionClaims
-	if err := json.Unmarshal(payload, &claims); err != nil {
-		return SessionClaims{}, fmt.Errorf("decode session claims: %w", err)
-	}
-	if now.UTC().Unix() >= claims.Expires {
-		return SessionClaims{}, fmt.Errorf("session expired")
-	}
-	return claims, nil
+	return value, true
 }
 
 // VerifyGitHubSignature verifies X-Hub-Signature-256 against request body.

@@ -383,12 +383,22 @@ done
 
 cat <<EOF
 
-Open HostForge:
-  https://${PUBLIC_IP}/
+HostForge is ready.
 
-Your browser shows a warning on this address, because a bare IP address cannot
-have a public certificate. That is expected. The setup gives HostForge an
+Your browser shows a warning on the address below, because a bare IP address
+cannot have a public certificate. That is expected. The setup gives HostForge an
 address without the warning in its first step.
-
-Sign in with the admin secret that you chose during this installation.
 EOF
+
+# A release before the sign-in links has no such command. It asked for a secret.
+if [[ -x /usr/local/bin/hostforge ]]; then
+  /usr/local/bin/hostforge login
+  echo
+  echo "Need a new link? Run: sudo hostforge login"
+else
+  echo
+  echo "Open HostForge:"
+  echo "  https://${PUBLIC_IP}/"
+  echo
+  echo "Sign in with the admin secret that you chose during this installation."
+fi

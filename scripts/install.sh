@@ -30,7 +30,7 @@ Options:
   --prefix PATH        Install directory (default: /usr/local). Binaries: PREFIX/bin/
   --data-dir PATH      Server data directory used in systemd unit (default: /var/lib/hostforge)
   --with-systemd       Create hostforge user, data dirs, env example, systemd unit (requires root)
-  --interactive        On first systemd install, prompt for the admin login secret and generate the remaining secrets
+  --interactive        On first systemd install, generate the secrets instead of leaving them empty
   --skip-build         Do not run go build; use ./hostforge-server in repo root
   --download-release   Download a tagged release tarball instead of building (see HOSTFORGE_VERSION above)
   -h, --help           Show this help
@@ -330,39 +330,16 @@ if [[ ! -f "${ENV_FILE}" ]]; then
       echo "error: openssl is required for interactive secret generation." >&2
       exit 1
     fi
-    # Read from the controlling terminal, not stdin. bootstrap-ubuntu.sh's
-    # documented invocation is `curl ... | sudo bash`, which makes stdin
-    # whatever of the piped script bash hasn't consumed yet, not the
-    # keyboard. A plain `read` here silently grabs that leftover script
-    # content instead of prompting -- confirmed locally: it reads real
-    # script text, not typed input -- which is exactly why two secrets
-    # typed identically can come back different: each read grabs a
-    # different leftover fragment, never what was actually typed. /dev/tty
-    # is the terminal itself, unaffected by what stdin is doing.
-    if [[ ! -r /dev/tty ]]; then
-      echo "error: --interactive requires a controlling terminal (no /dev/tty available)." >&2
-      echo "Omit --interactive and edit ${ENV_FILE} manually instead." >&2
-      exit 1
-    fi
-    read -r -s -p "Choose HostForge admin login secret (minimum 16 characters): " admin_secret < /dev/tty
-    echo
-    read -r -s -p "Confirm HostForge admin login secret: " admin_secret_confirm < /dev/tty
-    echo
-    if [[ "${#admin_secret}" -lt 16 ]]; then
-      echo "error: admin login secret must be at least 16 characters." >&2
-      exit 1
-    fi
-    if [[ "${admin_secret}" != "${admin_secret_confirm}" ]]; then
-      echo "error: admin login secrets do not match." >&2
-      exit 1
-    fi
+    # Nobody has to choose or keep this one. It is for scripts that call the
+    # API; people sign in with the link of `hostforge login`, then with GitHub.
+    api_token="$(openssl rand -hex 32)"
     session_secret="$(openssl rand -base64 48 | tr -d '\n')"
     webhook_secret="$(openssl rand -hex 32)"
     encryption_key="$(openssl rand -base64 32 | tr -d '\n')"
     env_tmp="$(mktemp)"
     cat >"${env_tmp}" <<EOF
 # Created by HostForge interactive installer. Keep this file private.
-HOSTFORGE_API_TOKEN=${admin_secret}
+HOSTFORGE_API_TOKEN=${api_token}
 HOSTFORGE_SESSION_SECRET=${session_secret}
 HOSTFORGE_WEBHOOK_SECRET=${webhook_secret}
 HOSTFORGE_ENV_ENCRYPTION_KEY=${encryption_key}
@@ -372,7 +349,7 @@ HOSTFORGE_WEBHOOK_RATE_LIMIT_PER_MINUTE=60
 EOF
     install -m 0640 -o root -g hostforge "${env_tmp}" "${ENV_FILE}"
     rm -f "${env_tmp}"
-    unset admin_secret admin_secret_confirm session_secret webhook_secret encryption_key
+    unset api_token session_secret webhook_secret encryption_key
     echo "Created ${ENV_FILE} with generated secrets."
   elif [[ -f "${ENV_EXAMPLE}" ]]; then
     env_tmp="$(mktemp)"
@@ -389,6 +366,28 @@ EOF
 else
   echo "Keeping existing ${ENV_FILE}"
 fi
+
+# The command for people on the server. systemd reads the environment file here
+# the same way as for the service, which a shell would not.
+command_tmp="$(mktemp)"
+cat >"${command_tmp}" <<COMMAND
+#!/usr/bin/env bash
+# Created by the HostForge installer.
+set -euo pipefail
+if [[ "\$#" -ne 1 || "\$1" != login ]]; then
+  echo "usage: sudo hostforge login" >&2
+  echo "Prints a link that signs you in to HostForge once." >&2
+  exit 2
+fi
+if [[ "\$(id -u)" -ne 0 ]]; then
+  echo "error: run it as root: sudo hostforge login" >&2
+  exit 1
+fi
+exec systemd-run --quiet --wait --pipe --collect -p User=hostforge -p Group=hostforge \\
+  -p EnvironmentFile="${ENV_FILE}" "${BIN_DIR}/hostforge-server" login -data-dir "${DATA_DIR}"
+COMMAND
+install -m 0755 "${command_tmp}" "${BIN_DIR}/hostforge"
+rm -f "${command_tmp}"
 
 UNIT_PATH="/etc/systemd/system/hostforge-server.service"
 SERVER_BIN="${BIN_DIR}/hostforge-server"
@@ -496,6 +495,7 @@ Environment file: ${ENV_FILE} (edit secrets before start)
 Commands:
   sudo systemctl start hostforge-server
   sudo systemctl status hostforge-server
+  sudo hostforge login                     (prints a one-time sign-in link)
 
 Caddy: install separately; open 80/443; reverse_proxy to HostForge if not on loopback.
 GitHub webhook URL uses path from HOSTFORGE_WEBHOOK_BASE_PATH (default /hooks/github).

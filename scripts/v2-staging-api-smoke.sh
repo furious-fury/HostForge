@@ -18,13 +18,15 @@ else
 fi
 
 server="${HF_SERVER_URL%/}"
-cookie_jar="$(mktemp "${TMPDIR:-/tmp}/hostforge-v2-cookie.XXXXXX")"
+auth_header="$(mktemp "${TMPDIR:-/tmp}/hostforge-v2-auth.XXXXXX")"
 response_body="$(mktemp "${TMPDIR:-/tmp}/hostforge-v2-response.XXXXXX")"
 
 cleanup() {
-  rm -f "${cookie_jar}" "${response_body}"
+  rm -f "${auth_header}" "${response_body}"
 }
 trap cleanup EXIT
+# From a file, so the token stays out of the process list.
+printf 'Authorization: Bearer %s\n' "${HF_TOKEN}" >"${auth_header}"
 
 json_validate() {
   local file="$1"
@@ -111,7 +113,7 @@ request() {
   local expected="${3:-200}"
   local code
   code="$(curl -sS -o "${response_body}" -w "%{http_code}" \
-    -X "${method}" -b "${cookie_jar}" -c "${cookie_jar}" \
+    -X "${method}" -H "@${auth_header}" \
     -H "Accept: application/json" "${server}${path}")"
   if [[ "${code}" != "${expected}" ]]; then
     echo "error: ${method} ${path} returned ${code}, expected ${expected}" >&2
@@ -135,7 +137,7 @@ request_status() {
   local expected="$3"
   local code
   code="$(curl -sS -o "${response_body}" -w "%{http_code}" \
-    -X "${method}" -b "${cookie_jar}" -c "${cookie_jar}" \
+    -X "${method}" -H "@${auth_header}" \
     -H "Accept: application/json" "${server}${path}")"
   if [[ "${code}" != "${expected}" ]]; then
     echo "error: ${method} ${path} returned ${code}, expected ${expected}" >&2
@@ -148,7 +150,7 @@ request_status() {
 verify_release_contract() {
   local code
   code="$(curl -sS -o "${response_body}" -w "%{http_code}" \
-    -X POST -b "${cookie_jar}" -c "${cookie_jar}" \
+    -X POST -H "@${auth_header}" \
     -H "Accept: application/json" "${server}/api/github/app/manifest/exchange")"
   if [[ "${code}" == "404" ]]; then
     echo "error: the server does not expose /api/github/app/manifest/exchange; deploy the current HostForge v2 release before acceptance" >&2
@@ -163,21 +165,6 @@ verify_release_contract() {
   json_validate "${response_body}"
   echo "PASS POST /api/github/app/manifest/exchange (415)"
 }
-
-echo "==> establish API-token session"
-login_code="$(curl -sS -o "${response_body}" -w "%{http_code}" \
-  -X POST -c "${cookie_jar}" \
-  -H "Accept: application/json" \
-  -H "Authorization: Bearer ${HF_TOKEN}" \
-  "${server}/auth/session")"
-if [[ "${login_code}" != "200" ]]; then
-  echo "error: login returned ${login_code}" >&2
-  cat "${response_body}" >&2
-  exit 1
-fi
-json_validate "${response_body}"
-json_matches "${response_body}" "authenticated" "true"
-echo "PASS POST /auth/session (200)"
 
 request GET "/auth/session"
 request GET "/api/onboarding"
@@ -257,8 +244,8 @@ else
   echo "SKIP deployment detail checks (no deployment exists)"
 fi
 
-echo "==> clear session and verify protection"
-request DELETE "/auth/session"
+echo "==> verify protection without the token"
+: >"${auth_header}"
 request GET "/api/applications" "401"
 
 echo "==> HostForge v2 staging API smoke: PASS"

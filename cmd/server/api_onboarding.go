@@ -31,7 +31,7 @@ func (s *server) handleOnboardingRoutes(w http.ResponseWriter, r *http.Request) 
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "onboarding_state_failed"})
 			return
 		}
-		host, addressSet := s.dashboardAddress(state)
+		host, addressSet := dashboardAddress(s.cfg, state)
 		writeJSON(w, http.StatusOK, map[string]any{"onboarding": map[string]any{
 			"bootstrap_enabled":   s.cfg.BootstrapEnabled && !state.BootstrapComplete,
 			"bootstrap_public_ip": s.cfg.BootstrapPublicIP, "bootstrap_https_port": s.cfg.BootstrapHTTPSPort,
@@ -51,14 +51,14 @@ func (s *server) handleOnboardingRoutes(w http.ResponseWriter, r *http.Request) 
 // dashboardAddress is the name that the dashboard has now, if any. The setup
 // asks for an address only when HostForge manages the ingress itself: a
 // developer's computer, or a server behind another proxy, has its own.
-func (s *server) dashboardAddress(state models.OnboardingState) (host string, set bool) {
+func dashboardAddress(cfg *config.Config, state models.OnboardingState) (host string, set bool) {
 	if state.PlatformDomain != "" {
 		return state.PlatformDomain, true
 	}
-	if free := s.cfg.FreeDashboardHost(); state.FreeAddress && free != "" {
+	if free := cfg.FreeDashboardHost(); state.FreeAddress && free != "" {
 		return free, true
 	}
-	return "", !s.cfg.BootstrapEnabled
+	return "", !cfg.BootstrapEnabled
 }
 
 func (s *server) handleOnboardingChange(w http.ResponseWriter, r *http.Request) {
