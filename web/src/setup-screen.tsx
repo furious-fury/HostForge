@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type ReactNode, useEffect, useState } from "react"
+import { type FormEvent, type ReactNode, useEffect, useState } from "react"
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom"
 
 import { api, APIError, type OnboardingDTO, queryKeys } from "@/api"
@@ -7,6 +7,7 @@ import { AddApp } from "@/add-app"
 import { Alert } from "@/components/alert"
 import { BrandMark } from "@/components/brand-mark"
 import { CopyButton } from "@/components/copy-button"
+import { Field } from "@/components/field"
 import { GithubLogoIcon } from "@/components/icons"
 import { OptionCards } from "@/components/option-cards"
 import { Page } from "@/components/page"
@@ -15,6 +16,7 @@ import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Steps } from "@/components/steps"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { WebAddress } from "@/components/web-address"
 import { AddressForGitHub, LinkGitHub, useAccess, useGitHubKnowsAddress } from "@/github-account"
 import { errorText } from "@/lib/format"
@@ -42,6 +44,7 @@ export function SetupScreen() {
   const knowsAddress = useGitHubKnowsAddress()
   const [staysHere, setStaysHere] = useState(false)
   const [signInCode, setSignInCode] = useState<string>()
+  const [nameless, setNameless] = useState(false)
 
   const queries = [onboarding, github, accounts, deployments, access]
   if (!onboarding.data || !github.data || !accounts.data || !deployments.data || !access.data) return (
@@ -94,6 +97,12 @@ export function SetupScreen() {
   if (!access.data.account && !state.finished && !latest && search.get("step") !== "app") return (
     <SetupPage title="Sign in with GitHub" intro="Your GitHub account can be your key to this server." steps={steps.map((step) => step.label === "GitHub" ? { ...step, done: false } : step)} current="GitHub">
       <OwnerStep slug={app.slug} knowsAddress={knowsAddress} goesOn={backFromGitHub} />
+    </SetupPage>
+  )
+
+  if (!access.data.name && !nameless && !state.finished && !latest) return (
+    <SetupPage title="What should HostForge call you?" intro="Overview greets you with this name." steps={steps} current="First app">
+      <NameStep suggestion={access.data.account?.name || access.data.account?.login || ""} onLater={() => setNameless(true)} />
     </SetupPage>
   )
 
@@ -355,13 +364,33 @@ function OwnerStep({ slug, knowsAddress, goesOn }: { slug?: string; knowsAddress
   return (
     <Tray title="Your sign-in">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-3.5">
-        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">GitHub asks once if HostForge may know who you are. Only your account can sign in after that.</p>
+        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">GitHub asks once if HostForge may know who you are. After that you sign in with one click, and no other GitHub account can.</p>
         <span className="flex flex-wrap gap-2">
           <Button asChild variant="quiet"><Link to="/setup?step=app">Not now</Link></Button>
           <LinkGitHub returnTo="/setup" label="Use my GitHub account" />
         </span>
       </div>
       {knowsAddress === false && <AddressForGitHub slug={slug} />}
+    </Tray>
+  )
+}
+
+function NameStep({ suggestion, onLater }: { suggestion: string; onLater: () => void }) {
+  const queryClient = useQueryClient()
+  const [name, setName] = useState(suggestion)
+  const save = useMutation({ mutationFn: api.setOwnerName, onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.access }) })
+  const submit = (event: FormEvent) => { event.preventDefault(); save.mutate(name.trim()) }
+  return (
+    <Tray title="Your name">
+      <form onSubmit={submit} className="flex flex-col gap-4 p-3.5">
+        <Field label="Name" hint="You can change it in Settings later." error={save.error ? `Could not save the name. ${errorText(save.error)}` : undefined}>
+          {(control) => <Input {...control} autoFocus value={name} onChange={(event) => { setName(event.target.value); save.reset() }} maxLength={60} autoComplete="off" />}
+        </Field>
+        <span className="flex flex-wrap justify-end gap-2">
+          <Button type="button" variant="quiet" onClick={onLater}>Not now</Button>
+          <Button type="submit" busy={save.isPending} disabled={!name.trim()}>Continue</Button>
+        </span>
+      </form>
     </Tray>
   )
 }

@@ -13,8 +13,8 @@ import { ThemeProvider } from "@/theme-provider"
 // A test cannot leave the page.
 vi.mock("@/lib/github-sign-in", async (original) => ({ ...await original<typeof import("@/lib/github-sign-in")>(), goToGitHub: vi.fn() }))
 
-const secret: SignInMethodsDTO = { github: false, secret: true, github_knows_address: false, setup_finished: true }
-const github: SignInMethodsDTO = { github: true, secret: false, github_knows_address: true, setup_finished: true }
+const secret: SignInMethodsDTO = { password: false, github: false, secret: true, github_knows_address: false, setup_finished: true }
+const github: SignInMethodsDTO = { password: false, github: true, secret: false, github_knows_address: true, setup_finished: true }
 
 function Address() {
   const { pathname, search, hash } = useLocation()
@@ -33,7 +33,7 @@ function open(path = "/login", methods = secret) {
 }
 
 beforeEach(() => vi.mocked(goToGitHub).mockReset().mockResolvedValue(true))
-afterEach(() => { vi.restoreAllMocks(); window.sessionStorage.clear() })
+afterEach(() => { vi.restoreAllMocks(); window.sessionStorage.clear(); window.localStorage.clear() })
 
 describe("the admin secret", () => {
   it.each([
@@ -69,6 +69,31 @@ describe("the admin secret", () => {
     const user = open(`/login?returnTo=${encodeURIComponent(returnTo)}`)
     await user.type(await screen.findByLabelText("Admin secret"), "right{Enter}")
     await waitFor(() => expect(address()).toBe(page))
+  })
+})
+
+describe("the password", () => {
+  it("works beside GitHub, and greets you in a browser that knows you", async () => {
+    window.localStorage.setItem("hostforge-name", "Fury")
+    const signIn = vi.spyOn(api, "signInWithPassword").mockRejectedValueOnce(new APIError(401, "wrong_password")).mockResolvedValue({ authenticated: true })
+    const user = open("/login?returnTo=%2Fbackups", { ...github, password: true })
+    const field = await screen.findByLabelText("Password")
+    expect(screen.getByRole("heading", { name: "Welcome back, Fury" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Sign in with GitHub" })).toBeInTheDocument()
+    expect(screen.queryByLabelText("Admin secret")).not.toBeInTheDocument()
+    await user.type(field, "wrong{Enter}")
+    await waitFor(() => expect(field).toHaveAccessibleDescription(expect.stringContaining("This password is not right.")))
+    await user.clear(field)
+    await user.type(field, "right{Enter}")
+    await waitFor(() => expect(address()).toBe("/backups"))
+    expect(signIn).toHaveBeenLastCalledWith("right", expect.anything())
+  })
+
+  it("names nobody to a stranger, and opens the setup of a new server", async () => {
+    vi.spyOn(api, "signInWithPassword").mockResolvedValue({ authenticated: true })
+    const user = open("/login", { ...secret, secret: false, password: true, setup_finished: false })
+    await user.type(await screen.findByLabelText("Password"), "right{Enter}")
+    await waitFor(() => expect(address()).toBe("/setup"))
   })
 })
 

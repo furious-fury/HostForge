@@ -26,13 +26,13 @@ const deploy = (change: Partial<DeploymentDTO>) => ({ id: "d1", application_id: 
 // A test cannot leave the page.
 vi.mock("@/lib/github-sign-in", async (original) => ({ ...await original<typeof import("@/lib/github-sign-in")>(), goToGitHub: vi.fn() }))
 
-type Setup = { onboarding?: OnboardingDTO; configured?: boolean; accounts?: GitHubInstallationDTO[]; deployment?: DeploymentDTO; owner?: boolean; known?: boolean }
+type Setup = { onboarding?: OnboardingDTO; configured?: boolean; accounts?: GitHubInstallationDTO[]; deployment?: DeploymentDTO; owner?: boolean; known?: boolean; name?: string }
 
-function mockServer({ onboarding = fresh, configured = false, accounts = [], deployment, owner = true, known = true }: Setup = {}) {
+function mockServer({ onboarding = fresh, configured = false, accounts = [], deployment, owner = true, known = true, name = "Fury" }: Setup = {}) {
   vi.mocked(goToGitHub).mockReset().mockResolvedValue(true)
   vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding })
-  vi.spyOn(api, "access").mockResolvedValue({ account: owner ? { login: "octo", linked_at: "" } : null, sessions: [] })
-  vi.spyOn(api, "signInMethods").mockResolvedValue({ github: owner, secret: !owner, github_knows_address: known, setup_finished: false })
+  vi.spyOn(api, "access").mockResolvedValue({ name, password_set_at: null, account: owner ? { login: "octo", name: "Octo Cat", linked_at: "" } : null, sessions: [] })
+  vi.spyOn(api, "signInMethods").mockResolvedValue({ github: owner, password: false, secret: !owner, github_knows_address: known, setup_finished: false })
   vi.spyOn(api, "createSignInCode").mockResolvedValue({ code: "c0de" })
   vi.spyOn(api, "githubApp").mockResolvedValue({ app: { configured, slug: configured ? "my-forge" : undefined } })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: accounts })
@@ -203,6 +203,33 @@ describe("your GitHub account", () => {
     open("/setup?installation_id=7&setup_action=install")
     expect(await screen.findByText(`${window.location.origin}/login`)).toBeInTheDocument()
     expect(goToGitHub).not.toHaveBeenCalled()
+  })
+})
+
+describe("your name", () => {
+  it("comes from GitHub, and you can change it", async () => {
+    mockServer({ onboarding: local, configured: true, accounts: [acme], name: "" })
+    vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [] })
+    const save = vi.spyOn(api, "setOwnerName").mockImplementation(async (name) => {
+      vi.mocked(api.access).mockResolvedValue({ name, password_set_at: null, account: { login: "octo", name: "", linked_at: "" }, sessions: [] })
+      return { status: "ok" }
+    })
+    const { user } = open()
+    await title("What should HostForge call you?")
+    const field = screen.getByLabelText("Name")
+    expect(field).toHaveValue("Octo Cat")
+    await user.clear(field)
+    await user.type(field, "Fury{Enter}")
+    await title("Deploy your first app")
+    expect(save.mock.calls[0][0]).toBe("Fury")
+  })
+
+  it("can wait", async () => {
+    mockServer({ onboarding: local, configured: true, accounts: [acme], name: "" })
+    vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [] })
+    const { user } = open()
+    await user.click(await screen.findByRole("button", { name: "Not now" }))
+    await title("Deploy your first app")
   })
 })
 
