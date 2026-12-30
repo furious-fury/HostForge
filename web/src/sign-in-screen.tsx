@@ -93,8 +93,7 @@ function SignIn({ returnTo, moved }: { returnTo: string; moved: boolean }) {
             </>
           )}
       </Tray>
-      {methods.data?.github && !methods.data.github_knows_address && <p className="text-small text-muted-foreground">This is a new address for GitHub. If GitHub shows an error, get in with the command below. Settings then says what to change on GitHub.</p>}
-      <ServerCommand>{methods.data?.secret ? "No secret?" : "Locked out?"} Run this on the server. It prints a link that signs you in.</ServerCommand>
+      {methods.data?.github && !methods.data.github_knows_address && <p className="text-small text-muted-foreground">This is a new address for GitHub. If GitHub shows an error, {methods.data.password ? "use your password" : <>run <code className="font-mono">sudo hostforge login</code> on the server</>}. Settings then says what to change on GitHub.</p>}
       {protocol === "https:" && isIPAddress(hostname) && <p className="text-small text-muted-foreground">Your browser shows a warning here, because an IP address cannot have a public certificate. The connection is still encrypted. A dashboard address without the warning is the first step of the setup.</p>}
     </SignInPage>
   )
@@ -210,7 +209,6 @@ function BackFromGitHub({ code, state, refused }: { code: string | null; state: 
   if (finish.error) return (
     <SignInPage title="GitHub did not sign you in">
       <Tray title={window.location.hostname}><EmptyState action={back}>{signInError(finish.error)}</EmptyState></Tray>
-      <ServerCommand>Locked out? Run this on the server. It prints a link that signs you in.</ServerCommand>
     </SignInPage>
   )
   return <SignInPage title="Sign in"><Tray running title="Signing you in"><LoadingRows label="Signing you in" rows={1} /></Tray></SignInPage>

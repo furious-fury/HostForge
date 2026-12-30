@@ -103,7 +103,7 @@ describe("GitHub", () => {
     await user.click(await screen.findByRole("button", { name: "Sign in with GitHub" }))
     expect(goToGitHub).toHaveBeenCalledWith({ returnTo: "/backups" })
     expect(screen.queryByLabelText("Admin secret")).not.toBeInTheDocument()
-    expect(screen.getByText("sudo hostforge login")).toBeInTheDocument()
+    expect(screen.queryByText(/sudo hostforge login/)).not.toBeInTheDocument()
     expect(screen.queryByText(/new address for GitHub/)).not.toBeInTheDocument()
   })
 

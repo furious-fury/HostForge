@@ -109,7 +109,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** get in.
 
 **Must have**
-- A field for the password, with show and hide and no autofill. Below it "Sign in with GitHub", after an account is linked. Then the command for when you are locked out: `sudo hostforge login`.
+- A field for the password, with show and hide and no autofill. Below it "Sign in with GitHub", after an account is linked. The way back in for somebody who is locked out is in the docs, not on this page.
 - **The link from the server** opens this page too. It asks for one click, because a preview of the link must not use it up. On a new server the setup opens next.
 - **Another GitHub account:** "No access" with the name of that account, and a way to use another one.
 - **"Welcome back" with your name,** only in a browser that was signed in before. The page is public, so a stranger sees "Sign in".
