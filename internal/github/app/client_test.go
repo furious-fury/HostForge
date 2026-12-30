@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -223,6 +225,33 @@ func TestListRepositoryBranches(t *testing.T) {
 	}
 	if len(names) != 2 || names[0] != "main" {
 		t.Fatalf("unexpected: %v", names)
+	}
+}
+
+func TestReadFile(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/app/installations/3/access_tokens":
+			_ = json.NewEncoder(w).Encode(InstallationToken{Token: "t", ExpiresAt: time.Now().Add(time.Hour)})
+		case r.URL.Path == "/repos/acme/api/contents/my app/compose.yaml" && r.URL.Query().Get("ref") == "feat/a&b":
+			// GitHub breaks the text into lines.
+			_, _ = w.Write([]byte(`{"type":"file","encoding":"base64","content":"c2Vydmlj\nZXM6\n"}`))
+		case r.URL.Path == "/repos/acme/api/contents/broken":
+			w.WriteHeader(http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer ts.Close()
+	c := newClientAgainst(t, ts)
+	if content, err := c.ReadFile(t.Context(), 3, "acme", "api", "feat/a&b", "my app/compose.yaml"); err != nil || string(content) != "services:" {
+		t.Errorf("content = %q, %v", content, err)
+	}
+	if _, err := c.ReadFile(t.Context(), 3, "acme", "api", "main", "compose.yaml"); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("missing file = %v", err)
+	}
+	if _, err := c.ReadFile(t.Context(), 3, "acme", "api", "main", "broken"); err == nil || errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("GitHub error = %v", err)
 	}
 }
 

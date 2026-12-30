@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/config"
@@ -26,6 +27,7 @@ import (
 type fakeGitHubRepositoryLister struct {
 	repositories []githubapp.Repository
 	branches     []string
+	files        fstest.MapFS
 	err          error
 }
 
@@ -35,6 +37,13 @@ func (f fakeGitHubRepositoryLister) ListInstallationRepositories(context.Context
 
 func (f fakeGitHubRepositoryLister) ListRepositoryBranches(context.Context, int64, string, string) ([]string, error) {
 	return f.branches, f.err
+}
+
+func (f fakeGitHubRepositoryLister) ReadFile(_ context.Context, _ int64, _, _, _, name string) ([]byte, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	return f.files.ReadFile(name)
 }
 
 func newAPITestServer(t *testing.T) *server {

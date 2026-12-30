@@ -50,6 +50,10 @@ func (s *server) handleServiceStorage(w http.ResponseWriter, r *http.Request, se
 			writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json_payload"})
 			return
 		}
+		if service.DeployRuntime == platformservices.ComposeRuntime {
+			writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "storage_in_compose_file"})
+			return
+		}
 		path, err := platformservices.CleanStoragePath(in.Path)
 		if err != nil {
 			writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": err.Error()})

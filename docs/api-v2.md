@@ -35,6 +35,9 @@ The dashboard calls an application a **project**, and a service of type `applica
 - `GET|POST /api/services/:serviceID/storage` (`folders`, each with `path`, the names of its app and project, and `volumes`: the environments that have it, with `size_bytes` when Docker knows it; POST takes `path`, and can return `invalid_storage_path` or `duplicate_storage_path`. A new folder works from the next deploy.)
 - `DELETE /api/services/:serviceID/storage/:folderID` (the files are deleted for good as soon as no container has them, which is after the next deploy)
 - `GET /api/repositories/branches?repo_url=...&installation_id=...`
+- `GET /api/repositories/compose?repo_url=...&installation_id=...&branch=...&root_directory=...` (what HostForge would run for the Compose file of a branch. `compose` has `file`, empty when there is none; `parts`, each with `name`, `image` (empty for a part from the code), `keeps`, `ports` and `ends`; the suggested `public_part`; `needs`, the variables without a value; and `problems` with `line`, `part` and `message`. A file with problems has no parts)
+
+An app with `runtime` `compose` runs the parts of its Compose file. `public_part` names the part that gets the address; empty means that HostForge picks it. `internal_port` is the port of that part. In the detail of the service, `current_container` then has `parts` (`name`, `public`, `status` and `runtime`), and its own `runtime` is the one of the worst part, named in `part_down`. Adding a storage folder to such an app returns `storage_in_compose_file`, because its volumes come from the file. The live log takes `part` for the log of one part; without it, every line starts with the name of its part.
 
 Every application is created with production and staging. Creating an additional environment also creates a binding for every existing service in one transaction. A migrated staging binding intentionally has no branch.
 

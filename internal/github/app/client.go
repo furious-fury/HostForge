@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -362,6 +363,35 @@ func (c *Client) ListRepositoryBranches(ctx context.Context, installationID int6
 		path = parseNextLink(resp.Header.Get("Link"), c.apiBase)
 	}
 	return names, nil
+}
+
+// ReadFile reads a file of a repository on a branch. The error is
+// fs.ErrNotExist when the branch does not have it.
+func (c *Client) ReadFile(ctx context.Context, installationID int64, owner, repo, branch, name string) ([]byte, error) {
+	tok, err := c.MintInstallationToken(ctx, installationID)
+	if err != nil {
+		return nil, err
+	}
+	escaped := strings.Split(name, "/")
+	for i, part := range escaped {
+		escaped[i] = url.PathEscape(part)
+	}
+	var file struct {
+		Type    string `json:"type"`
+		Content []byte `json:"content"`
+	}
+	path := "/repos/" + url.PathEscape(owner) + "/" + url.PathEscape(repo) + "/contents/" + strings.Join(escaped, "/") + "?ref=" + url.QueryEscape(branch)
+	resp, err := c.doJSON(ctx, http.MethodGet, path, "token", tok.Token, nil, &file)
+	if resp != nil && resp.StatusCode == http.StatusNotFound {
+		return nil, fs.ErrNotExist
+	}
+	if err != nil {
+		return nil, err
+	}
+	if file.Type != "file" {
+		return nil, fmt.Errorf("%s is not a file", name)
+	}
+	return file.Content, nil
 }
 
 // parseNextLink extracts the next-page path (starting with "/") from a Link header.
