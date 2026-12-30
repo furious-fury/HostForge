@@ -164,9 +164,10 @@ function LastDeploy({ row }: { row: ServiceRow }) {
 
 function Address({ row }: { row: ServiceRow }) {
   if (!row.url) return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
+  const { host } = new URL(row.url)
   return (
     <a href={row.url} target="_blank" rel="noreferrer" className="focus-ring inline-flex items-center gap-1.5 rounded-control text-foreground hover:underline max-md:min-h-11">
-      {new URL(row.url).host}
+      <span title={host} className="md:max-w-36 md:truncate 2xl:max-w-80">{host}</span>
       <ArrowSquareOutIcon size={14} aria-label="Opens in a new tab" />
     </a>
   )
@@ -188,7 +189,7 @@ function RowActions({ row }: { row: ServiceRow }) {
   })
 
   return (
-    <span className="flex justify-end md:-my-1.5 md:justify-start">
+    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
       <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
       {row.state !== "not deployed" && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={row.state === "stopped" ? "Start" : "Restart"} aria-label={`${row.state === "stopped" ? "Start" : "Restart"} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
       {row.canDeploy && <Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} disabled={isDeploying(row)} busy={deploy.isPending} onClick={() => deploy.mutate()}>{!deploy.isPending && <DeployIcon />}</Button>}

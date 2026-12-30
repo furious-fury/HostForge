@@ -29,7 +29,7 @@ export function Meter({ label, percent, selected = false, onSelect }: MeterProps
 
   const content = (
     <>
-      <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <span className="flex items-baseline justify-between gap-x-2 max-sm:flex-col">
         <span className="text-body text-muted-foreground">{label}</span>
         <strong className="font-mono text-number font-semibold">{percentText(value)}</strong>
       </span>
