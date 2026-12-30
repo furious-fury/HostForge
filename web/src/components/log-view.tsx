@@ -20,7 +20,7 @@ type LogViewProps = {
 
 export function LogView({ label, lines, fileName, empty, actions }: LogViewProps) {
   const [search, setSearch] = useState("")
-  const [wrap, setWrap] = useState(false)
+  const [wrap, setWrap] = useState(true)
   const [following, setFollowing] = useState(true)
   const [copied, setCopied] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)

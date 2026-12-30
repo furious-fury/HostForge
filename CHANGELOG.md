@@ -48,6 +48,7 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **Logs wrap long lines by default.** The "Wrap" button turns it off.
 - **"Add a database" is shorter.** It starts with one environment and a name,
   and no longer asks which apps to connect: the database page has a URL that
   works in every app. It always shows the project, and can make a new one. A

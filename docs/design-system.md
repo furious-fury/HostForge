@@ -157,7 +157,7 @@ They are in `web/src/components`.
 | **Steps** | A row of blocks for each step, with its name and time below. A step that never ran, because the work ended before it, looks like a waiting one and is read out as "not started". |
 | **Blocks** | Meter or history chart. One series only. Highlight at most one point. Every column has its grey blocks from the start, and the data fills them in. A time without data stays empty and says "no data" when you point at it. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **HistoryChart** | A tray with one number over time: the number now, the highest and a history of blocks. For the metrics of an app and for Observability. |
-| **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
+| **Log** | Mono 13 px, search, wrap (on by default), copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
 | **Option cards** | One choice out of two to six, when each needs a logo or a second line, such as the database engine. The chosen card has a `foreground` line. A card that cannot be chosen says why. For a longer list, use a picker. |
 | **Picker** | One choice from a list. More than eight choices get a search box. A choice that makes something new, such as "New project", comes last, with a plus and a line above it, so nobody reads it as an existing name. |
