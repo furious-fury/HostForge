@@ -43,7 +43,7 @@ const pageWords: Record<string, { detail: string; words?: string }> = {
   "/backups": { detail: "If your data is safe, and where it goes", words: "restore schedule storage bucket r2 s3" },
   "/observability": { detail: "Server use, deploys and requests over time", words: "monitoring metrics cpu memory disk network history" },
   "/health": { detail: "If HostForge itself is fine", words: "system status docker caddy webhooks disk storage" },
-  "/settings": { detail: "App limits, address and Git providers", words: "general github gitlab platform domain dns ip repositories version theme dark light accent memory cpu session" },
+  "/settings": { detail: "App limits, address, Git providers and access", words: "general github gitlab platform domain dns ip repositories version theme dark light accent memory cpu session sign in access devices password account" },
 }
 
 export function Search({ open, onOpenChange, menu }: { open: boolean; onOpenChange: (open: boolean) => void; menu: readonly MenuGroup[] }) {

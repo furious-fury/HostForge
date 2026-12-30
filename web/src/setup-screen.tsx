@@ -16,7 +16,9 @@ import { Steps } from "@/components/steps"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { WebAddress } from "@/components/web-address"
+import { AddressForGitHub, LinkGitHub, useAccess, useGitHubKnowsAddress } from "@/github-account"
 import { errorText } from "@/lib/format"
+import { goToGitHub, movedURL } from "@/lib/github-sign-in"
 import { explainCheck } from "@/lib/health"
 import { textLink } from "@/lib/links"
 import { failedChecks } from "@/lib/problems"
@@ -36,10 +38,13 @@ export function SetupScreen() {
   const github = useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
   const accounts = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal) })
   const deployments = useDeployments()
+  const access = useAccess()
+  const knowsAddress = useGitHubKnowsAddress()
   const [staysHere, setStaysHere] = useState(false)
+  const [signInCode, setSignInCode] = useState<string>()
 
-  const queries = [onboarding, github, accounts, deployments]
-  if (!onboarding.data || !github.data || !accounts.data || !deployments.data) return (
+  const queries = [onboarding, github, accounts, deployments, access]
+  if (!onboarding.data || !github.data || !accounts.data || !deployments.data || !access.data) return (
     <SetupPage title="Set up HostForge">
       <Tray title="Setup">
         {queries.some(({ isError }) => isError)
@@ -68,13 +73,13 @@ export function SetupScreen() {
   // A code works only once, so it comes before a new address.
   if (state.address && state.address !== hostname && !isLocalHost(hostname) && !code && !state.finished && !staysHere) return (
     <SetupPage title="Your new address" steps={steps} current="Address">
-      <Moving address={state.address} onStay={state.address === state.free_address ? () => setStaysHere(true) : undefined} />
+      <Moving address={state.address} code={signInCode} onStay={state.address === state.free_address ? () => setStaysHere(true) : undefined} />
     </SetupPage>
   )
 
   if (!state.address_set && !state.finished && !app.configured && !backFromGitHub && search.get("step") !== "github") return (
     <SetupPage title="Where should HostForge live?" intro="Your apps get addresses under the same name." steps={steps} current="Address">
-      <AddressStep state={state} />
+      <AddressStep state={state} onCode={setSignInCode} />
     </SetupPage>
   )
 
@@ -84,8 +89,15 @@ export function SetupScreen() {
     </SetupPage>
   )
 
-  if (state.finished) return <Navigate replace to={backFromGitHub ? "/settings/git" : "/"} />
   const [latest] = deployments.deployments
+  // The account that made the app on GitHub is the one of the owner.
+  if (!access.data.account && !state.finished && !latest && search.get("step") !== "app") return (
+    <SetupPage title="Sign in with GitHub" intro="Your GitHub account can be your key to this server." steps={steps.map((step) => step.label === "GitHub" ? { ...step, done: false } : step)} current="GitHub">
+      <OwnerStep slug={app.slug} knowsAddress={knowsAddress} goesOn={backFromGitHub} />
+    </SetupPage>
+  )
+
+  if (state.finished) return <Navigate replace to={backFromGitHub ? "/settings/git" : "/"} />
   if (latest && search.get("step") !== "app") return <Navigate replace to={deploymentStep(latest.id)} />
   return (
     <SetupPage title="Deploy your first app" intro="Choose a repository. HostForge builds it and puts it online." steps={steps} current="First app">
@@ -152,13 +164,22 @@ const addressErrors: Record<string, string> = {
   free_address_unavailable: "This server cannot have a free address. Use your own domain.",
 }
 
-function AddressStep({ state }: { state: OnboardingDTO }) {
+function AddressStep({ state, onCode }: { state: OnboardingDTO; onCode: (code: string) => void }) {
   const queryClient = useQueryClient()
   const free = state.free_address
   const [kind, setKind] = useState<"free" | "own">(free ? "free" : "own")
   // The bare IP address stops with an own domain, so nothing can load the new state from here.
-  const moved = (address: string) => queryClient.setQueryData(queryKeys.onboarding, { onboarding: { ...state, address, address_set: true } })
-  const use = useMutation({ mutationFn: api.useFreeAddress, onSuccess: ({ address }) => moved(address) })
+  const moved = (address: string, code: string) => {
+    onCode(code)
+    queryClient.setQueryData(queryKeys.onboarding, { onboarding: { ...state, address, address_set: true } })
+  }
+  const use = useMutation({
+    mutationFn: async () => {
+      const { code } = await api.createSignInCode()
+      return { ...await api.useFreeAddress(), code }
+    },
+    onSuccess: ({ address, code }) => moved(address, code),
+  })
 
   return (
     <>
@@ -192,9 +213,12 @@ function AddressStep({ state }: { state: OnboardingDTO }) {
 }
 
 /** The new address answers a moment after the change, when it has its certificate. This page then opens it. */
-function Moving({ address, onStay }: { address: string; onStay?: () => void }) {
+function Moving({ address, code, onStay }: { address: string; code?: string; onStay?: () => void }) {
   const url = `https://${address}`
-  const signIn = `${url}/login?returnTo=${encodeURIComponent("/setup")}&moved=1`
+  // After a reload the code is gone. The old address can still give a new one, or it is off.
+  const spare = useQuery({ queryKey: ["spare-sign-in-code"], queryFn: api.createSignInCode, enabled: !code, ...once, gcTime: 0 })
+  const signIn = movedURL(address, code ?? spare.data?.code, "/setup")
+  const ready = Boolean(code) || !spare.isLoading
   const answer = useQuery({
     queryKey: ["new-address", address],
     // Another site, so the answer stays hidden. That it comes at all shows that the name and its certificate work.
@@ -207,14 +231,14 @@ function Moving({ address, onStay }: { address: string; onStay?: () => void }) {
     const timer = window.setTimeout(() => setSlow(true), 60_000)
     return () => window.clearTimeout(timer)
   }, [])
-  useEffect(() => { if (answer.data) window.location.assign(signIn) }, [answer.data, signIn])
+  useEffect(() => { if (answer.data && ready) window.location.assign(signIn) }, [answer.data, ready, signIn])
 
   return (
     <>
       <Tray running title={answer.data ? "Opening" : "Getting the certificate"} aside={answer.data ? undefined : "about a minute"}>
         <div className="flex flex-col gap-2 p-3.5 text-body">
           <WebAddress url={url} copy />
-          <p className="max-w-prose text-muted-foreground">This page opens there by itself when the address works. You sign in once more, because it is a new address.</p>
+          <p className="max-w-prose text-muted-foreground">This page opens there by itself when the address works, and you stay signed in.</p>
         </div>
       </Tray>
       {slow && !answer.data && (
@@ -309,7 +333,7 @@ function GitHubStep({ app, paused, code }: GitHubStepProps) {
       <ol className="list-decimal space-y-2 py-3.5 pr-3.5 pl-9 text-body marker:font-mono marker:text-muted-foreground">
         <li>GitHub asks you to create an app. Change its name if someone else has it.</li>
         <li>You choose the repositories that HostForge can use.</li>
-        <li>GitHub brings you back here.</li>
+        <li>You allow your GitHub account to sign in here.</li>
       </ol>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t p-3.5">
         <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">
@@ -319,6 +343,25 @@ function GitHubStep({ app, paused, code }: GitHubStepProps) {
         <Button busy={start.isPending || start.isSuccess} onClick={() => start.mutate()}>{!start.isPending && !start.isSuccess && <GithubLogoIcon />}Continue to GitHub</Button>
         {start.error && <p role="alert" className="w-full text-body text-bad">Could not start. {errorText(start.error)}</p>}
       </div>
+    </Tray>
+  )
+}
+
+/** One more yes on GitHub, right after the repositories. It can wait: Settings has the same choice. */
+function OwnerStep({ slug, knowsAddress, goesOn }: { slug?: string; knowsAddress?: boolean; goesOn: boolean }) {
+  const go = useQuery({ queryKey: ["link-owner"], queryFn: () => goToGitHub({ link: true, returnTo: "/setup" }), enabled: goesOn && knowsAddress === true, ...once, gcTime: 0 })
+
+  if (go.isFetching || go.data) return <Tray running title="Opening GitHub"><LoadingRows label="Opening GitHub" rows={1} /></Tray>
+  return (
+    <Tray title="Your sign-in">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 p-3.5">
+        <p className="max-w-prose min-w-0 flex-1 basis-72 text-body text-muted-foreground">GitHub asks once if HostForge may know who you are. Only your account can sign in after that.</p>
+        <span className="flex flex-wrap gap-2">
+          <Button asChild variant="quiet"><Link to="/setup?step=app">Not now</Link></Button>
+          <LinkGitHub returnTo="/setup" label="Use my GitHub account" />
+        </span>
+      </div>
+      {knowsAddress === false && <AddressForGitHub slug={slug} />}
     </Tray>
   )
 }

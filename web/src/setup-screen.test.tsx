@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { api, APIError, type DeploymentDTO, type GitHubInstallationDTO, type OnboardingDTO, type ServiceDTO } from "@/api"
+import { goToGitHub } from "@/lib/github-sign-in"
 import { SetupScreen } from "@/setup-screen"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -22,10 +23,17 @@ const acme: GitHubInstallationDTO = { installation_id: 7, account_login: "acme",
 const times = { created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:01:00Z" }
 const deploy = (change: Partial<DeploymentDTO>) => ({ id: "d1", application_id: "p1", application_name: "Shop", service_id: "s1", service_name: "shop", environment_id: "prod", environment_name: "Production", status: "BUILDING", branch: "main", commit_hash: "abcdef123", ...times, ...change }) as DeploymentDTO
 
-type Setup = { onboarding?: OnboardingDTO; configured?: boolean; accounts?: GitHubInstallationDTO[]; deployment?: DeploymentDTO }
+// A test cannot leave the page.
+vi.mock("@/lib/github-sign-in", async (original) => ({ ...await original<typeof import("@/lib/github-sign-in")>(), goToGitHub: vi.fn() }))
 
-function mockServer({ onboarding = fresh, configured = false, accounts = [], deployment }: Setup = {}) {
+type Setup = { onboarding?: OnboardingDTO; configured?: boolean; accounts?: GitHubInstallationDTO[]; deployment?: DeploymentDTO; owner?: boolean; known?: boolean }
+
+function mockServer({ onboarding = fresh, configured = false, accounts = [], deployment, owner = true, known = true }: Setup = {}) {
+  vi.mocked(goToGitHub).mockReset().mockResolvedValue(true)
   vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding })
+  vi.spyOn(api, "access").mockResolvedValue({ account: owner ? { login: "octo", linked_at: "" } : null, sessions: [] })
+  vi.spyOn(api, "signInMethods").mockResolvedValue({ github: owner, secret: !owner, github_knows_address: known, setup_finished: false })
+  vi.spyOn(api, "createSignInCode").mockResolvedValue({ code: "c0de" })
   vi.spyOn(api, "githubApp").mockResolvedValue({ app: { configured, slug: configured ? "my-forge" : undefined } })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: accounts })
   vi.spyOn(api, "syncGitHubInstallations").mockResolvedValue({ installations: accounts })
@@ -169,6 +177,32 @@ describe("GitHub", () => {
     mockServer({ onboarding: { ...local, finished: true }, configured: true, accounts: [acme] })
     open("/setup?installation_id=7&setup_action=install")
     await waitFor(() => expect(address()).toBe("/settings/git"))
+  })
+})
+
+describe("your GitHub account", () => {
+  it("becomes the sign-in right after the repositories, without another click here", async () => {
+    mockServer({ onboarding: local, configured: true, accounts: [acme], owner: false })
+    open("/setup?installation_id=7&setup_action=install")
+    await waitFor(() => expect(goToGitHub).toHaveBeenCalledExactlyOnceWith({ link: true, returnTo: "/setup" }))
+  })
+
+  it("can wait", async () => {
+    mockServer({ onboarding: local, configured: true, accounts: [acme], owner: false })
+    vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [] })
+    const { user } = open()
+    await title("Sign in with GitHub")
+    expect(stepNames()).toEqual(["GitHub, running", "First app, waiting"])
+    expect(goToGitHub).not.toHaveBeenCalled()
+    await user.click(screen.getByRole("link", { name: "Not now" }))
+    await title("Deploy your first app")
+  })
+
+  it("does not leave for GitHub from an address that GitHub refuses", async () => {
+    mockServer({ onboarding: local, configured: true, accounts: [acme], owner: false, known: false })
+    open("/setup?installation_id=7&setup_action=install")
+    expect(await screen.findByText(`${window.location.origin}/login`)).toBeInTheDocument()
+    expect(goToGitHub).not.toHaveBeenCalled()
   })
 })
 
