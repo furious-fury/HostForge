@@ -36,6 +36,8 @@ changes, since the API has not yet reached 1.0 stability.
 - **A new PostgreSQL database is always private.** With
   `HOSTFORGE_DATABASE_GATEWAYS_ENABLED=true` it used to get a public address by
   itself. That setting no longer has an effect.
+- **The disk space of a database shows again.** HostForge asked Docker only for
+  the total, so each database showed no size.
 - **Turning off the last public address closes the port.** Before, the gateway
   kept running. A public address that could not start can now be turned off too.
 - **A database's internal URL works in every project on the server.** Apps and

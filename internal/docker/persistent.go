@@ -155,7 +155,7 @@ func RemoveManagedVolume(ctx context.Context, cli *client.Client, name string) e
 }
 
 func ManagedVolumeUsage(ctx context.Context, cli *client.Client) (map[string]int64, error) {
-	result, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true})
+	result, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true, Verbose: true})
 	if err != nil {
 		return nil, fmt.Errorf("inspect managed volume usage: %w", err)
 	}
