@@ -26,6 +26,30 @@ func (s *metricSamplerStore) InsertServiceMetricSample(_ context.Context, sample
 	return sample, nil
 }
 
+func TestCollectServiceMetricCycleAddsUpTheParts(t *testing.T) {
+	store := &metricSamplerStore{targets: []repository.ActiveServiceMetricTarget{
+		{ServiceID: "shop", EnvironmentID: "production", DockerContainerID: "web", Part: "web"},
+		{ServiceID: "shop", EnvironmentID: "production", DockerContainerID: "gone", Part: "worker"},
+		{ServiceID: "shop", EnvironmentID: "production", DockerContainerID: "db", Part: "db"},
+		{ServiceID: "shop", EnvironmentID: "staging", DockerContainerID: "web", Part: "web"},
+	}}
+	read := func(_ context.Context, containerID string) (docker.ContainerMetric, error) {
+		if containerID == "gone" {
+			return docker.ContainerMetric{}, errors.New("container disappeared")
+		}
+		return docker.ContainerMetric{CPUPercent: 10, MemoryBytes: 100, NetworkRX: 3, NetworkTX: 4}, nil
+	}
+	if count := collectServiceMetricCycle(context.Background(), slog.New(slog.DiscardHandler), store, nil, read); count != 2 {
+		t.Fatalf("collected=%d want=2", count)
+	}
+	if got := store.samples[0]; got.CPUPercent != 20 || got.MemoryBytes != 200 || got.NetworkRXBytes != 6 || got.NetworkTXBytes != 8 {
+		t.Errorf("production = %+v", got)
+	}
+	if got := store.samples[1]; got.EnvironmentID != "staging" || got.MemoryBytes != 100 {
+		t.Errorf("staging = %+v", got)
+	}
+}
+
 func TestCollectServiceMetricCycleIsolatesContainerFailures(t *testing.T) {
 	store := &metricSamplerStore{targets: []repository.ActiveServiceMetricTarget{
 		{ServiceID: "broken", EnvironmentID: "production", DockerContainerID: "broken-container"},

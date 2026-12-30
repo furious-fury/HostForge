@@ -8,10 +8,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
-	"github.com/furious-fury/HostForge/internal/docker"
 	githubapp "github.com/furious-fury/HostForge/internal/github/app"
 	"github.com/furious-fury/HostForge/internal/repository"
 	platformservices "github.com/furious-fury/HostForge/internal/services"
@@ -39,12 +39,10 @@ func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Se
 			}
 			if container, err := s.store.GetContainerByDeploymentID(r.Context(), binding.ActiveDeploymentID); err == nil {
 				current := map[string]any{"id": container.ID, "docker_container_id": container.DockerContainerID, "internal_port": container.InternalPort, "host_port": container.HostPort, "status": container.Status, "updated_at": container.UpdatedAt}
-				if s.dockerClient != nil {
-					if runtime, err := docker.InspectApp(dockerCtx, s.dockerClient, container.DockerContainerID); err == nil {
-						current["runtime"] = runtime
-					} else {
-						s.log.Warn("inspect app container failed", "container_id", container.DockerContainerID, "error", err)
-					}
+				if container.Part != "" {
+					s.addPartStates(dockerCtx, current, binding.ActiveDeploymentID)
+				} else if runtime := s.appRuntime(dockerCtx, container.DockerContainerID); runtime != nil {
+					current["runtime"] = *runtime
 				}
 				state["current_container"] = current
 			} else if !errors.Is(err, sql.ErrNoRows) {
@@ -85,6 +83,9 @@ func (s *server) serviceEnvironmentStates(r *http.Request, service repository.Se
 	return states
 }
 
+// composePartName is what Docker Compose allows as the name of a service.
+var composePartName = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,100}$`)
+
 type serviceRequest struct {
 	Name                 string `json:"name"`
 	RepoURL              string `json:"repo_url"`
@@ -99,11 +100,14 @@ type serviceRequest struct {
 	StartCmd             string `json:"start_cmd"`
 	InternalPort         int    `json:"internal_port"`
 	HealthCheckPath      string `json:"health_check_path"`
+	PublicPart           string `json:"public_part"`
+	ComposeFile          string `json:"compose_file"`
 }
 
 type githubRepositoryLister interface {
 	ListInstallationRepositories(context.Context, int64) ([]githubapp.Repository, error)
 	ListRepositoryBranches(context.Context, int64, string, string) ([]string, error)
+	ReadFile(ctx context.Context, installationID int64, owner, repo, branch, name string) ([]byte, error)
 }
 
 func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID string, current *repository.Service) (repository.CreateServiceInput, bool, bool) {
@@ -149,6 +153,12 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		if _, ok := present["start_cmd"]; !ok {
 			req.StartCmd = current.StartCmd
 		}
+		if _, ok := present["public_part"]; !ok {
+			req.PublicPart = current.PublicPart
+		}
+		if _, ok := present["compose_file"]; !ok {
+			req.ComposeFile = current.ComposeFile
+		}
 	}
 	repoURL, err := platformservices.CanonicalRepoURL(req.RepoURL)
 	if err != nil {
@@ -168,6 +178,15 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_internal_port"})
 		return repository.CreateServiceInput{}, false, false
 	}
+	if req.PublicPart != "" && !composePartName.MatchString(req.PublicPart) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_public_part"})
+		return repository.CreateServiceInput{}, false, false
+	}
+	composeFile, err := platformservices.ComposeFilePath(req.ComposeFile)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_compose_file"})
+		return repository.CreateServiceInput{}, false, false
+	}
 	currentRepoURL := ""
 	if current != nil {
 		currentRepoURL = current.RepoURL
@@ -180,7 +199,7 @@ func decodeServiceRequest(w http.ResponseWriter, r *http.Request, applicationID 
 		ApplicationID: applicationID, Name: req.Name, RepoURL: repoURL,
 		GitHubInstallationID: req.GitHubInstallationID, RootDirectory: req.RootDirectory,
 		DeployRuntime: runtime, InstallCmd: install, BuildCmd: build, StartCmd: start,
-		InternalPort: req.InternalPort, HealthCheckPath: req.HealthCheckPath,
+		InternalPort: req.InternalPort, HealthCheckPath: req.HealthCheckPath, PublicPart: req.PublicPart, ComposeFile: composeFile,
 		InitialEnvironmentID: req.EnvironmentID, InitialBranch: req.Branch, InitialAutoDeploy: req.AutoDeploy,
 	}, sourceChanged, true
 }
@@ -247,26 +266,30 @@ func (s *server) githubRepositoryAPI(w http.ResponseWriter, r *http.Request) (gi
 	return lister, true
 }
 
+func githubRepository(w http.ResponseWriter, repoURL string) (owner, repo string, ok bool) {
+	parsed, err := url.Parse(repoURL)
+	if err == nil && strings.EqualFold(parsed.Hostname(), "github.com") {
+		if parts := strings.Split(strings.Trim(parsed.Path, "/"), "/"); len(parts) == 2 {
+			return parts[0], strings.TrimSuffix(parts[1], ".git"), true
+		}
+	}
+	writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"status": "error", "error": "invalid_github_repository", "fields": map[string]string{"repo_url": "github_repository_required"}})
+	return "", "", false
+}
+
 func (s *server) validateServiceBranch(w http.ResponseWriter, r *http.Request, service repository.Service, branch string) bool {
 	if !s.validateGitHubInstallation(w, r, service.GitHubInstallationID) {
 		return false
 	}
-	parsed, err := url.Parse(service.RepoURL)
-	if err != nil || !strings.EqualFold(parsed.Hostname(), "github.com") {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"status": "error", "error": "invalid_github_repository", "fields": map[string]string{"repo_url": "github_repository_required"}})
+	owner, repo, ok := githubRepository(w, service.RepoURL)
+	if !ok {
 		return false
 	}
-	parts := strings.Split(strings.Trim(parsed.Path, "/"), "/")
-	if len(parts) != 2 {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]any{"status": "error", "error": "invalid_github_repository", "fields": map[string]string{"repo_url": "github_repository_required"}})
-		return false
-	}
-	parts[1] = strings.TrimSuffix(parts[1], ".git")
 	lister, ok := s.githubRepositoryAPI(w, r)
 	if !ok {
 		return false
 	}
-	branches, err := lister.ListRepositoryBranches(r.Context(), service.GitHubInstallationID, parts[0], parts[1])
+	branches, err := lister.ListRepositoryBranches(r.Context(), service.GitHubInstallationID, owner, repo)
 	if err != nil {
 		s.requestLog(r).Error("validate service branch failed", "service_id", service.ID, "installation_id", service.GitHubInstallationID, "error", err)
 		writeJSON(w, http.StatusBadGateway, map[string]string{"status": "error", "error": "repository_branches_list_failed"})

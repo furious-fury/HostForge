@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -730,22 +731,27 @@ func stopDatabaseConsumers(ctx context.Context, store *repository.Store, client 
 		if err != nil || strings.TrimSpace(environment.ActiveDeploymentID) == "" {
 			continue
 		}
-		container, err := store.GetContainerByDeploymentID(ctx, environment.ActiveDeploymentID)
-		if err != nil || strings.TrimSpace(container.DockerContainerID) == "" || seen[container.DockerContainerID] {
+		containers, err := partsOf(ctx, store, environment.ActiveDeploymentID)
+		if err != nil {
 			continue
 		}
-		if err := docker.StopContainer(ctx, client, container.DockerContainerID); err != nil {
-			restartDatabaseConsumers(context.WithoutCancel(ctx), client, stopped)
-			return nil, err
+		for _, container := range slices.Backward(containers) {
+			if strings.TrimSpace(container.DockerContainerID) == "" || seen[container.DockerContainerID] {
+				continue
+			}
+			if err := docker.StopContainer(ctx, client, container.DockerContainerID); err != nil {
+				restartDatabaseConsumers(context.WithoutCancel(ctx), client, stopped)
+				return nil, err
+			}
+			seen[container.DockerContainerID] = true
+			stopped = append(stopped, container.DockerContainerID)
 		}
-		seen[container.DockerContainerID] = true
-		stopped = append(stopped, container.DockerContainerID)
 	}
 	return stopped, nil
 }
 
 func restartDatabaseConsumers(ctx context.Context, client *mobyclient.Client, containerIDs []string) {
-	for _, containerID := range containerIDs {
+	for _, containerID := range slices.Backward(containerIDs) {
 		_ = docker.StartContainer(ctx, client, containerID)
 	}
 }

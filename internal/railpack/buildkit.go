@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -193,20 +195,34 @@ func (e *BuildKitExecutor) buildArgs(request builder.Request, preparation Prepar
 }
 
 func (e *BuildKitExecutor) dockerfileBuildArgs(request builder.Request) []string {
+	dockerfile := dockerfilePath(request)
 	args := []string{
 		"--addr", e.address,
 		"build",
 		"--local", "context=" + request.Worktree,
-		"--local", "dockerfile=" + request.Worktree,
+		"--local", "dockerfile=" + filepath.Dir(dockerfile),
 		"--frontend=dockerfile.v0",
-		"--opt", "filename=Dockerfile",
+		"--opt", "filename=" + filepath.Base(dockerfile),
 		"--opt", "platform=" + request.Platform,
 		"--output", "type=docker,name=" + request.ImageRef,
 	}
 	if strings.TrimSpace(request.CacheKey) != "" {
 		args = append(args, "--opt", "cache-key="+request.CacheKey)
 	}
+	if request.Target != "" {
+		args = append(args, "--opt", "target="+request.Target)
+	}
+	for _, key := range slices.Sorted(maps.Keys(request.BuildArgs)) {
+		args = append(args, "--opt", "build-arg:"+key+"="+request.BuildArgs[key])
+	}
 	return args
+}
+
+func dockerfilePath(request builder.Request) string {
+	if request.Dockerfile != "" {
+		return request.Dockerfile
+	}
+	return filepath.Join(request.Worktree, "Dockerfile")
 }
 
 func validateBuildInput(request builder.Request, preparation Preparation, expectedVersion string) error {
@@ -238,7 +254,7 @@ func validateDockerfileBuildInput(request builder.Request) error {
 	if strings.TrimSpace(request.ImageRef) == "" || strings.TrimSpace(request.Platform) == "" {
 		return errors.New("buildkit image reference and platform are required")
 	}
-	info, err := os.Stat(filepath.Join(request.Worktree, "Dockerfile"))
+	info, err := os.Stat(dockerfilePath(request))
 	if err != nil {
 		return fmt.Errorf("stat repository Dockerfile: %w", err)
 	}

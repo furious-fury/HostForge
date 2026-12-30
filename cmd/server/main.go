@@ -379,6 +379,7 @@ func runServer(log *slog.Logger, args []string) int {
 	mux.HandleFunc("/api/system/host/history", handler.withRequestContext(handler.requireManagementAuth(handler.handleHostHistory)))
 	mux.HandleFunc("/api/settings", handler.withRequestContext(handler.requireManagementAuth(handler.handleSettingsRoutes)))
 	mux.HandleFunc("/api/settings/", handler.withRequestContext(handler.requireManagementAuth(handler.handleSettingsRoutes)))
+	mux.HandleFunc("/api/repositories/compose", handler.withRequestContext(handler.requireManagementAuth(handler.handleRepositoryCompose)))
 	mux.HandleFunc("/api/repositories/branches", handler.withRequestContext(handler.requireManagementAuth(handler.handleRepositoryBranches)))
 	mux.HandleFunc("/api/github/", handler.withRequestContext(handler.requireManagementAuth(handler.handleGitHubAppRoutes)))
 	mux.HandleFunc("/api/applications", handler.withRequestContext(handler.requireManagementAuth(handler.handleApplications)))

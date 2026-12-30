@@ -51,10 +51,26 @@ func collectServiceMetricCycle(ctx context.Context, log *slog.Logger, store serv
 		}
 	}
 	collected := 0
-	for _, target := range targets {
-		metric, metricErr := read(ctx, target.DockerContainerID)
-		if metricErr != nil {
-			log.Debug("service metric collection failed", "service_id", target.ServiceID, "environment_id", target.EnvironmentID, "error", metricErr)
+	for i := 0; i < len(targets); {
+		target := targets[i]
+		// The containers of one app are next to each other. The app uses what
+		// they use together.
+		var metric docker.ContainerMetric
+		found := false
+		for ; i < len(targets) && targets[i].ServiceID == target.ServiceID && targets[i].EnvironmentID == target.EnvironmentID; i++ {
+			part, metricErr := read(ctx, targets[i].DockerContainerID)
+			if metricErr != nil {
+				log.Debug("service metric collection failed", "service_id", target.ServiceID, "environment_id", target.EnvironmentID, "part", targets[i].Part, "error", metricErr)
+				continue
+			}
+			found = true
+			metric.CPUPercent += part.CPUPercent
+			metric.MemoryBytes += part.MemoryBytes
+			metric.NetworkRX += part.NetworkRX
+			metric.NetworkTX += part.NetworkTX
+			metric.SampledAt = part.SampledAt
+		}
+		if !found {
 			continue
 		}
 		_, persistErr := store.InsertServiceMetricSample(ctx, repository.ServiceMetricSample{

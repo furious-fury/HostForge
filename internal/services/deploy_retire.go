@@ -83,6 +83,7 @@ func (r *containerRetirer) pass(ctx context.Context, now time.Time) {
 	}
 	r.due = due
 	if retired {
+		removeUnusedAppNetworks(ctx, r.log, r.store, r.docker)
 		// The old container may have been the last one with a removed folder.
 		if _, err := RemoveDeletedAppVolumes(ctx, r.log, r.store, r.docker); err != nil {
 			r.log.Warn("delete removed app storage failed", "error", err)

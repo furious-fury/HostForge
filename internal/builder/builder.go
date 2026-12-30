@@ -13,6 +13,7 @@ type Kind string
 const (
 	KindRailpack   Kind = "railpack"
 	KindDockerfile Kind = "dockerfile"
+	KindCompose    Kind = "compose"
 )
 
 var (
@@ -37,6 +38,11 @@ type Request struct {
 	BuildCmd     string
 	StartCmd     string
 	BuildSecrets map[string]string
+	// Dockerfile is the full path of the Dockerfile. Empty is the one in
+	// Worktree. These three are for the Dockerfile builder only.
+	Dockerfile string
+	Target     string
+	BuildArgs  map[string]string
 }
 
 // Event is a structured, already-redacted builder event suitable for the

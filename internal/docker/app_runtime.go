@@ -18,6 +18,10 @@ const (
 	// AppCrashing means the app ended by itself and Docker starts it again.
 	AppCrashing AppState = "crashing"
 	AppStopped  AppState = "stopped"
+	// AppFinished means the container did its work and ended without an error,
+	// and that Docker does not start it again. Only a part of a Docker Compose
+	// app can do that.
+	AppFinished AppState = "finished"
 	// AppMissing means the container is gone, so only a deploy brings it back.
 	AppMissing AppState = "missing"
 )
@@ -48,7 +52,16 @@ func InspectApp(ctx context.Context, cli *client.Client, containerID string) (Ap
 	if err != nil {
 		return AppRuntime{}, err
 	}
-	return appRuntime(result.Container.State, result.Container.RestartCount, time.Now()), nil
+	return inspectedRuntime(result.Container, time.Now()), nil
+}
+
+func inspectedRuntime(inspected container.InspectResponse, now time.Time) AppRuntime {
+	runtime := appRuntime(inspected.State, inspected.RestartCount, now)
+	if runtime.State == AppStopped && runtime.ExitCode == 0 && inspected.State != nil && inspected.State.Status == container.StateExited &&
+		inspected.HostConfig != nil && (inspected.HostConfig.RestartPolicy.IsNone() || inspected.HostConfig.RestartPolicy.IsOnFailure()) {
+		runtime.State = AppFinished
+	}
+	return runtime
 }
 
 func appRuntime(state *container.State, restarts int, now time.Time) AppRuntime {

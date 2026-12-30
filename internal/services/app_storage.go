@@ -2,7 +2,6 @@ package services
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -50,18 +49,31 @@ func prepareAppStorage(ctx context.Context, store *repository.Store, dockerClien
 	}
 	var volumes []docker.VolumeMount
 	for _, folder := range folders {
-		volume := repository.AppVolume{Name: "hostforge-app-" + folder.ID + "-" + job.environmentID(), StorageID: folder.ID, EnvironmentID: job.environmentID()}
-		if err := store.SaveAppVolume(ctx, volume); err != nil {
+		// What does not start with / is a volume name from when the app ran with
+		// Docker Compose.
+		if !strings.HasPrefix(folder.Path, "/") {
+			continue
+		}
+		volume, err := prepareAppVolume(ctx, store, dockerClient, job, folder)
+		if err != nil {
 			return nil, err
 		}
-		if err := docker.EnsureAppVolume(ctx, dockerClient, volume.Name, map[string]string{
-			docker.ServiceIDLabel: job.serviceID(), docker.EnvironmentIDLabel: job.environmentID(),
-		}); err != nil {
-			return nil, err
-		}
-		volumes = append(volumes, docker.VolumeMount{Name: volume.Name, Path: folder.Path})
+		volumes = append(volumes, volume)
 	}
 	return volumes, nil
+}
+
+func prepareAppVolume(ctx context.Context, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, folder repository.AppStorage) (docker.VolumeMount, error) {
+	volume := repository.AppVolume{Name: "hostforge-app-" + folder.ID + "-" + job.environmentID(), StorageID: folder.ID, EnvironmentID: job.environmentID()}
+	if err := store.SaveAppVolume(ctx, volume); err != nil {
+		return docker.VolumeMount{}, err
+	}
+	if err := docker.EnsureAppVolume(ctx, dockerClient, volume.Name, map[string]string{
+		docker.ServiceIDLabel: job.serviceID(), docker.EnvironmentIDLabel: job.environmentID(),
+	}); err != nil {
+		return docker.VolumeMount{}, err
+	}
+	return docker.VolumeMount{Name: volume.Name, Path: folder.Path}, nil
 }
 
 // pauseForStorage stops the version that runs now when it has the same files as
@@ -76,34 +88,49 @@ func pauseForStorage(ctx context.Context, log *slog.Logger, store *repository.St
 	if err != nil || binding.ActiveDeploymentID == "" {
 		return resume, err
 	}
-	old, err := store.GetContainerByDeploymentID(ctx, binding.ActiveDeploymentID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return resume, nil
-	}
+	old, err := partsOf(ctx, store, binding.ActiveDeploymentID)
 	if err != nil {
 		return resume, err
 	}
-	shares, err := docker.UsesVolume(ctx, dockerClient, old.DockerContainerID, volumes)
-	if err != nil || !shares {
-		return resume, err
-	}
-	runtime, err := docker.InspectApp(ctx, dockerClient, old.DockerContainerID)
-	if err != nil || runtime.State == docker.AppStopped || runtime.State == docker.AppMissing {
-		return resume, err
-	}
-	resume = func() {
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		defer cancel()
-		if err := docker.StartContainer(ctx, dockerClient, old.DockerContainerID); err != nil {
-			log.Error("could not start the old version again", "docker_container_id", ShortID(old.DockerContainerID), "error", err)
-			return
+	shares := false
+	for _, container := range old {
+		uses, err := docker.UsesVolume(ctx, dockerClient, container.DockerContainerID, volumes)
+		if err != nil {
+			return resume, err
 		}
-		log.Info("started the old version again", "docker_container_id", ShortID(old.DockerContainerID))
+		shares = shares || uses
 	}
-	if err := docker.StopContainer(ctx, dockerClient, old.DockerContainerID); err != nil {
-		// Docker may have stopped it and only the answer got lost.
-		resume()
-		return func() {}, fmt.Errorf("stop the old version: %w", err)
+	if !shares {
+		return resume, nil
+	}
+	// All parts stop, also those without files: without its database, an app
+	// would only answer with errors.
+	var stopped []string
+	resume = func() {
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Minute)
+		defer cancel()
+		for _, id := range slices.Backward(stopped) {
+			if err := docker.StartContainer(ctx, dockerClient, id); err != nil {
+				log.Error("could not start the old version again", "docker_container_id", ShortID(id), "error", err)
+				continue
+			}
+			log.Info("started the old version again", "docker_container_id", ShortID(id))
+		}
+	}
+	for _, container := range slices.Backward(old) {
+		runtime, err := docker.InspectApp(ctx, dockerClient, container.DockerContainerID)
+		if err == nil {
+			if runtime.State != docker.AppRunning && runtime.State != docker.AppCrashing {
+				continue
+			}
+			// Docker may stop it when only the answer gets lost.
+			stopped = append(stopped, container.DockerContainerID)
+			err = docker.StopContainer(ctx, dockerClient, container.DockerContainerID)
+		}
+		if err != nil {
+			resume()
+			return func() {}, fmt.Errorf("stop the old version: %w", err)
+		}
 	}
 	return resume, nil
 }
@@ -126,7 +153,9 @@ func refuseWhilePaused(ctx context.Context, store *repository.Store, serviceID, 
 }
 
 // StartAppsAfterBrokenDeploy starts the apps with storage that a deploy stopped
-// and that HostForge could not start again, because it ended in the middle.
+// and that HostForge could not start again, because it ended in the middle. It
+// also starts the parts of Docker Compose apps that Docker leaves off after a
+// restart of the server, because of their restart rule.
 // Call it before the first deploy can run.
 func StartAppsAfterBrokenDeploy(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client) error {
 	targets, err := store.ListActiveServiceMetricTargets(ctx)
@@ -138,7 +167,7 @@ func StartAppsAfterBrokenDeploy(ctx context.Context, log *slog.Logger, store *re
 		if err != nil {
 			return err
 		}
-		if len(folders) == 0 {
+		if len(folders) == 0 && target.Part == "" {
 			continue
 		}
 		log := log.With("service_id", target.ServiceID, "environment_id", target.EnvironmentID)
@@ -146,7 +175,8 @@ func StartAppsAfterBrokenDeploy(ctx context.Context, log *slog.Logger, store *re
 		if err != nil {
 			return err
 		}
-		if runtime.State != docker.AppStopped {
+		// A part that did its work is not in the list any more.
+		if runtime.State != docker.AppStopped && runtime.State != docker.AppFinished {
 			continue
 		}
 		if err := docker.StartContainer(ctx, dockerClient, target.DockerContainerID); err != nil {

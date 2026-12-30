@@ -56,12 +56,7 @@ func FirstPublicCode(err error) string {
 	}
 	var last string
 	cur := err
-	seen := map[error]struct{}{}
 	for cur != nil {
-		if _, dup := seen[cur]; dup {
-			break
-		}
-		seen[cur] = struct{}{}
 		var coded *CodedError
 		if errors.As(cur, &coded) && coded != nil && coded.Code != "" {
 			last = coded.Code

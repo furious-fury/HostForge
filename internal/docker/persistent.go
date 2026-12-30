@@ -25,6 +25,7 @@ const (
 	ApplicationIDLabel = "dev.hostforge.application-id"
 	EnvironmentIDLabel = "dev.hostforge.environment-id"
 	ServiceIDLabel     = "dev.hostforge.service-id"
+	DeploymentIDLabel  = "dev.hostforge.deployment-id"
 	InstanceIDLabel    = "dev.hostforge.database-instance-id"
 	GatewayEngineLabel = "dev.hostforge.database-gateway-engine"
 	GatewayRouteLabel  = "dev.hostforge.database-gateway-route-id"

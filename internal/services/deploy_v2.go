@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -373,12 +374,17 @@ func StopServiceEnvironment(ctx context.Context, store *repository.Store, docker
 	if err != nil {
 		return ServiceRuntimeResult{}, err
 	}
-	client := dockerClient
-	if err := docker.StopContainer(ctx, client, container.DockerContainerID); err != nil {
-		return ServiceRuntimeResult{}, ErrCode("stop_container_failed", err)
+	parts, err := partsOf(ctx, store, deployment.ID)
+	if err != nil {
+		return ServiceRuntimeResult{}, ErrCode("runtime_active_container_lookup_failed", err)
 	}
-	if err := store.UpdateContainerStatus(ctx, container.ID, "STOPPED"); err != nil {
-		return ServiceRuntimeResult{}, ErrCode("stop_container_state_failed", err)
+	for _, part := range slices.Backward(parts) {
+		if err := docker.StopContainer(ctx, dockerClient, part.DockerContainerID); err != nil {
+			return ServiceRuntimeResult{}, ErrCode("stop_container_failed", err)
+		}
+		if err := store.UpdateContainerStatus(ctx, part.ID, "STOPPED"); err != nil {
+			return ServiceRuntimeResult{}, ErrCode("stop_container_state_failed", err)
+		}
 	}
 	if err := store.SetServiceDesiredState(ctx, serviceID, environmentID, "stopped"); err != nil {
 		return ServiceRuntimeResult{}, ErrCode("stop_binding_state_failed", err)
@@ -394,12 +400,17 @@ func RestartServiceEnvironment(ctx context.Context, store *repository.Store, doc
 	if err := refuseWhilePaused(ctx, store, serviceID, environmentID); err != nil {
 		return ServiceRuntimeResult{}, err
 	}
-	client := dockerClient
-	if err := docker.RestartContainer(ctx, client, container.DockerContainerID, 10); err != nil {
-		return ServiceRuntimeResult{}, ErrCode("restart_container_failed", err)
+	parts, err := partsOf(ctx, store, deployment.ID)
+	if err != nil {
+		return ServiceRuntimeResult{}, ErrCode("runtime_active_container_lookup_failed", err)
 	}
-	if err := store.UpdateContainerStatus(ctx, container.ID, "RUNNING"); err != nil {
-		return ServiceRuntimeResult{}, ErrCode("restart_container_state_failed", err)
+	for _, part := range parts {
+		if err := docker.RestartContainer(ctx, dockerClient, part.DockerContainerID, 10); err != nil {
+			return ServiceRuntimeResult{}, ErrCode("restart_container_failed", err)
+		}
+		if err := store.UpdateContainerStatus(ctx, part.ID, "RUNNING"); err != nil {
+			return ServiceRuntimeResult{}, ErrCode("restart_container_state_failed", err)
+		}
 	}
 	if err := store.SetServiceDesiredState(ctx, serviceID, environmentID, "running"); err != nil {
 		return ServiceRuntimeResult{}, ErrCode("restart_binding_state_failed", err)

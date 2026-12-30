@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -252,8 +254,10 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	log.Info("deploy step", "step", "clone_end", "status", "ok", "duration_ms", msClone)
 	recordDeployObs(ctx, log, job, "clone", "ok", t0, msClone, "")
 
-	_, _ = fmt.Fprint(combinedOut, "\nhostforge: Railpack/BuildKit builder selected.\n\n")
-	log.Info("deploy step", "step", "railpack_prepare", "status", "selected")
+	if job.Target.Service.DeployRuntime != ComposeRuntime {
+		_, _ = fmt.Fprint(combinedOut, "\nhostforge: Railpack/BuildKit builder selected.\n\n")
+		log.Info("deploy step", "step", "railpack_prepare", "status", "selected")
+	}
 
 	reservedPorts, err := store.ListAllocatedHostPorts(ctx, "")
 	if err != nil {
@@ -274,6 +278,18 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		return DeployResult{}, err
 	}
 
+	// parts is set when the app runs with Docker Compose.
+	var parts *composeDeploy
+	if job.Target.Service.DeployRuntime == ComposeRuntime {
+		parts = &composeDeploy{log: log, cfg: cfg, store: store, docker: dockerClient, job: job, out: combinedOut, hostPort: hostPortValue, publicPort: job.internalPort(cfg)}
+		if err := parts.load(ctx, dockerEnvMap(extraEnv)); err != nil {
+			e := ErrCode("compose_file_refused", err)
+			markFailed(e)
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: cannot run this Docker Compose file:\n%v\n", err)
+			return DeployResult{}, e
+		}
+	}
+
 	if err := job.stepBoundary(ctx, log, markFailed, nil, "railpack_build", time.Now()); err != nil {
 		return DeployResult{}, err
 	}
@@ -281,7 +297,19 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	t1 := time.Now()
 	buildStep := "railpack_build"
 	detectedStackKind := ""
-	{
+	if parts != nil {
+		if err := parts.build(ctx, dockerEnvMap(extraEnv)); err != nil {
+			e := ErrCode("compose_build_failed", err)
+			markFailed(e)
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: build failed: %v\n", err)
+			recordDeployObs(ctx, log, job, buildStep, "failed", t1, time.Since(t1).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+		if err := store.UpdateDeploymentBuilder(ctx, job.Deployment.ID, string(builder.KindCompose), "compose", "Docker Compose"); err != nil {
+			log.Warn("deploy step", "step", "deployment_stack_persist", "status", "failed", "error", err)
+		}
+		recordDeployObs(ctx, log, job, buildStep, "ok", t1, time.Since(t1).Milliseconds(), "")
+	} else {
 		log.Info("deploy step", "step", "railpack_build_start", "dir", job.BuildDirectory, "image", job.ImageRef)
 		railpackBuilder, err := newRailpackAdapter(cfg, dockerClient)
 		var dockerfileBuilder builder.Builder
@@ -341,13 +369,20 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 
 	tRun := time.Now()
-	if _, err := docker.EnsureEnvironmentNetwork(ctx, dockerClient, job.Target.Application.ID, job.environmentID()); err != nil {
-		e := ErrCode("environment_network_failed", err)
-		markFailed(e)
-		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
-		return DeployResult{}, e
+	var volumes []docker.VolumeMount
+	var partVolumes map[string]docker.VolumeMount
+	if parts != nil {
+		partVolumes, err = parts.prepareStorage(ctx)
+		volumes = slices.Collect(maps.Values(partVolumes))
+	} else {
+		if _, err := docker.EnsureEnvironmentNetwork(ctx, dockerClient, job.Target.Application.ID, job.environmentID()); err != nil {
+			e := ErrCode("environment_network_failed", err)
+			markFailed(e)
+			recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+		volumes, err = prepareAppStorage(ctx, store, dockerClient, job)
 	}
-	volumes, err := prepareAppStorage(ctx, store, dockerClient, job)
 	resumeOld := func() {}
 	if err == nil {
 		resumeOld, err = pauseForStorage(ctx, log, store, dockerClient, job, volumes)
@@ -366,33 +401,46 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 			resumeOld()
 		}
 	}()
-	containerID, err := runApplicationContainer(ctx, cfg, store, dockerClient, job, hostPortValue, extraEnv, volumes)
-	if err != nil {
-		e := ErrCode("run_container_failed", err)
-		markFailed(e)
-		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
-		return DeployResult{}, e
-	}
-
-	candidateContainer, err := store.AttachContainer(ctx, repository.AttachContainerInput{
-		DeploymentID:      job.Deployment.ID,
-		DockerContainerID: containerID,
-		InternalPort:      job.internalPort(cfg),
-		HostPort:          hostPortValue,
-		Status:            "RUNNING",
-	})
-	if err != nil {
-		_ = docker.StopAndRemove(context.WithoutCancel(ctx), dockerClient, containerID)
-		e := ErrCode("container_attach_failed", err)
-		markFailed(e)
-		recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
-		return DeployResult{}, e
+	var containerID string
+	var cleanupCandidate func(reason string)
+	if parts != nil {
+		cleanupCandidate = func(reason string) { parts.cleanup(ctx, reason) }
+		containerID, err = parts.start(ctx, partVolumes)
+		if err != nil {
+			e := ErrCode("compose_start_failed", err)
+			markFailed(e)
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: could not start the app: %v\n", err)
+			cleanupCandidate("start failure")
+			recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+	} else {
+		containerID, err = runApplicationContainer(ctx, cfg, store, dockerClient, job, hostPortValue, extraEnv, volumes)
+		if err != nil {
+			e := ErrCode("run_container_failed", err)
+			markFailed(e)
+			recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+		candidateContainer, err := store.AttachContainer(ctx, repository.AttachContainerInput{
+			DeploymentID:      job.Deployment.ID,
+			DockerContainerID: containerID,
+			InternalPort:      job.internalPort(cfg),
+			HostPort:          hostPortValue,
+			Status:            "RUNNING",
+		})
+		if err != nil {
+			_ = docker.StopAndRemove(context.WithoutCancel(ctx), dockerClient, containerID)
+			e := ErrCode("container_attach_failed", err)
+			markFailed(e)
+			recordDeployObs(ctx, log, job, "container_start", "failed", tRun, time.Since(tRun).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+		cleanupCandidate = func(reason string) {
+			cleanupCandidateContainer(ctx, log, dockerClient, store, containerID, candidateContainer.ID, reason)
+		}
 	}
 	recordDeployObs(ctx, log, job, "container_start", "ok", tRun, time.Since(tRun).Milliseconds(), "")
-
-	cleanupCandidate := func(reason string) {
-		cleanupCandidateContainer(ctx, log, dockerClient, store, containerID, candidateContainer.ID, reason)
-	}
 
 	if err := job.stepBoundary(ctx, log, markFailed, cleanupCandidate, "health_check", time.Now()); err != nil {
 		return DeployResult{}, err
@@ -402,11 +450,25 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	if err := WaitForHealthy(ctx, log, hostPortValue, job.healthConfig(cfg, detectedStackKind)); err != nil {
 		e := ErrCode("health_check_failed", err)
 		markFailed(e)
+		if parts != nil {
+			parts.showPublicLog(context.WithoutCancel(ctx))
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: %s did not answer on port %d: %v\n", parts.public, parts.publicPort, err)
+		}
 		cleanupCandidate("health check failure")
 		ms := time.Since(t2).Milliseconds()
 		log.Info("deploy step", "step", "health_check_end", "status", "failed", "host_port", hostPortValue, "duration_ms", ms)
 		recordDeployObs(ctx, log, job, "health_check", "failed", t2, ms, FirstPublicCode(e))
 		return DeployResult{}, e
+	}
+	if parts != nil {
+		if err := parts.settle(ctx); err != nil {
+			e := ErrCode("compose_part_failed", err)
+			markFailed(e)
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: %v\n", err)
+			cleanupCandidate("part failure")
+			recordDeployObs(ctx, log, job, "health_check", "failed", t2, time.Since(t2).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
 	}
 	msHealth := time.Since(t2).Milliseconds()
 	log.Info("deploy step", "step", "health_check_end", "status", "ok", "host_port", hostPortValue, "duration_ms", msHealth)

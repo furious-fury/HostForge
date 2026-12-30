@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,7 +17,6 @@ import (
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/deploylogs"
-	"github.com/furious-fury/HostForge/internal/docker"
 	logsapi "github.com/furious-fury/HostForge/internal/logs"
 	"github.com/furious-fury/HostForge/internal/models"
 	"github.com/gorilla/websocket"
@@ -223,7 +223,7 @@ func (s *server) handleDeploymentLogsLive(w http.ResponseWriter, r *http.Request
 	case "build":
 		s.streamBuildLogJSON(ctx, reqLog, sink, deployment, applicationID, resumeCursor)
 	case "container":
-		s.streamContainerLogJSON(ctx, reqLog, sink, deployment, applicationID)
+		s.streamContainerLogJSON(ctx, reqLog, sink, deployment, applicationID, r.URL.Query().Get("part"))
 	default:
 		_ = sink.writeJSON(map[string]any{
 			"t":    deploylogs.TypeError,
@@ -251,7 +251,7 @@ func (s *server) handleDeploymentLogsLiveRaw(r *http.Request, conn *websocket.Co
 	case "build":
 		s.streamBuildLogRaw(ctx, sink, deployment)
 	case "container":
-		s.streamContainerLogRaw(ctx, sink, deploymentID)
+		s.streamContainerLogRaw(ctx, sink, deploymentID, r.URL.Query().Get("part"))
 	default:
 		_ = sink.writeText([]byte("error: unsupported source"))
 	}
@@ -280,19 +280,13 @@ func (s *server) streamBuildLogRaw(ctx context.Context, sink *wsLogSink, deploym
 	}
 }
 
-func (s *server) streamContainerLogRaw(ctx context.Context, sink *wsLogSink, deploymentID string) {
-	containerRec, err := s.store.GetContainerByDeploymentID(ctx, deploymentID)
+func (s *server) streamContainerLogRaw(ctx context.Context, sink *wsLogSink, deploymentID, part string) {
+	containers, err := s.logContainers(ctx, deploymentID, part)
 	if err != nil {
 		_ = sink.writeText([]byte("error: container record not found for deployment"))
 		return
 	}
-	cli := s.dockerClient
-	if err := docker.StreamContainerLogs(ctx, cli, containerRec.DockerContainerID, docker.LogStreamOptions{
-		Follow:     true,
-		Tail:       "200",
-		ShowStdout: true,
-		ShowStderr: true,
-	}, sink); err != nil && !errors.Is(err, context.Canceled) {
+	if err := s.streamAppLog(ctx, containers, sink); err != nil && !errors.Is(err, context.Canceled) {
 		_ = sink.writeText([]byte("error: container log stream ended"))
 	}
 }
@@ -540,14 +534,12 @@ func (w *containerJSONWriter) Close() error {
 	return w.flush()
 }
 
-func (s *server) streamContainerLogJSON(ctx context.Context, log *slog.Logger, sink *wsLogSink, deployment models.Deployment, applicationID string) {
-	containerRec, err := s.store.GetContainerByDeploymentID(ctx, deployment.ID)
+func (s *server) streamContainerLogJSON(ctx context.Context, log *slog.Logger, sink *wsLogSink, deployment models.Deployment, applicationID, part string) {
+	containers, err := s.logContainers(ctx, deployment.ID, part)
 	if err != nil {
 		_ = sink.writeJSON(map[string]any{"t": deploylogs.TypeError, "code": "container_not_found", "msg": "container record not found for deployment"})
 		return
 	}
-	cli := s.dockerClient
-
 	_ = sink.writeJSON(map[string]any{
 		"t":              deploylogs.TypeHello,
 		"v":              deploylogs.ProtocolVersion,
@@ -557,21 +549,19 @@ func (s *server) streamContainerLogJSON(ctx context.Context, log *slog.Logger, s
 		"application_id": applicationID,
 		"service_id":     deployment.ServiceID,
 		"environment_id": deployment.EnvironmentID,
-		"container_id":   containerRec.DockerContainerID,
+		"container_id":   containers[0].DockerContainerID,
 	})
 
 	out := &containerJSONWriter{send: sink.writeJSON}
-	streamErr := docker.StreamContainerLogs(ctx, cli, containerRec.DockerContainerID, docker.LogStreamOptions{
-		Follow:     true,
-		Tail:       "200",
-		ShowStdout: true,
-		ShowStderr: true,
-	}, out)
+	streamErr := s.streamAppLog(ctx, containers, out)
 	if closeErr := out.Close(); closeErr != nil && streamErr == nil {
 		streamErr = closeErr
 	}
 	if streamErr != nil && !errors.Is(streamErr, context.Canceled) {
 		log.Warn("deployment container log stream ended", "deployment_id", deployment.ID, "err", streamErr)
 		_ = sink.writeJSON(map[string]any{"t": deploylogs.TypeEnd, "reason": "stream_error", "detail": streamErr.Error()})
+	} else if streamErr == nil && !slices.ContainsFunc(containers, func(container models.Container) bool { return container.Status != partFinished }) {
+		// Without this, the page connects again to wait for more.
+		_ = sink.writeJSON(map[string]any{"t": deploylogs.TypeEnd, "reason": "part_finished"})
 	}
 }

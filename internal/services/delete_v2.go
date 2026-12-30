@@ -2,13 +2,15 @@ package services
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 
+	"github.com/furious-fury/HostForge/internal/builder"
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/docker"
+	"github.com/furious-fury/HostForge/internal/models"
 	"github.com/furious-fury/HostForge/internal/repository"
 	mobyclient "github.com/moby/moby/client"
 )
@@ -42,43 +44,63 @@ func cleanupServiceRuntime(ctx context.Context, log *slog.Logger, store *reposit
 	}
 	type runtimeArtifact struct {
 		containerID string
+		part        string
 		imageRef    string
 	}
 	artifacts := make([]runtimeArtifact, 0, len(deployments))
 	seenContainers := map[string]struct{}{}
 	for _, deployment := range deployments {
-		container, err := store.GetContainerByDeploymentID(ctx, deployment.ID)
+		containers, err := store.ListDeploymentContainers(ctx, deployment.ID)
 		if err != nil {
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
 			return ErrCode("delete_container_lookup_failed", err)
 		}
-		containerID := strings.TrimSpace(container.DockerContainerID)
-		if containerID == "" || strings.EqualFold(strings.TrimSpace(container.Status), "REMOVED") {
-			continue
+		// The last part goes first, so that a database outlives its app.
+		for _, container := range slices.Backward(containers) {
+			containerID := strings.TrimSpace(container.DockerContainerID)
+			if _, seen := seenContainers[containerID]; seen || containerID == "" {
+				continue
+			}
+			seenContainers[containerID] = struct{}{}
+			artifacts = append(artifacts, runtimeArtifact{containerID: containerID, part: container.Part, imageRef: strings.TrimSpace(deployment.ImageRef)})
 		}
-		if _, seen := seenContainers[containerID]; seen {
-			continue
-		}
-		seenContainers[containerID] = struct{}{}
-		artifacts = append(artifacts, runtimeArtifact{containerID: containerID, imageRef: strings.TrimSpace(deployment.ImageRef)})
 	}
 	if len(artifacts) == 0 {
 		return nil
 	}
 	client := dockerClient
 	for _, artifact := range artifacts {
-		if err := docker.StopAndRemove(ctx, client, artifact.containerID); err != nil {
+		if err := removeDeployContainer(ctx, client, artifact.containerID, artifact.part); err != nil {
 			return ErrCode("delete_container_failed", err)
 		}
-		if artifact.imageRef != "" {
+		if artifact.imageRef != "" && artifact.part == "" {
 			if err := docker.RemoveImage(ctx, client, artifact.imageRef); err != nil && log != nil {
 				log.Warn("failed to remove service image during delete", "service_id", serviceID, "image", artifact.imageRef, "error", err)
 			}
 		}
 	}
+	removePartImages(ctx, log, dockerClient, deployments)
 	return nil
+}
+
+// removePartImages deletes the images that a Docker Compose app built. What
+// fails here goes with the next cleanup of the server.
+func removePartImages(ctx context.Context, log *slog.Logger, dockerClient *mobyclient.Client, deployments []models.Deployment) {
+	for _, deployment := range deployments {
+		if deployment.BuilderKind != string(builder.KindCompose) {
+			continue
+		}
+		images, err := docker.ListImagesByRepoPrefix(ctx, dockerClient, deployment.ImageRef+".")
+		for _, image := range images {
+			for _, tag := range image.RepoTags {
+				if _, removeErr := docker.RemoveImageIfUnused(ctx, dockerClient, tag); removeErr != nil {
+					err = removeErr
+				}
+			}
+		}
+		if err != nil && log != nil {
+			log.Warn("failed to remove the images of an app", "deployment_id", deployment.ID, "error", err)
+		}
+	}
 }
 
 // deleteStorageAfterApp frees the disk at once. What fails here stays recorded,
@@ -90,6 +112,7 @@ func deleteStorageAfterApp(ctx context.Context, log *slog.Logger, store *reposit
 	if _, err := RemoveDeletedAppVolumes(ctx, log, store, dockerClient); err != nil && log != nil {
 		log.Warn("delete app storage failed", "error", err)
 	}
+	removeUnusedAppNetworks(ctx, log, store, dockerClient)
 }
 
 func DeleteServiceAndRuntime(ctx context.Context, log *slog.Logger, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, serviceID string, routeNotifier RouteNotifier) (DeleteRuntimeResult, error) {

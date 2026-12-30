@@ -35,7 +35,7 @@ func SweepUnreferencedImages(ctx context.Context, log *slog.Logger, store *repos
 	}
 	for _, image := range images {
 		for _, tag := range image.RepoTags {
-			if _, kept := keep[tag]; kept {
+			if _, kept := keep[deployImageOf(tag)]; kept {
 				continue
 			}
 			gone, removeErr := docker.RemoveImageIfUnused(ctx, dockerClient, tag)

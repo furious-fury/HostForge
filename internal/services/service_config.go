@@ -2,6 +2,8 @@ package services
 
 import (
 	"fmt"
+	"io/fs"
+	"path"
 	"path/filepath"
 	"strings"
 )
@@ -13,7 +15,7 @@ func ValidateDeployFields(runtime, install, build, start string) (normRuntime, n
 	if runtime == "" {
 		runtime = "auto"
 	}
-	if runtime != "auto" && runtime != "bun" {
+	if runtime != "auto" && runtime != "bun" && runtime != ComposeRuntime {
 		return "", "", "", "", "invalid_deploy_runtime"
 	}
 	for label, command := range map[string]string{"install_cmd": install, "build_cmd": build, "start_cmd": start} {
@@ -26,6 +28,21 @@ func ValidateDeployFields(runtime, install, build, start string) (normRuntime, n
 		}
 	}
 	return runtime, strings.TrimSpace(install), strings.TrimSpace(build), strings.TrimSpace(start), ""
+}
+
+// ComposeFilePath checks and cleans the path of a Compose file. The path starts
+// at the root directory of the app and cannot leave it.
+func ComposeFilePath(value string) (string, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return "", nil
+	}
+	clean := path.Clean(value)
+	extension := strings.ToLower(path.Ext(clean))
+	if !fs.ValidPath(clean) || strings.ContainsAny(clean, "\\\x00") || (extension != ".yml" && extension != ".yaml") {
+		return "", ErrCode("invalid_compose_file", fmt.Errorf("the Compose file must be a .yml or .yaml file inside the root directory"))
+	}
+	return clean, nil
 }
 
 func ResolveServiceBuildDirectory(worktree, rootDirectory string) (string, error) {

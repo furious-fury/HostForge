@@ -27,6 +27,7 @@ func New(db *sql.DB) *Store { return &Store{db: db} }
 type AttachContainerInput struct {
 	DeploymentID      string
 	DockerContainerID string
+	Part              string
 	InternalPort      int
 	HostPort          int
 	Status            string
@@ -127,22 +128,63 @@ func (s *Store) AttachContainer(ctx context.Context, in AttachContainerInput) (m
 	if status == "" {
 		status = "RUNNING"
 	}
-	item := models.Container{ID: newID(), DeploymentID: strings.TrimSpace(in.DeploymentID), DockerContainerID: strings.TrimSpace(in.DockerContainerID), InternalPort: in.InternalPort, HostPort: in.HostPort, Status: status, CreatedAt: now, UpdatedAt: now}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO containers(id,deployment_id,docker_container_id,internal_port,host_port,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)`,
-		item.ID, item.DeploymentID, item.DockerContainerID, item.InternalPort, item.HostPort, item.Status, now.Format(time.RFC3339), now.Format(time.RFC3339))
+	item := models.Container{ID: newID(), DeploymentID: strings.TrimSpace(in.DeploymentID), DockerContainerID: strings.TrimSpace(in.DockerContainerID), InternalPort: in.InternalPort, HostPort: in.HostPort, Part: in.Part, Status: status, CreatedAt: now, UpdatedAt: now}
+	_, err := s.db.ExecContext(ctx, `INSERT INTO containers(id,deployment_id,docker_container_id,internal_port,host_port,part,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`,
+		item.ID, item.DeploymentID, item.DockerContainerID, item.InternalPort, item.HostPort, item.Part, item.Status, now.Format(time.RFC3339), now.Format(time.RFC3339))
 	if err != nil {
 		return models.Container{}, fmt.Errorf("insert container: %w", err)
 	}
 	return item, nil
 }
 
+const containerColumns = `id,deployment_id,docker_container_id,internal_port,host_port,part,status,created_at,updated_at`
+
+// GetContainerByDeploymentID returns the container that has the address.
 func (s *Store) GetContainerByDeploymentID(ctx context.Context, deploymentID string) (models.Container, error) {
-	var item models.Container
-	var createdAt, updatedAt string
-	err := s.db.QueryRowContext(ctx, `SELECT id,deployment_id,docker_container_id,internal_port,host_port,status,created_at,updated_at FROM containers WHERE deployment_id=? ORDER BY created_at DESC LIMIT 1`, strings.TrimSpace(deploymentID)).Scan(
-		&item.ID, &item.DeploymentID, &item.DockerContainerID, &item.InternalPort, &item.HostPort, &item.Status, &createdAt, &updatedAt)
+	item, err := scanContainer(s.db.QueryRowContext(ctx, `SELECT `+containerColumns+` FROM containers WHERE deployment_id=? ORDER BY host_port>0 DESC,created_at DESC LIMIT 1`, strings.TrimSpace(deploymentID)))
 	if err != nil {
 		return models.Container{}, fmt.Errorf("lookup container by deployment: %w", err)
+	}
+	return item, nil
+}
+
+// ListDeploymentContainers returns the containers of a deployment that are not
+// removed, in the order in which they started.
+func (s *Store) ListDeploymentContainers(ctx context.Context, deploymentID string) ([]models.Container, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+containerColumns+` FROM containers WHERE deployment_id=? AND status<>'REMOVED' ORDER BY rowid`, strings.TrimSpace(deploymentID))
+	if err != nil {
+		return nil, fmt.Errorf("list containers of deployment: %w", err)
+	}
+	defer rows.Close()
+	var out []models.Container
+	for rows.Next() {
+		item, err := scanContainer(rows)
+		if err != nil {
+			return nil, fmt.Errorf("scan container of deployment: %w", err)
+		}
+		out = append(out, item)
+	}
+	return out, rows.Err()
+}
+
+// DeploymentHasContainers reports whether a deployment has containers, or can
+// still get some.
+func (s *Store) DeploymentHasContainers(ctx context.Context, deploymentID string) (bool, error) {
+	var has bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM containers WHERE deployment_id=?1 AND status<>'REMOVED')
+		    OR EXISTS(SELECT 1 FROM deployments WHERE id=?1 AND status IN ('QUEUED','BUILDING'))`, deploymentID).Scan(&has)
+	if err != nil {
+		return false, fmt.Errorf("look for containers of deployment: %w", err)
+	}
+	return has, nil
+}
+
+func scanContainer(row interface{ Scan(...any) error }) (models.Container, error) {
+	var item models.Container
+	var createdAt, updatedAt string
+	if err := row.Scan(&item.ID, &item.DeploymentID, &item.DockerContainerID, &item.InternalPort, &item.HostPort, &item.Part, &item.Status, &createdAt, &updatedAt); err != nil {
+		return models.Container{}, err
 	}
 	item.CreatedAt = parseTime(createdAt)
 	item.UpdatedAt = parseTime(updatedAt)
@@ -234,10 +276,13 @@ func (s *Store) ListRetainedImageRefs(ctx context.Context, retain int) (map[stri
 type SweepableContainer struct {
 	ContainerRowID    string
 	DockerContainerID string
+	Part              string
 	DeploymentID      string
 	ServiceID         string
 	EnvironmentID     string
-	HostPort          int
+	// HostPort is the port of the whole deployment. A part without the address
+	// is still in use while visitors reach the part that has it.
+	HostPort int
 }
 
 // ListSweepableDeployContainers returns RUNNING application-container rows whose
@@ -254,12 +299,13 @@ type SweepableContainer struct {
 // as a guard on that invariant, cheap against the status index.
 func (s *Store) ListSweepableDeployContainers(ctx context.Context) ([]SweepableContainer, error) {
 	return s.listSweepableContainers(ctx, `
-		SELECT c.id,c.docker_container_id,c.deployment_id,d.service_id,d.environment_id,c.host_port
+		SELECT c.id,c.docker_container_id,c.part,c.deployment_id,d.service_id,d.environment_id,
+		       (SELECT MAX(p.host_port) FROM containers p WHERE p.deployment_id=c.deployment_id AND p.status<>'REMOVED')
 		FROM containers c
 		JOIN deployments d ON d.id=c.deployment_id
 		LEFT JOIN service_environments se
 		  ON se.service_id=d.service_id AND se.environment_id=d.environment_id
-		WHERE c.status='RUNNING'
+		WHERE c.status IN ('RUNNING','FINISHED')
 		  AND c.docker_container_id<>''
 		  AND d.status IN ('FAILED','CANCELLED')
 		  AND (se.active_deployment_id IS NULL OR se.active_deployment_id<>c.deployment_id)
@@ -272,7 +318,8 @@ func (s *Store) ListSweepableDeployContainers(ctx context.Context) ([]SweepableC
 // deployment selects nothing, because nothing has replaced its containers.
 func (s *Store) ListSupersededDeployContainers(ctx context.Context) ([]SweepableContainer, error) {
 	return s.listSweepableContainers(ctx, `
-		SELECT c.id,c.docker_container_id,c.deployment_id,d.service_id,d.environment_id,c.host_port
+		SELECT c.id,c.docker_container_id,c.part,c.deployment_id,d.service_id,d.environment_id,
+		       (SELECT MAX(p.host_port) FROM containers p WHERE p.deployment_id=c.deployment_id AND p.status<>'REMOVED')
 		FROM containers c
 		JOIN deployments d ON d.id=c.deployment_id
 		JOIN service_environments se
@@ -294,7 +341,7 @@ func (s *Store) listSweepableContainers(ctx context.Context, query string) ([]Sw
 	out := []SweepableContainer{}
 	for rows.Next() {
 		var item SweepableContainer
-		if err := rows.Scan(&item.ContainerRowID, &item.DockerContainerID, &item.DeploymentID, &item.ServiceID, &item.EnvironmentID, &item.HostPort); err != nil {
+		if err := rows.Scan(&item.ContainerRowID, &item.DockerContainerID, &item.Part, &item.DeploymentID, &item.ServiceID, &item.EnvironmentID, &item.HostPort); err != nil {
 			return nil, fmt.Errorf("scan deploy container to remove: %w", err)
 		}
 		out = append(out, item)
@@ -383,7 +430,7 @@ func (s *Store) ListDomainRoutes(ctx context.Context) ([]models.DomainRoute, err
 		       d.definition_updated_at,c.host_port
 		FROM domains d
 		JOIN service_environments se ON se.service_id=d.service_id AND se.environment_id=d.environment_id
-		LEFT JOIN containers c ON c.deployment_id=se.active_deployment_id AND c.status='RUNNING'
+		LEFT JOIN containers c ON c.deployment_id=se.active_deployment_id AND c.status='RUNNING' AND c.host_port>0
 		ORDER BY d.domain_name`)
 	if err != nil {
 		return nil, fmt.Errorf("list domain routes: %w", err)

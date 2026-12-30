@@ -99,7 +99,7 @@ type Deployment struct {
 	ImageRef      string `json:"image_ref,omitempty"`      // Docker image reference built for this attempt
 	Worktree      string `json:"-"`                        // on-disk clone path is never part of public JSON
 	ErrorMessage  string `json:"error_message,omitempty"`  // set when Status is DeploymentFailed
-	// BuilderKind identifies the selected image builder (railpack or dockerfile); empty for legacy rows.
+	// BuilderKind identifies the selected image builder (railpack, dockerfile or compose); empty for legacy rows.
 	BuilderKind string `json:"builder_kind,omitempty"`
 	// StackKind is a builder-neutral stable slug (e.g. node, go, dockerfile) for UI icons; empty if not captured.
 	StackKind string `json:"stack_kind,omitempty"`
@@ -115,7 +115,8 @@ type Container struct {
 	DeploymentID      string
 	DockerContainerID string // full ID from Docker Engine
 	InternalPort      int    // app port inside the container (matches published port mapping)
-	HostPort          int    // published port on 127.0.0.1
+	HostPort          int    // published port on 127.0.0.1; 0 for a part without the address
+	Part              string // service of the Compose file; empty for an app with one container
 	Status            string // e.g. RUNNING
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
