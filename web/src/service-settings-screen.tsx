@@ -107,14 +107,14 @@ function BuildAndRun({ service, branch, onSaved }: { service: ServiceDTO; branch
   // An old app can have a path without a slash. It must not block other changes.
   if (!("health_check_path" in changes)) delete errors.health_check_path
   const usesCompose = text.runtime === "compose"
-  const file = useCompose(usesCompose && branch ? { repoURL: service.repo_url, installationID: service.github_installation_id, branch, folder: text.root_directory } : undefined)
+  const file = useCompose(usesCompose && !errors.compose_file && branch ? { repoURL: service.repo_url, installationID: service.github_installation_id, branch, folder: text.root_directory, file: text.compose_file } : undefined)
   const { compose } = file
   // Until the file is there, the saved part is the only one to show.
   const parts = compose?.parts.length ? compose.parts.map(({ name }) => name) : [text.public_part].filter(Boolean)
   const shownPart = compose?.parts.length && !text.public_part ? publicPart(compose, "").name : text.public_part
   const runtimeError = !usesCompose ? undefined
     : file.isError ? "GitHub did not send the Compose file. Reload the page to try again."
-      : compose && !compose.file ? `${branch} has no Compose file in this folder.`
+      : compose && !compose.file ? text.compose_file.trim() ? `${branch} has no file ${text.compose_file.trim()} in this folder.` : `${branch} has no Compose file in this folder.`
         : compose?.parts.length && !parts.includes(shownPart) ? `${compose.file} has no part ${shownPart}. Choose another one.` : undefined
   const change = (next: Partial<AppText>) => setDraft({
     ...draft,
@@ -145,7 +145,7 @@ function BuildAndRun({ service, branch, onSaved }: { service: ServiceDTO; branch
           <Field label="Name" error={nameError}>
             {(control) => <Input {...control} value={value("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} autoCapitalize="none" autoComplete="off" spellCheck={false} />}
           </Field>
-          <BuildFields text={{ ...text, public_part: shownPart }} errors={errors} parts={parts} runtimeError={runtimeError} onChange={change} />
+          <BuildFields text={{ ...text, public_part: shownPart }} errors={errors} parts={parts} found={compose?.file} runtimeError={runtimeError} onChange={change} />
         </div>
         {compose && compose.problems.length > 0 && <div className="px-3.5 pb-3.5"><ComposeProblems compose={compose} busy={file.isFetching} onCheck={() => void file.refetch()} /></div>}
         <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!nameError && !Object.keys(errors).length} error={saveError(save.error)} onReset={() => { save.reset(); setDraft({}) }} />

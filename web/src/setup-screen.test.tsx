@@ -240,8 +240,7 @@ describe("the first app", () => {
   it("makes the project and the app, and shows the deploy in the setup", async () => {
     mockServer({ onboarding: local, configured: true, accounts: [acme] })
     vi.spyOn(api, "githubRepositories").mockResolvedValue({ repositories: [{ id: 1, full_name: "acme/shop", private: true, default_branch: "main", clone_url: "https://github.com/acme/shop.git" }] })
-    vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "", parts: [], public_part: "", needs: [], problems: [] } })
-  vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main"], default_branch: "main" })
+    vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main"], default_branch: "main" })
     vi.spyOn(api, "applications").mockResolvedValue({ applications: [] })
     vi.spyOn(api, "application").mockResolvedValue({ application: project, environments, services: [], service_bindings: {}, database_instances: {} })
     const createProject = vi.spyOn(api, "createApplication").mockResolvedValue({ application: project })

@@ -87,6 +87,8 @@ export type ServiceDTO = {
   health_check_path: string
   /** The part of a Compose app that gets the address. Empty means that HostForge picks it. */
   public_part: string
+  /** Its Compose file, from the root folder. Empty means that HostForge looks for the usual names. */
+  compose_file: string
   created_at: string
   updated_at: string
 }
@@ -1082,8 +1084,8 @@ export const api = {
     const params = new URLSearchParams({ repo_url: repoURL, installation_id: String(installationID) })
     return apiRequest<{ branches: string[] | null; default_branch: string }>("/api/repositories/branches?" + params.toString(), { signal }).then((payload) => ({ ...payload, branches: payload.branches ?? [] }))
   },
-  compose: ({ repoURL, installationID, branch, folder }: { repoURL: string; installationID: number; branch: string; folder: string }, signal?: AbortSignal) =>
-    apiRequest<{ compose: ComposeDTO }>("/api/repositories/compose?" + new URLSearchParams({ repo_url: repoURL, installation_id: String(installationID), branch, root_directory: folder }), { signal }),
+  compose: ({ repoURL, installationID, branch, folder, file }: { repoURL: string; installationID: number; branch: string; folder: string; file: string }, signal?: AbortSignal) =>
+    apiRequest<{ compose: ComposeDTO }>("/api/repositories/compose?" + new URLSearchParams({ repo_url: repoURL, installation_id: String(installationID), branch, root_directory: folder, compose_file: file }), { signal }),
   domains: (applicationID: string, environmentID: string, serviceID = "", signal?: AbortSignal, checkDNS = false) => {
     const params = new URLSearchParams()
     if (serviceID) params.set("service_id", serviceID)
@@ -1164,7 +1166,7 @@ export const queryKeys = {
   githubRepositoriesRoot: ["github-repositories"] as const,
   repositoryBranches: (repoURL: string, installationID: number) => ["repository-branches", repoURL, installationID] as const,
   repositoryBranchesRoot: ["repository-branches"] as const,
-  compose: (repoURL: string, installationID: number, branch: string, folder: string) => ["compose", repoURL, installationID, branch, folder] as const,
+  compose: (repoURL: string, installationID: number, branch: string, folder: string, file: string) => ["compose", repoURL, installationID, branch, folder, file] as const,
   service: (id: string) => ["services", id] as const,
   storage: ["storage"] as const,
   serviceStorage: (id: string) => ["storage", id] as const,

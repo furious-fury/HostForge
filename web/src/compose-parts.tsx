@@ -13,30 +13,28 @@ import { WebAddress } from "@/components/web-address"
 import { serviceTabPath, textLink } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
 
-type ComposeSource = { repoURL: string; installationID: number; branch: string; folder: string }
+type ComposeSource = { repoURL: string; installationID: number; branch: string; folder: string; file: string }
 
 /** What the Compose file of a branch would run. Without a source it asks nothing. */
 export function useCompose(source?: ComposeSource) {
-  // Every question goes to GitHub, so wait until the folder is typed.
-  const typed = source?.folder.trim() ?? ""
-  const [folder, setFolder] = useState(typed)
+  // Every question goes to GitHub, so wait until the folder and the file are typed.
+  const typed = source ? `${source.folder.trim()}\n${source.file.trim()}` : "\n"
+  const [settled, setSettled] = useState(typed)
   useEffect(() => {
-    const timer = window.setTimeout(() => setFolder(typed), 500)
+    const timer = window.setTimeout(() => setSettled(typed), 500)
     return () => window.clearTimeout(timer)
   }, [typed])
+  const [folder, file] = settled.split("\n")
   const { repoURL = "", installationID = 0, branch = "" } = source ?? {}
   const query = useQuery({
-    queryKey: queryKeys.compose(repoURL, installationID, branch, folder),
-    queryFn: ({ signal }) => api.compose({ repoURL, installationID, branch, folder }, signal),
+    queryKey: queryKeys.compose(repoURL, installationID, branch, folder, file),
+    queryFn: ({ signal }) => api.compose({ repoURL, installationID, branch, folder, file }, signal),
     enabled: Boolean(source),
-    // The form does not jump while you type a folder.
+    // The form does not jump while you type.
     placeholderData: (before, query) => query?.queryKey[1] === repoURL ? before : undefined,
   })
-  return { ...query, compose: query.data?.compose, isPending: Boolean(source) && (query.isPending || query.isPlaceholderData || folder !== typed) }
+  return { ...query, compose: query.data?.compose, isPending: Boolean(source) && (query.isPending || query.isPlaceholderData || settled !== typed) }
 }
-
-/** A Compose file for a database on your own computer is no reason to run the app with it. */
-export const runsTheCode = ({ parts, problems }: ComposeDTO) => problems.length === 0 && parts.some(({ image }) => !image)
 
 /** The part that gets the address, and its port in the file. */
 export function publicPart({ parts, public_part }: ComposeDTO, chosen: string) {
@@ -51,6 +49,14 @@ export function ComposeProblems({ compose, busy, onCheck }: { compose: ComposeDT
         {compose.problems.map(({ line, part, message }, index) => <li key={index}><span className="font-semibold text-foreground">{[line && `Line ${line}`, part].filter(Boolean).join(", ")}{(line || part) && ": "}</span>{message}</li>)}
       </ul>
       Change the file, push it, then check again.
+    </Alert>
+  )
+}
+
+export function ComposeMissing({ branch, folder, file, busy, onCheck }: { branch: string; folder: string; file: string; busy: boolean; onCheck: () => void }) {
+  return (
+    <Alert title={file.trim() ? `${branch} has no file ${file.trim()} in ${folder.trim() || "the top folder"}` : `No Compose file in ${folder.trim() || "the top folder"} of ${branch}`} action={<Button type="button" variant="outline" busy={busy} onClick={onCheck}>Check again</Button>}>
+      {file.trim() ? "Correct the path, or push the file and check again." : <>HostForge looks for <span className="font-mono text-small text-foreground">docker-compose.yml</span> and <span className="font-mono text-small text-foreground">compose.yaml</span>. Does it have another name or folder? Type it in Compose file.</>}
     </Alert>
   )
 }

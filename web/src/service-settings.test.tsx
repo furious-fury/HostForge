@@ -281,11 +281,11 @@ describe("settings", () => {
     const compose = vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "compose.yaml", parts: [part("web", 3000), part("api", 9000)], public_part: "web", needs: [], problems: [] } })
     const update = vi.spyOn(api, "updateService").mockResolvedValue({ service: web })
     const user = open("settings")
-    expect(await screen.findByRole("combobox", { name: "Run it with" })).toHaveTextContent("Docker Compose")
+    expect(await screen.findByRole("combobox", { name: "Build type" })).toHaveTextContent("Docker Compose")
     expect(screen.queryByRole("textbox", { name: "Start command" })).not.toBeInTheDocument()
     // The Compose file decides which files stay.
     expect(screen.queryByRole("button", { name: "Add folder" })).not.toBeInTheDocument()
-    await waitFor(() => expect(compose).toHaveBeenCalledWith({ repoURL: web.repo_url, installationID: 7, branch: "main", folder: "" }, expect.anything()))
+    await waitFor(() => expect(compose).toHaveBeenCalledWith({ repoURL: web.repo_url, installationID: 7, branch: "main", folder: "", file: "" }, expect.anything()))
     await user.click(await screen.findByRole("combobox", { name: "Which part gets the address?" }))
     await user.click(await screen.findByRole("option", { name: "api" }))
     expect(screen.getByRole("textbox", { name: "Port" })).toHaveValue("9000")
@@ -296,9 +296,12 @@ describe("settings", () => {
   it("says when the branch has no Compose file", async () => {
     vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "", parts: [], public_part: "", needs: [], problems: [] } })
     const user = open("settings")
-    await user.click(await screen.findByRole("combobox", { name: "Run it with" }))
+    await user.click(await screen.findByRole("combobox", { name: "Build type" }))
     await user.click(await screen.findByRole("option", { name: "Docker Compose" }))
     expect(await screen.findByText("main has no Compose file in this folder.")).toBeInTheDocument()
+    await user.type(screen.getByRole("textbox", { name: "Compose file" }), "ops/prod.yml")
+    expect(await screen.findByText("main has no file ops/prod.yml in this folder.")).toBeInTheDocument()
+    await waitFor(() => expect(api.compose).toHaveBeenLastCalledWith(expect.objectContaining({ file: "ops/prod.yml" }), expect.anything()))
   })
 
   it("says how much each folder has, and asks for its name before the files go", async () => {
