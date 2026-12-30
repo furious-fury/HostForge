@@ -9,6 +9,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
+### Changed
+
+- A new logo in the app and on the website: an H made of blocks. The browser tab
+  of the dashboard has an icon now.
+
 ## [0.10.0] - 2026-12-30
 
 A new dashboard from the first screen to the last, a guided setup, and a sign-in
