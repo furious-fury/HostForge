@@ -6,9 +6,9 @@ import { api } from "@/api"
 import { BookOpenIcon, CubeIcon, DatabaseIcon, DeployIcon, FolderIcon, type Icon, PlusIcon, TextAlignLeftIcon } from "@/components/icons"
 import type { MenuGroup } from "@/components/side-menu"
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
-import { docsURL } from "@/lib/links"
+import { deploymentPath, docsURL } from "@/lib/links"
 import { errorText } from "@/lib/format"
-import { serviceRows } from "@/lib/services"
+import { type ServiceRow, serviceRows } from "@/lib/services"
 import { useProjects } from "@/project-queries"
 import { useToast } from "@/toast-provider"
 
@@ -50,10 +50,10 @@ export function Search({ open, onOpenChange, menu }: { open: boolean; onOpenChan
   const { projects, isPending, isError } = useProjects({ enabled: open })
   const rows = serviceRows(projects, [], [])
   const deploy = useMutation({
-    mutationFn: ({ serviceID, environmentID }: { serviceID: string; environmentID: string }) => api.deploy(serviceID, environmentID),
-    onSuccess: ({ deployment }) => {
+    mutationFn: ({ serviceID, environmentID }: ServiceRow) => api.deploy(serviceID, environmentID),
+    onSuccess: ({ deployment }, { projectID }) => {
       void queryClient.invalidateQueries({ queryKey: ["deployments"] })
-      navigate(`/deployments/${deployment.id}`)
+      navigate(deploymentPath({ ...deployment, application_id: projectID }))
     },
     onError: (error) => toast(`Could not start the deploy. ${errorText(error)}`, { tone: "error", duration: 8000 }),
   })

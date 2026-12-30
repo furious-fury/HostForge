@@ -36,6 +36,11 @@ import { useDeploymentLogStream } from "@/use-deployment-log-stream"
 import { formatRuntimeLogLine } from "@/runtime-log-format"
 import { envExample, MAX_ENV_FILE_BYTES, parseEnvFile, type EnvFileEntry } from "@/env-file"
 
+/** Links from the rebuilt pages say which environment they mean. */
+function environmentInAddress() {
+  return new URLSearchParams(window.location.search).get("environment") ?? "Production"
+}
+
 function PageHeader({ title, description, back, children }: { title: string; description: string; back: { label: string; href: string }; children?: React.ReactNode }) {
   void back
   return <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">{title}</h1><p className="mt-2 text-sm text-muted-foreground">{description}</p></div>{children && <div className="flex w-full flex-row flex-wrap items-center gap-2 sm:ml-auto sm:w-auto sm:flex-nowrap sm:justify-end">{children}</div>}</div>
@@ -46,7 +51,7 @@ function Panel({ title, subtitle, action, children, className = "" }: { title: s
 }
 
 export function ServiceLogs({ applicationID, service }: { applicationID: string; service: string }) {
-  const [environmentName, setEnvironmentName] = useState("Production")
+  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
   const [streaming, setStreaming] = useState(true)
   const [query, setQuery] = useState("")
   const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
@@ -85,7 +90,7 @@ export function ServiceLogs({ applicationID, service }: { applicationID: string;
 }
 
 export function ServiceMetrics({ applicationID, service }: { applicationID: string; service: string }) {
-  const [environmentName, setEnvironmentName] = useState("Production")
+  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
   const [range, setRange] = useState("1 hour")
   const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
   const environments = applicationQuery.data?.environments || []
@@ -138,7 +143,7 @@ function formatMetricTime(value?: string) { return value ? new Date(value).toLoc
 export function EnvironmentScreen({ scope, applicationID, service = "" }: { scope: "application" | "service"; applicationID: string; service?: string }) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [environmentName, setEnvironmentName] = useState("Production")
+  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
   const [adding, setAdding] = useState(false)
   const [key, setKey] = useState("")
   const [value, setValue] = useState("")
@@ -219,7 +224,7 @@ export function EnvironmentScreen({ scope, applicationID, service = "" }: { scop
       <Button variant="outline" disabled={!environment || importMutation.isPending} onClick={() => fileInput.current?.click()}><UploadSimpleIcon />Import .env</Button>
       <Button onClick={() => setAdding((current) => !current)}><PlusIcon />Add variable</Button>
     </PageHeader>
-    {scope === "application" ? <ApplicationTabs active="Environment" applicationID={applicationID} /> : <ServiceTabs active="Environment" serviceID={service} applicationID={applicationID} />}
+    {scope === "application" ? <ApplicationTabs active="Environment" applicationID={applicationID} /> : <ServiceTabs active="Variables" serviceID={service} applicationID={applicationID} />}
     {importMessage && <div className={`mb-5 rounded-xl border p-4 text-xs ${importMutation.isError || importMessage.startsWith("Import rejected") ? "border-destructive/30 bg-destructive/5 text-destructive" : "bg-card text-muted-foreground"}`}>{importMutation.isError ? importMutation.error.message : importMessage}{importEntries.length > 0 && <ConfirmationAction title={`Import ${importEntries.length} encrypted variables?`} description="Existing keys will be replaced. Secret values will be encrypted and never returned by the server." confirmLabel="Import variables" onConfirm={() => importMutation.mutateAsync()} trigger={<Button className="ml-4" size="sm" disabled={importMutation.isPending}>{importMutation.isPending ? "Importing..." : "Confirm import"}</Button>} />}</div>}
     {adding && environment && <Panel title="Add or replace variable" subtitle="Values are encrypted and never returned by the API"><form className="grid gap-4 p-5 sm:grid-cols-[1fr_1.5fr_auto] sm:items-end" onSubmit={(event) => { event.preventDefault(); if (!replacing) upsertMutation.mutate() }}><Field label="Key"><Input value={key} onChange={(event) => setKey(event.target.value.toUpperCase())} placeholder="DATABASE_URL" autoComplete="off" /></Field><Field label="Secret value"><Input type="password" value={value} onChange={(event) => setValue(event.target.value)} placeholder="Enter a new value" autoComplete="new-password" /></Field>{replacing ? <ConfirmationAction title={`Replace ${key}?`} description="The previous secret cannot be recovered. Running containers keep it until the next deployment." confirmLabel="Replace secret" onConfirm={() => upsertMutation.mutateAsync()} trigger={<Button type="button" disabled={!value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Replace variable"}</Button>} /> : <Button type="submit" disabled={!key.trim() || !value || upsertMutation.isPending}>{upsertMutation.isPending ? "Saving..." : "Save variable"}</Button>}</form>{upsertMutation.isError && <p className="border-t px-5 py-3 text-xs text-destructive">{upsertMutation.error.message}</p>}</Panel>}
     <section className={`overflow-hidden rounded-xl border bg-card ${adding ? "mt-5" : ""}`}><header className="flex items-center gap-3 border-b bg-muted/70 px-5 py-4"><BracketsCurlyIcon size={17} /><div><h2 className="text-sm font-semibold">{scope === "application" ? "Shared variables" : "Service overrides"}</h2><p className="mt-0.5 text-xs text-muted-foreground">Only masked secret metadata is visible.</p></div><span className="ml-auto text-xs text-muted-foreground">{variables.length} variables</span></header>
@@ -231,7 +236,7 @@ export function EnvironmentScreen({ scope, applicationID, service = "" }: { scop
 export function DomainsScreen({ scope, applicationID, service = "" }: { scope: "application" | "service"; applicationID: string; service?: string }) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const [environmentName, setEnvironmentName] = useState("Production")
+  const [environmentName, setEnvironmentName] = useState(environmentInAddress)
   const [adding, setAdding] = useState(false)
   const [domainName, setDomainName] = useState("")
   const [targetName, setTargetName] = useState("")

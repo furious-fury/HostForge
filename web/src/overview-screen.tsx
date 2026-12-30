@@ -1,31 +1,29 @@
-import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type ReactElement, useEffect, useRef, useState } from "react"
+import { useQueries, useQuery } from "@tanstack/react-query"
+import { useState } from "react"
 import { Link } from "react-router-dom"
 
 import { api, type DeploymentDTO, type HostSampleDTO, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { History, Meter } from "@/components/blocks"
-import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
-import { ArrowClockwiseIcon, ArrowSquareOutIcon, DeployIcon, PlayIcon, TextAlignLeftIcon } from "@/components/icons"
+import { ArrowClockwiseIcon, DeployIcon, PlayIcon, TextAlignLeftIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
 import { Status } from "@/components/status"
-import { Steps } from "@/components/steps"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
-import { deploymentResult, runningSteps } from "@/lib/deployments"
-import { elapsedTime, errorText, percentText, relativeTime } from "@/lib/format"
+import { WebAddress } from "@/components/web-address"
+import { When } from "@/components/when"
+import { DeploymentStatus, RunningDeployment } from "@/deployment-parts"
+import { percentText, relativeTime } from "@/lib/format"
+import { deploymentPath, textLink } from "@/lib/links"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
 import { countServices, isDeploying, type ServiceRow, serviceRows } from "@/lib/services"
-import { useDeployments, useProjects, useSystemStatus } from "@/project-queries"
-import { useToast } from "@/toast-provider"
-
-const textLink = "focus-ring rounded-control font-semibold text-foreground hover:underline"
+import { useDeployments, useProjects, useRefreshAfterDeploys, useSystemStatus } from "@/project-queries"
+import { DeployAction, RestartAction } from "@/service-parts"
 
 export function OverviewScreen() {
-  const queryClient = useQueryClient()
   const { projects, ...projectsQuery } = useProjects({ live: true })
   const deploymentsQuery = useDeployments()
   const { deployments, running } = deploymentsQuery
@@ -46,16 +44,7 @@ export function OverviewScreen() {
     checks: status.data?.checks,
   })
 
-  // When a deploy ends, its service changes too.
-  const runningIDs = running.map(({ id }) => id).join()
-  const lastRunningIDs = useRef(runningIDs)
-  useEffect(() => {
-    if (lastRunningIDs.current && lastRunningIDs.current !== runningIDs) {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.applications })
-      void queryClient.invalidateQueries({ queryKey: ["services"] })
-    }
-    lastRunningIDs.current = runningIDs
-  }, [queryClient, runningIDs])
+  useRefreshAfterDeploys()
 
   const loading = projectsQuery.isPending || deploymentsQuery.isPending || serviceQueries.some((query) => query.isPending)
   const failed = projectsQuery.isError || serviceQueries.some((query) => query.isError)
@@ -118,29 +107,6 @@ function ProblemAction({ action }: { action: Problem["action"] }) {
   return <Button asChild variant="outline"><Link to={action.href}>{action.label}</Link></Button>
 }
 
-function RunningDeployment({ deployment }: { deployment: DeploymentDTO }) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [])
-  const records = useQuery({ queryKey: [...queryKeys.deployment(deployment.id), "steps"], queryFn: ({ signal }) => api.deploymentSteps(deployment.id, signal), refetchInterval: 2_000 })
-  const steps = runningSteps(deployment, records.data?.steps ?? [])
-  const current = steps.findIndex(({ state }) => state === "running")
-
-  return (
-    <Tray running title={`Deploying ${deployment.application_name} / ${deployment.service_name}`} aside={current < 0 ? "Waiting to start" : `Step ${current + 1} of ${steps.length}`}>
-      <div className="flex flex-col gap-1 px-3.5 pt-3.5 pb-1">
-        <Steps steps={steps} />
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <p className="text-small text-muted-foreground">{deployment.environment_name}, <span className="font-mono">{elapsedTime(now - Date.parse(deployment.created_at))}</span></p>
-          <Link to={`/deployments/${deployment.id}`} className={`${textLink} flex min-h-11 items-center text-body`}>Open the log</Link>
-        </div>
-      </div>
-    </Tray>
-  )
-}
-
 const serviceColumns = [
   { label: "Service", render: (row: ServiceRow) => <Link to={row.href} className={`${textLink} md:whitespace-nowrap`}>{row.project} / {row.service}</Link> },
   { label: "Environment", render: (row: ServiceRow) => row.environment },
@@ -153,81 +119,37 @@ const serviceColumns = [
 function LastDeploy({ row }: { row: ServiceRow }) {
   if (row.instanceID) return "None"
   if (!row.lastDeployment) return row.liveDeploymentID ? <Link to={`/deployments/${row.liveDeploymentID}`} className={textLink}>Open</Link> : "None yet"
-  const { tone, label } = deploymentResult(row.lastDeployment)
   return (
-    <Link to={`/deployments/${row.lastDeployment.id}`} title={new Date(row.lastDeployment.created_at).toLocaleString()} className={`${textLink} inline-flex items-center gap-2 whitespace-nowrap`}>
-      <Status tone={tone}>{label}</Status>
-      <span className="font-mono text-small font-normal text-muted-foreground">{relativeTime(row.lastDeployment.created_at)}</span>
+    <Link to={deploymentPath(row.lastDeployment)} className={`${textLink} inline-flex items-center gap-2 whitespace-nowrap`}>
+      <DeploymentStatus deployment={row.lastDeployment} />
+      <span className="font-mono text-small font-normal text-muted-foreground"><When at={row.lastDeployment.created_at} /></span>
     </Link>
   )
 }
 
 function Address({ row }: { row: ServiceRow }) {
-  if (!row.url) return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
-  const { host } = new URL(row.url)
-  return (
-    <a href={row.url} target="_blank" rel="noreferrer" className="focus-ring inline-flex items-center gap-1.5 rounded-control text-foreground hover:underline max-md:min-h-11">
-      <span title={host} className="md:max-w-36 md:truncate 2xl:max-w-80">{host}</span>
-      <ArrowSquareOutIcon size={14} aria-label="Opens in a new tab" />
-    </a>
-  )
-}
-
-function useRefreshServices() {
-  const queryClient = useQueryClient()
-  return () => Promise.all([queryKeys.applications, ["services"], ["deployments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  if (row.url) return <WebAddress url={row.url} className="md:max-w-36 2xl:max-w-80" />
+  return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
 }
 
 function RowActions({ row }: { row: ServiceRow }) {
-  const toast = useToast()
-  const refresh = useRefreshServices()
   const place = `${row.service}, ${row.environment}`
-  const deploy = useMutation({
-    mutationFn: () => api.deploy(row.serviceID, row.environmentID),
-    onSuccess: refresh,
-    onError: (error) => toast(`Could not deploy ${place}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
-  })
+  const restart = row.state === "stopped" ? "Start" : "Restart"
 
   return (
     <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
       <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
-      {row.state !== "not deployed" && !row.needsDeploy && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={row.state === "stopped" ? "Start" : "Restart"} aria-label={`${row.state === "stopped" ? "Start" : "Restart"} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
-      {row.canDeploy && <Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} disabled={isDeploying(row)} busy={deploy.isPending} onClick={() => deploy.mutate()}>{!deploy.isPending && <DeployIcon />}</Button>}
+      {row.state !== "not deployed" && !row.needsDeploy && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={restart} aria-label={`${restart} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
+      {row.canDeploy && <DeployAction row={row} trigger={<Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} />} />}
     </span>
   )
 }
 
-/** Start runs at once. Restart asks first, because requests can fail while it runs. */
-function RestartAction({ row, trigger }: { row: ServiceRow; trigger: ReactElement<React.ComponentProps<typeof Button>> }) {
-  const toast = useToast()
-  const refresh = useRefreshServices()
-  const start = row.state === "stopped"
-  const place = `${row.service}, ${row.environment}`
-  const action = useMutation<unknown, Error>({
-    mutationFn: () => row.instanceID ? api.databaseRuntimeAction(row.instanceID, start ? "start" : "restart") : api.restartService(row.serviceID, row.environmentID),
-    // A database answers before the work is done. Its row shows the rest.
-    onSuccess: async () => { toast(`${place}: ${start ? "start" : "restart"} ${row.instanceID ? "requested" : "done"}.`); await refresh() },
-    onError: (error) => toast(`Could not ${start ? "start" : "restart"} ${place}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
-  })
-  const button = <trigger.type {...trigger.props} busy={action.isPending} />
-
-  if (start) return <trigger.type {...trigger.props} busy={action.isPending} onClick={() => action.mutate()} />
-  return (
-    <ConfirmationAction
-      trigger={button}
-      title={`Restart ${row.service} in ${row.environment}?`}
-      description={row.instanceID ? "Apps lose their connection to this database until it is back." : "Requests can fail until the app is back."}
-      confirmLabel="Restart"
-      onConfirm={() => action.mutate()}
-    />
-  )
-}
-
 const deploymentColumns = [
-  { label: "Service", render: (item: DeploymentDTO) => <Link to={`/deployments/${item.id}`} className={textLink}>{item.application_name} / {item.service_name}</Link> },
+  { label: "Service", render: (item: DeploymentDTO) => <Link to={deploymentPath(item)} className={textLink}>{item.application_name} / {item.service_name}</Link> },
   { label: "Environment", render: (item: DeploymentDTO) => item.environment_name },
-  { label: "Result", render: (item: DeploymentDTO) => { const { tone, label } = deploymentResult(item); return <Status tone={tone}>{label}</Status> } },
-  { label: "When", render: (item: DeploymentDTO) => <time dateTime={item.created_at} title={new Date(item.created_at).toLocaleString()}>{relativeTime(item.created_at)}</time>, mono: true },
+  { label: "Result", render: (item: DeploymentDTO) => <DeploymentStatus deployment={item} /> },
+  { label: "When", render: (item: DeploymentDTO) => <When at={item.created_at} />, mono: true },
 ]
 
 const historyPoints = 60

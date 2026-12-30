@@ -1,6 +1,7 @@
 import type { DatabaseBackupDTO, HostSampleDTO, SystemStatusDTO } from "@/api"
 import { deploymentFailure } from "@/lib/deployments"
 import { formatGigabytes, gibibyte, relativeTime } from "@/lib/format"
+import { deploymentPath, oldTabPath } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
 
 export type Problem = {
@@ -45,7 +46,7 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
         tone: "bad",
         title: `${row.project} / ${row.service}: last deploy failed`,
         detail: `${row.environment}, ${relativeTime(deployment.created_at)}. ${deploymentFailure(deployment)}${row.state === "running" ? " The previous version is still running." : ""}`,
-        action: { label: "See what failed", href: `/deployments/${deployment.id}` },
+        action: { label: "See what failed", href: deploymentPath(deployment) },
       }
     }),
     ...rows.filter((row) => row.state === "down").map((row): Problem => ({
@@ -56,7 +57,7 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
       action: row.needsDeploy ? { label: "Open service", href: row.href } : { restart: row },
     })),
     ...rows.flatMap((row) => row.domains.flatMap((domain): Problem[] => {
-      const action = { label: "Check domain", href: `${row.href}/domains` }
+      const action = { label: "Check domain", href: oldTabPath(row, "domains") }
       if (domain.publish_state === "invalid") return [{ id: `domain/${domain.id}`, tone: "bad", title: `${domain.domain_name} does not work`, detail: domain.publish_error || "HostForge could not add this address to its web server.", action }]
       if (domain.ssl_status === "ERROR") return [{ id: `domain/${domain.id}`, tone: "bad", title: `${domain.domain_name} has no certificate`, detail: domain.last_cert_message || "HostForge could not get one, so HTTPS does not work.", action }]
       return []

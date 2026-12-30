@@ -390,6 +390,8 @@ export type DeploymentDTO = {
   branch?: string
   status: "QUEUED" | "BUILDING" | "SUCCESS" | "FAILED" | "CANCELLED"
   commit_hash: string
+  /** The first line of the message. Empty until the server has the code. */
+  commit_message?: string
   logs_path?: string
   image_ref?: string
   error_message?: string

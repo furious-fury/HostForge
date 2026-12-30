@@ -215,7 +215,9 @@ function Breadcrumbs() {
   const { pathname } = useLocation()
   const [root, id, ...rest] = pathname.split("/").filter(Boolean)
   const projectID = root === "projects" && id !== "new" ? id : undefined
-  const serviceID = projectID && rest[0] === "services" && rest[1] !== "new" ? rest[1] : undefined
+  // The rebuilt pages have the environment in this place: /projects/:project/:env/:svc.
+  const rebuilt = Boolean(projectID && rest[1] && rest[0] !== "services")
+  const serviceID = projectID && rest[1] && rest[1] !== "new" ? rest[1] : undefined
   const project = useQuery({ queryKey: queryKeys.application(projectID ?? ""), queryFn: ({ signal }) => api.application(projectID!, signal), enabled: Boolean(projectID) })
   const service = useQuery({ queryKey: queryKeys.service(serviceID ?? ""), queryFn: ({ signal }) => api.service(serviceID!, signal), enabled: Boolean(serviceID) })
   if (!id) return null
@@ -228,10 +230,11 @@ function Breadcrumbs() {
       : []
   if (id === "new") crumbs.push({ label: "New project" })
   if (projectID) crumbs.push({ label: project.data?.application.name ?? "Project", href: projectHref })
-  if (projectID && rest[0]) crumbs.push({ label: capitalize(rest[0]), href: `${projectHref}/${rest[0]}` })
+  if (projectID && rest[0] && !rebuilt) crumbs.push({ label: capitalize(rest[0]), href: `${projectHref}/${rest[0]}` })
   if (rest[1] === "new") crumbs.push({ label: "New service" })
-  if (serviceID) crumbs.push({ label: service.data?.service.name ?? "Service", href: `${projectHref}/services/${serviceID}` })
-  if (serviceID && rest[2]) crumbs.push({ label: capitalize(rest[2]) })
+  if (serviceID) crumbs.push({ label: service.data?.service.name ?? "Service", href: `${projectHref}/${rest[0]}/${serviceID}` })
+  if (serviceID && rest[2]) crumbs.push({ label: rest[2] === "environment" ? "Variables" : capitalize(rest[2]), href: `${projectHref}/${rest[0]}/${serviceID}/${rest[2]}` })
+  if (rebuilt && rest[3]) crumbs.push({ label: rest[3].slice(0, 8) })
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-h-11 items-center gap-1 overflow-x-auto border-b px-3 text-body whitespace-nowrap [scrollbar-width:none] sm:px-5 lg:px-7">

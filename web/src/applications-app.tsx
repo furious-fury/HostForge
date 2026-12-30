@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { api, queryKeys } from "@/api"
-import { Link, useLocation, useNavigate } from "react-router-dom"
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 import { ApplicationTabs } from "@/components/application-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { StackIdentity } from "@/components/stack-identity"
@@ -26,19 +26,23 @@ import "@/applications.css"
 const loadOverview = () => import("@/overview-screen")
 const loadApplicationActivity = () => import("@/application-activity")
 const loadCreateApplication = () => import("@/create-application")
-const loadDeployments = () => import("@/deployment-screens")
+const loadDeployment = () => import("@/deployment-screen")
+const loadDeployments = () => import("@/deployments-screen")
+const loadService = () => import("@/service-screen")
 const loadOperations = () => import("@/operations-screens")
 const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadServices = () => import("@/services-router")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadCreateApplication, loadDeployments, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadCreateApplication, loadDeployment, loadDeployments, loadService, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const ApplicationActivity = lazy(() => loadApplicationActivity().then((module) => ({ default: module.ApplicationActivity })))
 const CreateApplication = lazy(() => loadCreateApplication().then((module) => ({ default: module.CreateApplication })))
-const DeploymentsList = lazy(() => loadDeployments().then((module) => ({ default: module.DeploymentsList })))
-const DeploymentDetail = lazy(() => loadDeployments().then((module) => ({ default: module.DeploymentDetail })))
+const AllDeploymentsScreen = lazy(() => loadDeployments().then((module) => ({ default: module.AllDeploymentsScreen })))
+const ServiceDeploymentsScreen = lazy(() => loadDeployments().then((module) => ({ default: module.ServiceDeploymentsScreen })))
+const DeploymentScreen = lazy(() => loadDeployment().then((module) => ({ default: module.DeploymentScreen })))
+const ServiceScreen = lazy(() => loadService().then((module) => ({ default: module.ServiceScreen })))
 const DomainsScreen = lazy(() => loadOperations().then((module) => ({ default: module.DomainsScreen })))
 const EnvironmentScreen = lazy(() => loadOperations().then((module) => ({ default: module.EnvironmentScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
@@ -163,6 +167,22 @@ function ApplicationOverview({ applicationID }: { applicationID: string }) {
   )
 }
 
+/** The screens that follow docs/design-system.md. */
+function newScreen(path: string) {
+  if (path === "/") return <OverviewScreen />
+
+  const [root, projectID, environmentID, serviceID, tab, deploymentID, ...more] = path.split("/").filter(Boolean)
+  if (root === "deployments" && !environmentID) return projectID ? <DeploymentScreen deploymentID={projectID} /> : <AllDeploymentsScreen />
+  // The deployments of one project are a filter of all deployments.
+  if (root === "projects" && environmentID === "deployments" && !serviceID) return <Navigate replace to={`/deployments?project=${projectID}`} />
+
+  // Today's other project pages start with "services".
+  if (root !== "projects" || !serviceID || environmentID === "services" || more.length) return undefined
+  const place = { projectID, environmentID, serviceID }
+  if (!tab) return <ServiceScreen place={place} />
+  if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
+}
+
 export default function ApplicationsApp() {
   const { pathname: path } = useLocation()
   useEffect(() => {
@@ -177,8 +197,6 @@ export default function ApplicationsApp() {
   }, [])
   const applicationsList = path === "/projects" || path === "/projects/"
   const creatingApplication = path === "/projects/new"
-  const globalDeployments = path === "/deployments"
-  const deploymentDetailMatch = path.match(/^\/deployments\/([^/]+)\/?$/)
   const observability = path === "/observability"
   const globalSettings = path === "/settings"
   const systemStatus = path === "/health"
@@ -186,7 +204,6 @@ export default function ApplicationsApp() {
   const applicationID = applicationMatch?.[1]
   const applicationBase = applicationID ? "/projects/" + applicationID : ""
   const applicationSettings = path === applicationBase + "/settings"
-  const applicationDeployments = path === applicationBase + "/deployments"
   const applicationActivity = path === applicationBase + "/activity"
   const applicationEnvironment = path === applicationBase + "/environment"
   const applicationDomains = path === applicationBase + "/domains"
@@ -198,9 +215,6 @@ export default function ApplicationsApp() {
     : globalSettings ? <GlobalSettings />
     : applicationSettings ? <ApplicationSettings applicationID={applicationID!} />
     : observability ? <ObservabilityScreen />
-    : deploymentDetailMatch ? <DeploymentDetail deploymentID={deploymentDetailMatch[1]} />
-    : globalDeployments ? <DeploymentsList />
-    : applicationDeployments ? <DeploymentsList scope="application" applicationID={applicationID!} />
     : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
     : applicationEnvironment ? <EnvironmentScreen scope="application" applicationID={applicationID!} />
     : applicationDomains ? <DomainsScreen scope="application" applicationID={applicationID!} />
@@ -213,7 +227,7 @@ export default function ApplicationsApp() {
   return (
     <AppShell>
       <Suspense fallback={<ScreenLoading />}>
-        {path === "/" ? <OverviewScreen /> : oldScreen ? <div className="hf-old-screens">{oldScreen}</div> : <NotFoundScreen />}
+        {newScreen(path) ?? (oldScreen ? <div className="hf-old-screens">{oldScreen}</div> : <NotFoundScreen />)}
       </Suspense>
     </AppShell>
   )
