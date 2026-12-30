@@ -357,7 +357,8 @@ func runServer(log *slog.Logger, args []string) int {
 	handler.notifier = notify.New(log, store, envSealer, notify.NewSender(nil), handler.dashboardURL)
 	handler.notifier.Start(shutdownCtx)
 	services.StartControlPlaneSnapshotLoop(shutdownCtx, log, cfg, store, envSealer)
-	services.StartImageGarbageCollectionLoop(shutdownCtx, log, store, dockerClient, cfg.ImageRetentionPerBinding, time.Duration(cfg.ImageGCIntervalSeconds)*time.Second)
+	handler.cleaner = services.NewCleaner(log, cfg, store, dockerClient)
+	handler.cleaner.Start(shutdownCtx)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc(cfg.WebhookBasePath, handler.withRequestContext(handler.handleGitHubWebhook))
@@ -510,6 +511,7 @@ type server struct {
 	updates *updates.Checker
 	// notifier sends messages, such as to Slack or by email.
 	notifier *notify.Notifier
+	cleaner  *services.Cleaner
 }
 
 type githubPushPayload struct {

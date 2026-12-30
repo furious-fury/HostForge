@@ -54,6 +54,8 @@ type RunOptions struct {
 	MemoryLimitBytes int64
 	CPULimitMillis   int
 	PidsLimit        int64
+	// MaxLogBytes limits what Docker keeps of the output. 0 is no limit.
+	MaxLogBytes int64
 }
 
 // RunContainer creates and starts a container with host->container port mapping.
@@ -121,6 +123,7 @@ func RunContainer(ctx context.Context, cli *client.Client, opts RunOptions) (str
 				Name: "unless-stopped",
 			},
 			Resources: resources,
+			LogConfig: logLimit(opts.MaxLogBytes),
 			// CapDrop/SecurityOpt/tmpfs mirror the database-gateway hardening
 			// profile (ADR-0002 §14.4). ReadonlyRootfs is deliberately not set
 			// here — arbitrary application images are not safe under it by
@@ -382,4 +385,33 @@ func CollectContainerMetric(ctx context.Context, cli *client.Client, containerID
 		at = time.Now().UTC()
 	}
 	return ContainerMetric{CPUPercent: cpuPercent, MemoryBytes: int64(memory), NetworkRX: int64(rx), NetworkTX: int64(tx), SampledAt: at}, nil
+}
+
+// logFiles is into how many files Docker splits the log of a container. When
+// the last one is full, the oldest goes.
+const logFiles = 4
+
+// databaseLogBytes limits the log of a database, and of the gateway to it.
+const databaseLogBytes = 100 << 20
+
+// logLimit keeps the log of a container below maxBytes. Without a limit, Docker
+// never deletes a line. 0 leaves the choice to the Docker daemon.
+func logLimit(maxBytes int64) container.LogConfig {
+	if maxBytes <= 0 {
+		return container.LogConfig{}
+	}
+	return container.LogConfig{Type: "json-file", Config: map[string]string{
+		"max-size": strconv.FormatInt(maxBytes/logFiles, 10),
+		"max-file": strconv.Itoa(logFiles),
+	}}
+}
+
+// ImagesSize returns the disk space of all images. Layers that images share
+// count once.
+func ImagesSize(ctx context.Context, cli *client.Client) (int64, error) {
+	usage, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Images: true})
+	if err != nil {
+		return 0, fmt.Errorf("read size of images: %w", err)
+	}
+	return usage.Images.TotalSize, nil
 }

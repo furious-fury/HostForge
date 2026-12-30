@@ -252,6 +252,7 @@ func RunManagedContainer(ctx context.Context, cli *client.Client, opts ManagedCo
 		},
 		HostConfig: &container.HostConfig{
 			RestartPolicy: container.RestartPolicy{Name: "unless-stopped"},
+			LogConfig:     logLimit(databaseLogBytes),
 			Resources: container.Resources{
 				NanoCPUs: int64(opts.CPULimitMillis) * 1_000_000,
 				Memory:   opts.MemoryLimitBytes,
@@ -397,6 +398,7 @@ func RunManagedDatabaseGateway(ctx context.Context, cli *client.Client, opts Man
 		},
 		HostConfig: &container.HostConfig{
 			RestartPolicy:  container.RestartPolicy{Name: "unless-stopped"},
+			LogConfig:      logLimit(databaseLogBytes),
 			ReadonlyRootfs: true,
 			CapDrop:        []string{"ALL"},
 			SecurityOpt:    []string{"no-new-privileges"},

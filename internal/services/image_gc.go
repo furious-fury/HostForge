@@ -3,7 +3,6 @@ package services
 import (
 	"context"
 	"log/slog"
-	"time"
 
 	"github.com/furious-fury/HostForge/internal/docker"
 	"github.com/furious-fury/HostForge/internal/repository"
@@ -15,40 +14,6 @@ import (
 // The sweep only ever considers tags under this prefix, so a database, gateway,
 // or base image is never a candidate.
 const deployImageRepoPrefix = "hostforge/"
-
-// StartImageGarbageCollectionLoop runs image GC once shortly after startup and
-// then on interval, in the reconciler style of
-// StartDatabaseInstanceReconciliationLoop. A non-positive interval disables it.
-//
-// It is deliberately standalone rather than hooked into the deploy path: Phase 3
-// is removing coupling from that path, and reclaiming disk is not something a
-// deploy should have to wait on or be blamed for.
-func StartImageGarbageCollectionLoop(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client, retain int, interval time.Duration) {
-	if interval <= 0 {
-		log.Info("image garbage collection disabled", "interval", interval)
-		return
-	}
-	go func() {
-		// A short initial delay lets startup recovery and the orphan sweep
-		// settle container state first, so the keep-set reflects reality rather
-		// than a half-recovered moment.
-		timer := time.NewTimer(30 * time.Second)
-		defer timer.Stop()
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-timer.C:
-			}
-			if removed, err := SweepUnreferencedImages(ctx, log, store, dockerClient, retain); err != nil {
-				log.Warn("image garbage collection failed", "error", err)
-			} else if removed > 0 {
-				log.Info("image garbage collection removed images", "removed", removed)
-			}
-			timer.Reset(interval)
-		}
-	}()
-}
 
 // SweepUnreferencedImages removes deploy image tags no deployment still needs.
 // It lists every hostforge/* image, keeps those in the store's retained set,
