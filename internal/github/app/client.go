@@ -224,6 +224,25 @@ func (c *Client) ListInstallations(ctx context.Context) ([]Installation, error) 
 	return all, nil
 }
 
+// HookDelivery is one webhook that GitHub sent to the App, or tried to send.
+type HookDelivery struct {
+	DeliveredAt time.Time `json:"delivered_at"`
+	Event       string    `json:"event"`
+	Status      string    `json:"status"`
+	StatusCode  int       `json:"status_code"`
+}
+
+// ListHookDeliveries returns the latest webhooks of the App, the newest first.
+func (c *Client) ListHookDeliveries(ctx context.Context) ([]HookDelivery, error) {
+	jwt, err := c.appJWT()
+	if err != nil {
+		return nil, err
+	}
+	var out []HookDelivery
+	_, err = c.doJSON(ctx, http.MethodGet, "/app/hook/deliveries?per_page=20", "jwt", jwt, nil, &out)
+	return out, err
+}
+
 // InstallationToken is the short-lived token for one installation.
 type InstallationToken struct {
 	Token     string    `json:"token"`

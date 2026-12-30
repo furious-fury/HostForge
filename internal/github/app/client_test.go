@@ -243,3 +243,17 @@ func TestParseNextLink(t *testing.T) {
 		}
 	}
 }
+
+func TestListHookDeliveries(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/app/hook/deliveries" || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
+			t.Errorf("request=%s auth=%q", r.URL, r.Header.Get("Authorization"))
+		}
+		_, _ = w.Write([]byte(`[{"id":2,"delivered_at":"2026-12-30T12:00:01Z","status":"failed to connect to host","status_code":0,"event":"push"}]`))
+	}))
+	defer ts.Close()
+	got, err := newClientAgainst(t, ts).ListHookDeliveries(context.Background())
+	if err != nil || len(got) != 1 || got[0].Event != "push" || got[0].Status != "failed to connect to host" || got[0].DeliveredAt.IsZero() {
+		t.Fatalf("got=%+v err=%v", got, err)
+	}
+}
