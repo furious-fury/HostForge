@@ -1,17 +1,18 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react"
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react"
 
 type ToastTone = "default" | "warning" | "error"
 type ToastOptions = { tone?: ToastTone; duration?: number }
-type Toast = { id: string; message: string; tone: ToastTone }
+type Toast = { id: number; message: string; tone: ToastTone }
 type ToastContextValue = { toast: (message: string, options?: ToastOptions) => void }
 
 const ToastContext = createContext<ToastContextValue | null>(null)
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<Toast[]>([])
-  const dismiss = useCallback((id: string) => setItems((current) => current.filter((item) => item.id !== id)), [])
+  const lastID = useRef(0)
+  const dismiss = useCallback((id: number) => setItems((current) => current.filter((item) => item.id !== id)), [])
   const toast = useCallback((message: string, options: ToastOptions = {}) => {
-    const id = crypto.randomUUID()
+    const id = ++lastID.current
     setItems((current) => [...current, { id, message, tone: options.tone || "default" }])
     const duration = options.duration ?? 4000
     if (duration > 0) window.setTimeout(() => dismiss(id), duration)
