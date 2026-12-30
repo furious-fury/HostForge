@@ -126,6 +126,7 @@ Use sentence case everywhere. No text in capitals.
 - **Gap between trays:** 16 px.
 - **Shadow:** one soft shadow, on raised things only: cards, buttons, menus and dialogs. Never on a tray.
 - **Touch size:** every control is at least 44 px high, on desktop too.
+- **One height in a row:** a group of choices in a frame, such as the environment switch, is 44 px high with its frame, the same as a button and the search bar. The choices inside are lower, but a tap anywhere in the frame counts. Never put 44 px controls inside a padded frame.
 
 ## 5. Parts
 
@@ -150,7 +151,7 @@ They are in `web/src/components`.
 | **Blocks** | Meter or history chart. One series only. Highlight at most one point. A time without data is a gap, not a zero. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
-| **Environment switch** | Production and Staging side by side. The choice is part of the page address. |
+| **Environment switch** | Production and Staging side by side. The choice is part of the page address. As high as a button, with its frame. |
 | **Tabs** | One row at most on a page. |
 | **Empty state** | One sentence on what goes here, and the button that adds the first one. |
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |
