@@ -9,8 +9,9 @@ import (
 	"github.com/furious-fury/HostForge/internal/repository"
 )
 
-// startHostHistory saves the average use of the server once per minute.
-func startHostHistory(ctx context.Context, log *slog.Logger, store *repository.Store, sampler *hostmetrics.Sampler) {
+// startMinuteHistory saves the use of the server and the requests to HostForge
+// once per minute.
+func startMinuteHistory(ctx context.Context, log *slog.Logger, store *repository.Store, sampler *hostmetrics.Sampler) {
 	go func() {
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
@@ -19,12 +20,13 @@ func startHostHistory(ctx context.Context, log *slog.Logger, store *repository.S
 			case <-ctx.Done():
 				return
 			case now := <-ticker.C:
-				item, ok := averageHostMinute(sampler.History(0), now)
-				if !ok {
-					continue
+				if item, ok := averageHostMinute(sampler.History(0), now); ok {
+					if err := store.SaveHostMetricMinute(ctx, item); err != nil && ctx.Err() == nil {
+						log.Warn("save host history failed", "error", err)
+					}
 				}
-				if err := store.SaveHostMetricMinute(ctx, item); err != nil && ctx.Err() == nil {
-					log.Warn("save host history failed", "error", err)
+				if err := store.SaveRequestMinutes(ctx, now); err != nil && ctx.Err() == nil {
+					log.Warn("save request history failed", "error", err)
 				}
 			}
 		}

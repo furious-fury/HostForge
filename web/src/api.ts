@@ -509,6 +509,9 @@ export type HostMinuteDTO = {
   tx_bps: number
 }
 
+/** One minute of requests to HostForge. Without requests, there is no time. */
+export type RequestMinuteDTO = { at: string; requests: number; p95_ms: number | null }
+
 export type DeployStepStatsDTO = { step: string; failed: number; typical_ms: number; longest_ms: number }
 
 /** Times are of deploys and steps that worked. */
@@ -890,6 +893,7 @@ export const api = {
   },
   observabilitySummary: (hours: number, signal?: AbortSignal) => apiRequest<{ summary: ObservabilitySummaryDTO }>("/api/observability/summary?hours=" + hours, { signal }),
   serverHistory: (hours: number, signal?: AbortSignal) => apiRequest<{ supported: boolean; samples: HostMinuteDTO[] }>("/api/observability/server?hours=" + hours, { signal }),
+  requestHistory: (hours: number, signal?: AbortSignal) => apiRequest<{ minutes: RequestMinuteDTO[] }>("/api/observability/request-history?hours=" + hours, { signal }),
   deployStats: ({ hours, applicationID, serviceID }: { hours: number; applicationID?: string; serviceID?: string }, signal?: AbortSignal) => {
     const params = new URLSearchParams({ hours: String(hours) })
     if (applicationID) params.set("application_id", applicationID)
@@ -1006,7 +1010,7 @@ export const queryKeys = {
   databaseExternalAccess: (instanceID: string) => ["database-external-access", instanceID] as const,
   application: (id: string) => ["applications", id] as const,
   serviceMetrics: (serviceID: string, environmentID: string, points = 120) => ["service-metrics", serviceID, environmentID, points] as const,
-  observability: (part: "server" | "deploys" | "summary" | "requests", ...filters: unknown[]) => ["observability", part, ...filters] as const,
+  observability: (part: "server" | "deploys" | "summary" | "request-history" | "requests", ...filters: unknown[]) => ["observability", part, ...filters] as const,
   hostSnapshot: ["host-snapshot"] as const,
   hostHistory: (points = 120) => ["host-history", points] as const,
   eventList: (filter: EventFilter) => ["events", filter] as const,

@@ -36,7 +36,7 @@ func TestAverageHostMinuteUsesOnlyItsMinute(t *testing.T) {
 
 func TestObservabilityHoursAreChecked(t *testing.T) {
 	s := newAPITestServer(t)
-	for _, path := range []string{"summary", "server", "deploys"} {
+	for _, path := range []string{"summary", "server", "request-history", "deploys"} {
 		for _, hours := range []string{"0", "721", "week"} {
 			recorder := httptest.NewRecorder()
 			s.handleObservabilityRoutes(recorder, httptest.NewRequest(http.MethodGet, "/api/observability/"+path+"?hours="+hours, nil))

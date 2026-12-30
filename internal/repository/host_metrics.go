@@ -9,8 +9,8 @@ import (
 // HostMetricRetention is how far back the history of the server goes.
 const HostMetricRetention = 30 * 24 * time.Hour
 
-// hostHistoryPoints is more than a chart has columns, so no column is empty by chance.
-const hostHistoryPoints = 240
+// historyPoints is more than a chart has columns, so no column is empty by chance.
+const historyPoints = 240
 
 // HostMetricMinute is the average use of the server in one minute.
 type HostMetricMinute struct {
@@ -37,11 +37,15 @@ func (s *Store) SaveHostMetricMinute(ctx context.Context, item HostMetricMinute)
 	return nil
 }
 
+func historyPartSeconds(length time.Duration) int64 {
+	return max(int64(length.Seconds())/historyPoints, 60)
+}
+
 // ListHostHistory returns the use of the server since a time, oldest first. A
 // long time is cut in equal parts, and each part keeps its busiest minute, so a
 // peak stays visible.
 func (s *Store) ListHostHistory(ctx context.Context, since time.Time, length time.Duration) ([]HostMetricMinute, error) {
-	width := max(int64(length.Seconds())/hostHistoryPoints, 60)
+	width := historyPartSeconds(length)
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT MAX(at),MAX(cpu_pct),MAX(memory_pct),MAX(disk_pct),MAX(rx_bps),MAX(tx_bps)
 		FROM host_metric_minutes WHERE at>=? GROUP BY at/? ORDER BY at/?`, since.Unix(), width, width)

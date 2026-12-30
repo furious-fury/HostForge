@@ -223,7 +223,7 @@ func runServer(log *slog.Logger, args []string) int {
 	hostReader := hostmetrics.DefaultReader(hostmetrics.ParseReaderOptionsFromEnv())
 	hostSampler := hostmetrics.NewSampler(hostmetrics.IntervalFromEnv(5000), hostmetrics.CapacityFromEnv(360), hostReader)
 	hostSampler.Start(shutdownCtx)
-	startHostHistory(shutdownCtx, log, store, hostSampler)
+	startMinuteHistory(shutdownCtx, log, store, hostSampler)
 
 	// HOSTFORGE_ENV_ENCRYPTION_KEY presence was already checked above; construct
 	// the sealer and confirm it's the same key that sealed this database's

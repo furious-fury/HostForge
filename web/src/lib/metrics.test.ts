@@ -13,6 +13,10 @@ describe("history", () => {
     expect(points.at(-1)?.value).toBe(90)
     expect(points.filter(({ value }) => value !== undefined).map(({ value }) => value)).toEqual([0, 90])
   })
+
+  it("does not round a small number to nothing", () => {
+    expect(history([{ at: 1000, value: 0.034 }], 1000, 60 * minute).at(-1)?.value).toBe(0.03)
+  })
 })
 
 describe("chartTop", () => {

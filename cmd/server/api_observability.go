@@ -22,6 +22,8 @@ func (s *server) handleObservabilityRoutes(w http.ResponseWriter, r *http.Reques
 		s.handleObservabilitySummary(w, r)
 	case "server":
 		s.handleServerHistory(w, r)
+	case "request-history":
+		s.handleRequestHistory(w, r)
 	case "deploys":
 		s.handleDeployStats(w, r)
 	case "requests":
@@ -77,6 +79,20 @@ func (s *server) handleServerHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"supported": s.hostSampler != nil && s.hostSampler.Supported(), "samples": samples})
+}
+
+func (s *server) handleRequestHistory(w http.ResponseWriter, r *http.Request) {
+	hours, ok := parseObservabilityHours(w, r)
+	if !ok {
+		return
+	}
+	length := time.Duration(hours) * time.Hour
+	minutes, err := s.store.ListRequestHistory(r.Context(), time.Now().Add(-length), length)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "request_history_failed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"minutes": minutes})
 }
 
 func (s *server) handleDeployStats(w http.ResponseWriter, r *http.Request) {

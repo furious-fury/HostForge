@@ -471,7 +471,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - **Requests:** requests to HostForge itself. Call them "HostForge requests", so nobody reads them as visits to their apps.
 - Time range and filters in the page address.
 
-**Phone:** works. **Server:** ready. It saves the use of the server once a minute and keeps it for 30 days. Of the requests it keeps the last 5,000. Visits to apps need G4.
+**Phone:** works. **Server:** ready. It saves the use of the server once a minute and keeps it for 30 days. It does the same for the number of requests and their response time. Of the requests themselves it keeps the last 5,000. Visits to apps need G4.
 
 ### 23. Settings
 
@@ -574,7 +574,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G1** | A free sslip.io address for the dashboard, and finishing setup without your own domain | Setup |
 | **G2 (done)** | The commit message on a deployment. The server saves the first line, up to 200 characters | Service, Deployments, Deployment |
 | **G3** | One request that returns everything Overview shows | Overview |
-| **G4** | Visits to your apps. Only requests to HostForge are recorded | Overview, Observability |
+| **G4 (later)** | Visits to your apps. Only requests to HostForge are recorded. See "Later: better analytics per service" | Overview, Observability |
 | **G5** | "Cancelling", and which deploy a waiting one waits for | Deployment |
 | **G6** | The start of a step. Only its end is saved | Deployment |
 | **G7** | Whether GitHub can reach this server | Setup, GitHub settings |
@@ -610,6 +610,14 @@ In step 1, today's screens get the new colours and fonts, but keep their layouts
 Light mode looks like a sketch board: white cards on a white page, with thin lines. The old design had a background texture, and that depth is missing now.
 
 Show a few options first, on real pages, then build one. It does not have to be the old texture. The contrast tests in `web/src/tokens.test.ts` must still pass.
+
+## Later: better analytics per service
+
+Not part of the revamp, and not part of the core product today. It closes G4.
+
+**Wanted:** the Metrics tab of an app also shows its visits, response times (p50, p95 and p99) and failed visits.
+
+**How it can work:** visits go through Caddy and never reach HostForge. Caddy can log each visit, and HostForge can add them up per minute and per app. Save only totals, no visitor addresses or full URLs, and limit the size of the log.
 
 ## After the UI: a better sign-in
 

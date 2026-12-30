@@ -21,7 +21,8 @@ export function history(measures: readonly Measure[], end: number, length: numbe
   }
   return highest.map((value, column) => ({
     label: length > 12 * 3_600_000 ? new Date(start + (column + 1) * width).toLocaleString() : new Date(start + (column + 1) * width).toLocaleTimeString(),
-    value: value === undefined ? undefined : Number(value.toFixed(digits)),
+    // A small number keeps one digit, because zero draws no block.
+    value: value === undefined ? undefined : Number(value.toFixed(digits)) || Number(value.toPrecision(1)),
   }))
 }
 

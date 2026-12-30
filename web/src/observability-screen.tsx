@@ -70,16 +70,13 @@ function Server({ range }: PartProps) {
     )
   }
 
-  // A new number is at most a minute old. An older one means that new ones do not come.
-  const newest = Date.parse(last.at)
-  const live = query.dataUpdatedAt - newest < 3 * 60_000
-  const chart = { end: live ? newest : query.dataUpdatedAt, live, length: range.hours * hour, empty: "No numbers from this time." }
+  const chart = minuteChart(last.at, query.dataUpdatedAt, range)
   const measure = (name: Exclude<keyof HostMinuteDTO, "at">) => samples.map((sample) => ({ at: Date.parse(sample.at), value: sample[name] }))
 
   return (
     <>
       <p className="text-body text-muted-foreground">
-        {live ? "HostForge saves one number every minute and keeps it for 30 days. A gap means it did not run." : `New numbers do not come. The last ones are from ${relativeTime(last.at)}.`}
+        {chart.live ? "HostForge saves one number every minute and keeps it for 30 days. A gap means it did not run." : `New numbers do not come. The last ones are from ${relativeTime(last.at)}.`}
       </p>
       <div aria-busy={query.isPlaceholderData || undefined} className="grid gap-4 aria-busy:opacity-60 xl:grid-cols-2">
         <HistoryChart {...chart} title="CPU" hint="Of all cores" measures={measure("cpu_pct")} format={percentText} units={percentUnits} top={100} />
@@ -90,6 +87,13 @@ function Server({ range }: PartProps) {
       </div>
     </>
   )
+}
+
+/** A new minute is at most a few minutes old. An older one means that new ones do not come. */
+function minuteChart(last: string, now: number, range: Range) {
+  const newest = Date.parse(last)
+  const live = now - newest < 4 * 60_000
+  return { end: live ? newest : now, live, length: range.hours * hour, empty: "No numbers from this time." }
 }
 
 const timeUnits: readonly [Unit, Unit] = [["s", 1000], ["m", 60_000]]
@@ -151,6 +155,26 @@ const stepColumns = [
   { label: "Failed", render: (step: StepRow) => step.failed, mono: true },
 ]
 
+const countUnits: readonly [Unit, Unit] = [["", 1], ["", 1]]
+const answerUnits: readonly [Unit, Unit] = [[" ms", 1], [" s", 1000]]
+
+function RequestCharts({ range }: { range: Range }) {
+  const query = useQuery({ queryKey: queryKeys.observability("request-history", range.hours), queryFn: ({ signal }) => api.requestHistory(range.hours, signal), placeholderData: keepPreviousData, refetchInterval: 60_000 })
+  if (query.isPending) return <Tray title="Requests per minute"><LoadingRows label="Loading the charts" rows={3} /></Tray>
+  if (!query.data) return <Tray title="Requests per minute"><LoadError what="the charts" onRetry={() => void query.refetch()} /></Tray>
+
+  const { minutes } = query.data
+  const last = minutes.at(-1)
+  if (!last) return <Tray title="Requests per minute"><EmptyState>No numbers from this time. HostForge saves them every minute while it runs.</EmptyState></Tray>
+  const chart = minuteChart(last.at, query.dataUpdatedAt, range)
+  return (
+    <div aria-busy={query.isPlaceholderData || undefined} className="grid gap-4 aria-busy:opacity-60 xl:grid-cols-2">
+      <HistoryChart {...chart} title="Requests per minute" measures={minutes.map(({ at, requests }) => ({ at: Date.parse(at), value: requests }))} format={(value) => value.toLocaleString()} units={countUnits} />
+      <HistoryChart {...chart} title="Response time" hint="95 of 100 are faster" measures={minutes.flatMap(({ at, p95_ms }) => p95_ms === null ? [] : [{ at: Date.parse(at), value: p95_ms }])} format={(value) => `${value.toLocaleString()} ms`} units={answerUnits} />
+    </div>
+  )
+}
+
 const results: Record<string, RequestFilter["statusClass"]> = { worked: "success", refused: "client_error", failed: "server_error" }
 const resultOptions = [{ value: "worked", label: "Worked" }, { value: "refused", label: "Refused" }, { value: "failed", label: "HostForge failed" }]
 const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"]
@@ -187,9 +211,10 @@ function Requests({ range, filters }: PartProps) {
               ]} />}
         <p className="border-t p-3.5 text-body text-muted-foreground">
           Requests to HostForge itself: from this dashboard, from GitHub and from scripts. Visits to your apps are not in here.
-          {cutShort && ` HostForge keeps the last 5,000. The oldest is from ${relativeTime(oldest)}.`}
+          {cutShort && ` These numbers and the list cover the last 5,000 requests. The oldest is from ${relativeTime(oldest)}.`}
         </p>
       </Tray>
+      <RequestCharts range={range} />
       <Tray title="List" aside={<ClearFilters filters={filters} />}>
         <div className="grid grid-cols-2 gap-2 border-b p-2 *:last:col-span-2 md:flex md:*:w-52">
           <FilterSelect label="Result" name="result" first="Any result" options={resultOptions} filters={filters} />

@@ -51,6 +51,7 @@ beforeEach(() => {
   vi.spyOn(api, "serverHistory").mockResolvedValue({ supported: true, samples: [minuteOf(300, 87), minuteOf(1, 12)] })
   vi.spyOn(api, "deployStats").mockResolvedValue({ deploys: stats })
   vi.spyOn(api, "observabilitySummary").mockResolvedValue({ summary })
+  vi.spyOn(api, "requestHistory").mockResolvedValue({ minutes: [{ at: ago(300), requests: 140, p95_ms: 2400 }, { at: ago(5), requests: 32, p95_ms: 80 }, { at: ago(1), requests: 0, p95_ms: null }] })
   vi.spyOn(api, "observabilityRequests").mockResolvedValue({ requests: [request(1, "GET", "/api/databases", 200), request(2, "POST", "/hooks/github", 502)], next_cursor: "" })
 })
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
@@ -105,8 +106,16 @@ describe("Observability", () => {
     open("Requests", "/observability/requests")
     expect(await fact("HostForge failed")).toHaveTextContent("3")
     expect(await fact("Refused")).toHaveTextContent("11")
-    expect(screen.getByText(/Visits to your apps are not in here\. HostForge keeps the last 5,000\. The oldest is from 3h ago\./)).toBeInTheDocument()
+    expect(screen.getByText(/Visits to your apps are not in here\. These numbers and the list cover the last 5,000 requests\. The oldest is from 3h ago\./)).toBeInTheDocument()
     expect(await screen.findByText("502")).toBeInTheDocument()
+  })
+
+  it("charts the requests and how long they take", async () => {
+    open("Requests", "/observability/requests")
+    expect(await screen.findByRole("img", { name: "Requests per minute since 1d ago. The highest was 140." })).toBeInTheDocument()
+    expect(within(screen.getByRole("region", { name: "Requests per minute" })).getByText("0", { selector: "strong" })).toBeInTheDocument()
+    // A minute without requests has no response time, so the last time stays.
+    expect(within(screen.getByRole("region", { name: "Response time" })).getByText("80 ms")).toBeInTheDocument()
   })
 
   it("filters the requests from the address", async () => {

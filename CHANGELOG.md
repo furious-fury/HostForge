@@ -44,7 +44,7 @@ changes, since the API has not yet reached 1.0 stability.
 - **A clearer Observability page.** The history of CPU, memory, disk and network
   goes back 30 days and survives a restart. Before, it was 30 minutes. The page
   also shows how long deploys take, how many fail and the slowest step, and the
-  requests to HostForge itself.
+  requests to HostForge itself with their response time.
 
 ### Changed
 
