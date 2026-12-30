@@ -1,75 +1,78 @@
 ---
 title: Environment variables
-description: Server and operator configuration via HOSTFORGE_* environment variables.
+description: The settings of HostForge itself, in /etc/hostforge/hostforge.env.
 slug: environment-variables
 group: Reference
 order: 21
 ---
 
-The **`hostforge-server`** process reads configuration from the environment (and flags). The installer sets the required ones. The full list, with comments, is in [`scripts/hostforge-server.env.example`](https://github.com/furious-fury/HostForge/blob/main/scripts/hostforge-server.env.example).
+These settings are for **HostForge itself**. For the variables of your app, see [Apps and variables](/docs/apps-and-variables).
 
-## Core server
+They are in `/etc/hostforge/hostforge.env`. The installer fills in the ones you need, so most people never open this file. After a change, restart HostForge:
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_LISTEN` | Listen address for API, UI, auth, webhooks (default `:8080`). |
-| `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for scripts that call the management API. It also signs in a browser while there is no password and no linked GitHub account. |
-| `HOSTFORGE_SESSION_SECRET` | **Required.** HMAC key for signed cookies (≥ **16** chars). |
-| `HOSTFORGE_SESSION_COOKIE_NAME` | Cookie name (default `hostforge_session`). |
-| `HOSTFORGE_SESSION_TTL_MINUTES` | Session lifetime (default `720`). A value saved in Settings > General wins. |
-| `HOSTFORGE_SESSION_COOKIE_SECURE` | If `true`, set `Secure` on cookies (use behind HTTPS). |
+```bash
+sudo systemctl restart hostforge-server
+```
 
-## Webhooks
+The file [`hostforge-server.env.example`](https://github.com/furious-fury/HostForge/blob/main/scripts/hostforge-server.env.example) has the full list with comments.
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_WEBHOOK_SECRET` | **Required.** GitHub `X-Hub-Signature-256` verification. |
-| `HOSTFORGE_WEBHOOK_BASE_PATH` | Route path (default `/hooks/github`). |
-| `HOSTFORGE_WEBHOOK_MAX_BODY_BYTES` | Max body size (default `1048576`). |
-| `HOSTFORGE_WEBHOOK_ASYNC` | If `true`, accept async processing semantics (`202`). |
-| `HOSTFORGE_WEBHOOK_RATE_LIMIT_PER_MINUTE` | Per-IP ceiling (**must be > 0**). |
+## Required
 
-## Caddy
+The installer makes all four. HostForge does not start without them.
 
 | Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_CADDY_BIN` | Caddy executable (default `caddy`). |
-| `HOSTFORGE_CADDY_GENERATED_PATH` | Snippet output path (default `<data-dir>/caddy/hostforge.caddy`). |
-| `HOSTFORGE_CADDY_CONTROL_PLANE_PATH` | Managed control-plane snippet imported by the root Caddyfile (defaults beside the generated routes snippet). |
-| `HOSTFORGE_CADDY_ROOT_CONFIG` | Root Caddyfile for `validate` / `reload` (**required for sync**). |
-| `HOSTFORGE_SYNC_CADDY` | If `true`, sync after successful deploy. |
-| `HOSTFORGE_DOMAIN_SYNC_AFTER_MUTATE` | Sync after domain mutations when root config is set (default `true`). |
+|---|---|
+| `HOSTFORGE_ENV_ENCRYPTION_KEY` | Encrypts your variables, passwords and backups. **Keep a copy somewhere else.** If you lose it, nobody can read them |
+| `HOSTFORGE_API_TOKEN` | The admin secret, for scripts that call the API |
+| `HOSTFORGE_SESSION_SECRET` | Signs the cookies of the dashboard |
+| `HOSTFORGE_WEBHOOK_SECRET` | Checks messages from GitHub until the GitHub App has its own secret |
 
-## Health checks (cutover)
+## First values
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_HEALTH_PATH` | HTTP path to probe (default `/`). |
-| `HOSTFORGE_HEALTH_TIMEOUT_MS` | Per-attempt timeout (default `3000`). |
-| `HOSTFORGE_HEALTH_RETRIES` | Attempt count (default `10`). |
-| `HOSTFORGE_HEALTH_INTERVAL_MS` | Delay between attempts (default `1000`). |
-| `HOSTFORGE_HEALTH_EXPECTED_MIN` / `HOSTFORGE_HEALTH_EXPECTED_MAX` | Accepted HTTP status range (default `200`–`399`). |
+You change these in **Settings**. The file only gives the first value, and a saved value wins.
 
-## DNS guidance
+| Variable | Default |
+|---|---|
+| `HOSTFORGE_APP_CONTAINER_MEMORY_BYTES` | `536870912` (512 MB) for each app. `0` is no limit |
+| `HOSTFORGE_APP_CONTAINER_CPU_MILLIS` | `1000` (one core) for each app. `0` is no limit |
+| `HOSTFORGE_DEPLOY_CONCURRENCY` | `2` deploys at the same time, up to 8 |
+| `HOSTFORGE_SESSION_TTL_MINUTES` | `720` (12 hours) until you sign in again |
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_DNS_SERVER_IPV4` | Fixed IPv4 for hints in the UI (skips auto-detect) and for free `sslip.io` app addresses. |
-| `HOSTFORGE_DNS_SERVER_IPV6` | Fixed IPv6 for AAAA hints. |
-| `HOSTFORGE_DNS_DETECT_URL` | Plain-text IPv4 discovery URL. |
-| `HOSTFORGE_DNS_DETECT_IPV6_URL` | Plain-text IPv6 discovery URL. |
-| `HOSTFORGE_DNS_DETECT_TIMEOUT_MS` | Discovery timeout (default `2500`). |
+## Disk and clean up
 
-## Encryption
+| Variable | Default |
+|---|---|
+| `HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES` | 10 GB. A deploy does not start with less free space |
+| `HOSTFORGE_DATABASE_MIN_FREE_DISK_BYTES` | 5 GB. The same for a new database, a backup and a restore |
+| `HOSTFORGE_IMAGE_RETENTION_PER_BINDING` | `3` old images kept for each app and environment |
+| `HOSTFORGE_IMAGE_GC_INTERVAL_SECONDS` | `3600`. How often old images are deleted. `0` turns it off |
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_ENV_ENCRYPTION_KEY` | Base64-encoded **32 raw bytes** (AES-256). Required for environment-variable APIs and for injecting stored values at deploy time. |
+## Copies of the HostForge database
 
-## Optional cert poll
+| Variable | Default |
+|---|---|
+| `HOSTFORGE_CONTROL_PLANE_SNAPSHOT_INTERVAL_MINUTES` | `360`. `0` turns it off |
+| `HOSTFORGE_CONTROL_PLANE_SNAPSHOT_RETENTION_DAYS` | `14` |
 
-| Variable | Purpose |
-|----------|---------|
-| `HOSTFORGE_CADDY_CERT_POLL_INTERVAL_SEC` | If `>0`, periodic read-only admin probe + optional leaf scan. |
-| `HOSTFORGE_CADDY_ADMIN` | Admin API base (default `http://127.0.0.1:2019`). |
-| `HOSTFORGE_CADDY_STORAGE_ROOT` | On-disk Caddy storage root for richer summaries. |
+## Network
+
+| Variable | Default |
+|---|---|
+| `HOSTFORGE_LISTEN` | The installer sets `127.0.0.1:8080`. Keep it on `127.0.0.1` |
+| `HOSTFORGE_DNS_SERVER_IPV4` | The public IP address of the server, for DNS records and free addresses. Set it when HostForge has the wrong one |
+| `HOSTFORGE_DNS_SERVER_IPV6` | The same for IPv6 |
+| `HOSTFORGE_LOGIN_RATE_LIMIT_PER_MINUTE` | `20` tries to sign in for each IP address |
+| `HOSTFORGE_WEBHOOK_RATE_LIMIT_PER_MINUTE` | `60` messages from GitHub for each IP address |
+
+## Health check of a new version
+
+The path is a setting of each app. These count for all apps.
+
+| Variable | Default |
+|---|---|
+| `HOSTFORGE_HEALTH_RETRIES` | `10` tries |
+| `HOSTFORGE_HEALTH_INTERVAL_MS` | `1000`, the pause between tries |
+| `HOSTFORGE_HEALTH_TIMEOUT_MS` | `3000`, the longest wait for one answer |
+| `HOSTFORGE_HEALTH_EXPECTED_MIN`, `HOSTFORGE_HEALTH_EXPECTED_MAX` | `200` and `399`, the answers that count as healthy |
+
+An app that needs longer to start needs more tries.

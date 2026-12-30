@@ -1,36 +1,37 @@
 ---
 title: Architecture
-description: The parts of HostForge, what it stores, and the path of a deployment.
+description: The parts of HostForge, and what happens between a push and a live app.
 slug: architecture
 group: Concepts
 order: 10
 ---
 
-```mermaid
-flowchart LR
-  UI[Browser UI] --> SRV[HostForge server]
-  GH[GitHub App webhooks] --> SRV
-  SRV --> DB[(SQLite)]
-  SRV --> RP[Railpack planner]
-  RP --> BK[BuildKit]
-  BK --> DK[Docker]
-  SRV --> DK
-  SRV --> CAD[Caddy]
-  CAD --> DK
-```
+HostForge is one program with a web page, and it uses four other tools on the same server.
 
-## Persistence
+| Part | What it does |
+|---|---|
+| **HostForge** | The dashboard, the API, and all decisions |
+| **Railpack** | Looks at your code and works out how to build it |
+| **BuildKit** | Builds the image |
+| **Docker** | Runs your apps and databases |
+| **Caddy** | Receives visitors, handles HTTPS, and sends them to the right app |
 
-SQLite stores projects, environments, services, service-environment bindings, deployments, containers, domains, encrypted environment variables, platform events, host samples, service metrics, and request/deployment observability.
+## From a push to a live app
 
-## Deployment pipeline
+1. GitHub tells HostForge about the push.
+2. HostForge gets the code. Railpack works out how to build it, and BuildKit builds the image.
+3. Docker starts the new version beside the one that runs now.
+4. When the new version is healthy, Caddy sends visitors to it.
 
-1. Resolve the service, environment binding, repository, branch, exact requested commit, and encrypted variable scope.
-2. Clone/update the repository and check out the immutable commit.
-3. Build from the validated service root directory.
-4. Run Railpack planning with service command overrides and redacted variable placeholders.
-5. Build through the digest-pinned Railpack BuildKit frontend; values enter BuildKit through temporary `0600` secret files.
-6. Start a candidate Docker container on a loopback host port and inject runtime variables.
-7. Pass the configured HTTP health check.
-8. Make the candidate the active release of the service in that environment. A background loop then switches Caddy to it.
-9. Remove the old container only after Caddy has stopped routing to it.
+[Deployments](/docs/deployments-and-cutover) has the details.
+
+## Where things are
+
+- HostForge keeps its data in one SQLite file, `/var/lib/hostforge/hostforge.db`. It holds your projects, settings, history, and variables.
+- Variables, database passwords and keys are encrypted in it. The key is in `/etc/hostforge/hostforge.env`.
+- Apps listen only inside the server. Visitors always come through Caddy.
+- The data of each database is in its own Docker volume.
+
+## If HostForge stops
+
+Your apps and databases keep running, and Caddy keeps sending visitors to them. You cannot deploy or change anything until HostForge runs again. After a reboot, everything starts by itself.

@@ -11,10 +11,10 @@ import (
 // TestNoRetiredTermsInPublicFacingDocs guards ADR-0002 §24.7: documentation
 // and marketing copy must not describe retired functionality. It checks only
 // the files a prospective user or crawler actually reads — README.md and the
-// public site — not docs/, which legitimately keeps historical documents
-// (docs/v2-migration-baseline.md, docs/operator-validation-phase1.md) that
-// describe what HostForge used to be. Add a term here only after confirming
-// it is genuinely gone from the product, not merely from these two files.
+// public site — not docs/, which legitimately keeps historical documents, such
+// as the architecture decisions, that describe what HostForge used to be. Add
+// a term here only after confirming it is genuinely gone from the product, not
+// merely from these two files.
 func TestNoRetiredTermsInPublicFacingDocs(t *testing.T) {
 	retiredTerms := []string{"nixpacks", "cmd/cli"}
 

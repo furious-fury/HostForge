@@ -573,7 +573,6 @@ For every engine:
 ## Documentation updates required during implementation
 
 - Update `docs/api-v2.md` with database and backup endpoints.
-- Replace the planned database shell in `docs/service-types-roadmap.md`.
 - Add database storage and backup variables to `docs/operator-guide.md`.
 - Add migration, image-pull, backup, restore-drill, and rollback steps to `docs/vps-update.md`.
 - Add database lifecycle checks to `docs/v2-staging-acceptance.md`.

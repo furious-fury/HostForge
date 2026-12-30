@@ -1296,7 +1296,7 @@ The surrounding material still describes the retired pipeline:
 | `site/index.html` (3 meta tags) | "Git → Nixpacks → Docker" | Railpack only |
 | `site/scripts/build-llms.ts` | same string, feeds `llms.txt` | Railpack only |
 | `README.md` | "Railpack/BuildKit is feature-gated pending validation" | Required at startup |
-| `docs/v2-migration-baseline.md` | `internal/nixpacks` as current | Historical snapshot — acceptable if the status line says so |
+| `docs/v2-migration-baseline.md` | `internal/nixpacks` as current | Deleted in December 2026. It is in the Git history |
 
 Fix all of these in Phase 0. The first two are the first thing anyone evaluating the project reads, and the third actively misinforms AI crawlers.
 

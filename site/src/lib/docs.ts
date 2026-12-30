@@ -46,11 +46,8 @@ export function loadAllDocs(): LoadedDoc[] {
   for (const raw of Object.values(rawModules)) {
     out.push(parseDocFile(raw));
   }
-  out.sort((a, b) => {
-    const g = a.meta.group.localeCompare(b.meta.group);
-    if (g !== 0) return g;
-    return a.meta.order - b.meta.order;
-  });
+  // The groups follow the order of their pages, so the first steps come first.
+  out.sort((a, b) => a.meta.order - b.meta.order);
   return out;
 }
 

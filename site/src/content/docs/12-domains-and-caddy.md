@@ -1,39 +1,42 @@
 ---
-title: Domains and Caddy
-description: Service-targeted domains, DNS ownership, and safe route synchronization.
+title: Domains
+description: The free address of an app, your own domain, and certificates.
 slug: domains-and-caddy
 group: Concepts
 order: 12
 ---
 
-A domain belongs to one **environment** of a project and leads to one **app**. Caddy routes it to that service-environment binding's explicit `active_deployment_id`; HostForge never chooses a release by an unrelated global “latest success.”
+Every app gets an address with its first deploy. You can add your own domains beside it.
 
-Create, edit, and remove domains in the UI or v2 management API. HostForge validates the hostname, stores certificate observations, and reports Caddy synchronization outcomes. Operators still own registrar DNS and must point the hostname at the server.
+## The free address
 
-## Addresses without a domain
+Without your own domain, an app gets a name with the IP address of the server in it, such as `web-shop.198-51-100-7.sslip.io`. That is the app `web` in the project `shop`. Staging adds `-staging` to the first part. The address stays the same across deploys.
 
-A deployed service gets an address even when no platform domain is registered: `<service>-<project>.<server IP>.sslip.io`, for example `web-shop.198-51-100-7.sslip.io`. Staging adds `-staging` to the first part. The address stays the same across deploys.
+[sslip.io](https://sslip.io) is a public service that turns such a name into the IP address. Know its limits:
 
-[sslip.io](https://sslip.io) is a public DNS service that answers with the IP address written in the name. Know its limits:
+- **HTTPS can be late.** Everyone who uses sslip.io shares one limit for certificates. Until yours arrives, the app opens over plain HTTP, so do not send passwords over it. HostForge switches to HTTPS by itself.
+- **It can stop.** If sslip.io does not answer, these addresses do not work. Your apps keep running.
+- **Cookies can leak.** An app that sets a cookie for all of `.sslip.io` shares it with every other site there.
 
-- **Certificates can be late.** Everyone who uses sslip.io shares one Let's Encrypt limit. Until a certificate arrives, the app opens over plain HTTP. Do not send passwords over it. HostForge switches to HTTPS and redirects HTTP by itself.
-- **It is a dependency.** If sslip.io stops answering, these addresses stop working. Your apps keep running.
-- **Cookies can leak.** An app that sets a cookie for all of `.sslip.io` shares it with every other sslip.io site.
-- **TCP port 80 must be open** for the plain HTTP fallback. The installer opens it. On a server installed before this feature, run `sudo ufw allow 80/tcp`.
+To avoid all three, set your own domain for the whole server in [Settings > Address](/docs/settings#address). Your apps then get names under it.
 
-Set your own domain in Settings > Address to avoid all four. HostForge then renames the addresses to sit under your domain, and the sslip.io links stop working.
+## Add a domain to an app
 
-The IP comes from `HOSTFORGE_DNS_SERVER_IPV4`, or from `HOSTFORGE_BOOTSTRAP_PUBLIC_IP`, which the installer sets. A private address gives no sslip.io names.
+1. Open the app and choose the **Domains** tab.
+2. Choose **Add domain** and write the name, such as `shop.example.com`.
+3. Create the DNS record that the page shows, where you manage the domain.
+4. Choose **Check again** on the page until the record points here.
 
-## Caddy configuration
+Caddy then gets the certificate by itself. That usually takes a minute after the DNS record works.
 
-HostForge writes a generated Caddy fragment and validates the root configuration before reload. Important settings include:
+## When a domain does not work
 
-- `HOSTFORGE_CADDY_ROOT_CONFIG`
-- `HOSTFORGE_CADDY_GENERATED_PATH`
-- `HOSTFORGE_CADDY_CONTROL_PLANE_PATH`
-- `HOSTFORGE_CADDY_BIN`
-- `HOSTFORGE_SYNC_CADDY`
-- `HOSTFORGE_DOMAIN_SYNC_AFTER_MUTATE`
+The **Domains** page in the menu lists every address on the server, with the broken ones first.
 
-The Health page checks Docker, Caddy and the webhook address, and says how to fix what fails. It cannot restart Docker or Caddy.
+| Problem | What to do |
+|---|---|
+| The record points elsewhere | Change it to the IP address that the page shows. DNS can take a few hours |
+| No certificate | Check the DNS record, and that the firewall allows ports 80 and 443 |
+| The web server did not accept the name | Correct the name. Your other addresses still work |
+
+HostForge writes the settings of Caddy itself and checks them first, so one wrong domain does not break the others. If somebody changed or deleted that file, **Sync routes** on the **Health** page writes it again.

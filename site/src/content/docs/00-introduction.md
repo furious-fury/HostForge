@@ -1,24 +1,33 @@
 ---
 title: Introduction
-description: What HostForge is, and what projects, services, deployments and domains are.
+description: What HostForge is, and the few words you need to know.
 slug: introduction
 group: Getting Started
 order: 1
 ---
 
-HostForge is a private, self-hosted platform for one Linux server: **GitHub App -> Railpack/BuildKit -> Docker -> Caddy**. You use it in the browser, or through its API. It keeps its own data in one SQLite file.
+HostForge turns one Linux server into a place for your apps and databases. Connect a GitHub repository, and HostForge builds it, runs it, and gives it an address with HTTPS. You use it in the browser.
 
-## Resource model
+## Is it for you?
 
-- A **project** groups related services and has a production and a staging environment. The API and older settings call it an `application`.
-- A **service** is an app or a database. An app has a GitHub repository, plus its build, port and health settings.
-- A **service-environment binding** selects the branch, automatic deployment behavior, desired runtime state, and active release.
-- A **deployment** is an immutable build/run attempt for one service environment.
-- A **domain** sends one hostname to an app in one environment.
+It fits when you have one server, your code is on GitHub, and you want deploys on push without a monthly bill for each app.
 
-## Repository surfaces
+It does not do these things today:
 
-- **`hostforge-server`** (`cmd/server`) serves the REST API, browser UI, GitHub webhooks, live logs, metrics, and system diagnostics.
-- **Web UI** (`web/`) is the dashboard: the setup, projects, databases, domains, deployments, backups, monitoring and settings.
+- It runs on one server, not on a group of servers.
+- It has one owner. There are no accounts for a team.
+- It gets code from GitHub only.
 
-Private repositories use GitHub App installation tokens only. PAT and SSH credential management are not supported.
+## The words
+
+- A **project** groups things that belong together, such as a website and its database.
+- Each project has two **environments**: production and staging. Each one has its own running copy, variables and addresses.
+- A **service** is an app or a database in a project.
+- A **deployment** is one try to build and start a version of an app.
+- A **domain** is an address that leads to an app.
+
+The API and a few settings use an older word, `application`. It means a project.
+
+## Next
+
+Follow [Installation](/docs/installation), then [Quickstart](/docs/quickstart).
