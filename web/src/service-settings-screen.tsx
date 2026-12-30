@@ -4,6 +4,7 @@ import { Link, useNavigate } from "react-router-dom"
 
 import { api, queryKeys, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
 import { BuildFields } from "@/build-fields"
+import { ComposeProblems, publicPart, useCompose } from "@/compose-parts"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Facts } from "@/components/facts"
@@ -38,7 +39,7 @@ function Settings({ project, place, environment, service, row }: Omit<ServicePag
     <>
       {row && savedAfter !== undefined && savedAfter === row.lastDeployment?.id && <DeployToUse row={row} what="settings" />}
       <Branch key={place.environmentID} service={service} environment={environment} environmentID={place.environmentID} binding={binding} onSaved={saved} />
-      <BuildAndRun service={service} onSaved={saved} />
+      <BuildAndRun service={service} branch={binding?.branch ?? ""} onSaved={saved} />
       <ServiceStorage service={service} environment={environment} environmentID={place.environmentID} onSaved={saved} />
       <Databases project={project} place={place} environment={environment} />
       <DeleteService service={service} projectID={place.projectID} environments={project.environments.map(({ name }) => name)} />
@@ -95,16 +96,32 @@ function Branch({ service, environment, environmentID, binding, onSaved }: { ser
 
 type AppText = BuildText & { name: string }
 
-function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () => void }) {
+function BuildAndRun({ service, branch, onSaved }: { service: ServiceDTO; branch: string; onSaved: () => void }) {
   const toast = useToast()
   const refresh = useRefreshServices()
   const [draft, setDraft] = useState<Partial<AppText>>({})
-  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value.trim() !== String(service[key as keyof AppText])))
-  const value = (key: keyof AppText) => draft[key] ?? String(service[key])
+  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value.trim() !== String(service[key as keyof AppText] ?? "")))
+  const value = (key: keyof AppText) => draft[key] ?? String(service[key] ?? "")
   const text = Object.fromEntries(Object.keys(newBuild).map((key) => [key, value(key as keyof BuildText)])) as BuildText
   const errors = buildErrors(text)
   // An old app can have a path without a slash. It must not block other changes.
   if (!("health_check_path" in changes)) delete errors.health_check_path
+  const usesCompose = text.runtime === "compose"
+  const file = useCompose(usesCompose && branch ? { repoURL: service.repo_url, installationID: service.github_installation_id, branch, folder: text.root_directory } : undefined)
+  const { compose } = file
+  // Until the file is there, the saved part is the only one to show.
+  const parts = compose?.parts.length ? compose.parts.map(({ name }) => name) : [text.public_part].filter(Boolean)
+  const shownPart = compose?.parts.length && !text.public_part ? publicPart(compose, "").name : text.public_part
+  const runtimeError = !usesCompose ? undefined
+    : file.isError ? "GitHub did not send the Compose file. Reload the page to try again."
+      : compose && !compose.file ? `${branch} has no Compose file in this folder.`
+        : compose?.parts.length && !parts.includes(shownPart) ? `${compose.file} has no part ${shownPart}. Choose another one.` : undefined
+  const change = (next: Partial<AppText>) => setDraft({
+    ...draft,
+    ...next,
+    // The port belongs to the part.
+    ...(next.public_part && compose && { internal_port: String(publicPart(compose, next.public_part).port ?? value("internal_port")) }),
+  })
   const nameError = value("name").trim() ? undefined : "The app needs a name."
   const save = useMutation({
     mutationFn: () => {
@@ -128,8 +145,9 @@ function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () =>
           <Field label="Name" error={nameError}>
             {(control) => <Input {...control} value={value("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} autoCapitalize="none" autoComplete="off" spellCheck={false} />}
           </Field>
-          <BuildFields text={text} errors={errors} onChange={(change) => setDraft({ ...draft, ...change })} />
+          <BuildFields text={{ ...text, public_part: shownPart }} errors={errors} parts={parts} runtimeError={runtimeError} onChange={change} />
         </div>
+        {compose && compose.problems.length > 0 && <div className="px-3.5 pb-3.5"><ComposeProblems compose={compose} busy={file.isFetching} onCheck={() => void file.refetch()} /></div>}
         <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!nameError && !Object.keys(errors).length} error={saveError(save.error)} onReset={() => { save.reset(); setDraft({}) }} />
       </form>
     </Tray>

@@ -85,13 +85,15 @@ export function RemoveFolder({ folder, onSaved }: { folder: StorageFolderDTO; on
     },
     onError: (error) => toast(`Could not remove ${folder.path}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
   })
+  // The volume of a Compose file has a name instead of a path.
+  const isVolume = !folder.path.startsWith("/")
   const places = folder.volumes.map((volume) => volume.environment_name).join(" and ")
   return (
     <ConfirmationAction
       destructive
       title={`Remove ${folder.path} from ${folder.service_name}?`}
-      description={places ? `The next deploy starts without this folder and deletes its files in ${places}. Nobody can get them back.` : "The app has not used this folder yet, so no files are lost."}
-      confirmLabel="Remove folder"
+      description={places ? isVolume ? `The next deploy deletes its files in ${places}. Nobody can get them back. If the Compose file still has this volume, it starts empty.` : `The next deploy starts without this folder and deletes its files in ${places}. Nobody can get them back.` : "The app has not used this folder yet, so no files are lost."}
+      confirmLabel={isVolume ? "Remove volume" : "Remove folder"}
       confirmationText={places ? folder.path : undefined}
       onConfirm={() => remove.mutate()}
       trigger={<Button variant="ghost" size="icon" title="Remove" aria-label={`Remove ${folder.path} from ${folder.service_name}`} disabled={remove.isPending}><TrashIcon /></Button>}

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 
 import { api, type DeploymentDTO, queryKeys, type ServiceDTO, type ServiceEnvironmentStateDTO } from "@/api"
+import { PartsTray } from "@/compose-parts"
 import { Alert } from "@/components/alert"
 import { Meter } from "@/components/blocks"
 import { DataTable } from "@/components/data-table"
@@ -48,12 +49,13 @@ function ServiceOverview({ service, row, state, latest }: ServicePageData) {
       ))}
       {latest.filter(isRunning).map((deployment) => <RunningDeployment key={deployment.id} deployment={deployment} />)}
       {row.liveDeploymentID && <PublicAddress row={row} status={state?.public_url_status} />}
+      {state?.current_container?.parts && <PartsTray row={row} parts={state.current_container.parts} />}
 
       <Tray title="Latest deployments" aside={<Link to={serviceTabPath(row, "deployments")} className={textLink}>View all</Link>}>
         <DataTable label="Latest deployments" columns={deploymentColumns} rows={latest} rowKey={({ id }) => id} />
       </Tray>
       <div className="grid gap-4 xl:grid-cols-2">
-        <UseNow row={row} />
+        <UseNow row={row} runs={row.state === "running" || Boolean(state?.current_container?.parts?.some(({ runtime }) => runtime?.state === "running"))} />
         <Source service={service} row={row} state={state} />
       </div>
     </>
@@ -92,15 +94,16 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
   return <Alert tone="warning" title="No public address" action={button("Add a domain", domains)}>Only apps on this server can reach this one.</Alert>
 }
 
-function UseNow({ row }: { row: ServiceRow }) {
-  const metrics = useQuery({ queryKey: queryKeys.serviceMetrics(row.serviceID, row.environmentID, 1), queryFn: ({ signal }) => api.serviceMetrics(row.serviceID, row.environmentID, 1, signal), refetchInterval: 10_000, enabled: row.state === "running" })
+/** An app with a part that is down can still have other parts that run. */
+function UseNow({ row, runs }: { row: ServiceRow; runs: boolean }) {
+  const metrics = useQuery({ queryKey: queryKeys.serviceMetrics(row.serviceID, row.environmentID, 1), queryFn: ({ signal }) => api.serviceMetrics(row.serviceID, row.environmentID, 1, signal), refetchInterval: 10_000, enabled: runs })
   const host = useQuery({ queryKey: queryKeys.hostSnapshot, queryFn: ({ signal }) => api.hostSnapshot(signal), refetchInterval: 5_000 })
   const sample = metrics.data?.sample ?? metrics.data?.samples.at(-1)
   const serverMemory = host.data?.sample?.mem.total_bytes
 
   return (
     <Tray title="Use now" aside={<Link to={serviceTabPath(row, "metrics")} className={textLink}>History</Link>}>
-      {row.state !== "running"
+      {!runs
         ? <EmptyState>The app does not run, so it uses nothing.</EmptyState>
         : metrics.isPending
           ? <LoadingRows label="Loading CPU and memory" rows={1} />

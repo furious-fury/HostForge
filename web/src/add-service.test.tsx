@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type DeploymentDTO, type GitHubInstallationDTO, type ServiceDTO, type SettingsDTO } from "@/api"
+import { api, APIError, type DeploymentDTO, type ComposeDTO, type GitHubInstallationDTO, type ServiceDTO, type SettingsDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -16,9 +16,10 @@ const service = (name: string) => ({ id: name, application_id: "shop", service_t
 const deployment = { id: "first", status: "QUEUED", service_id: "store", environment_id: "staging", ...times } as DeploymentDTO
 const acme: GitHubInstallationDTO = { installation_id: 7, account_login: "acme", account_type: "Organization", repo_selection: "all", suspended: false }
 
-type Setup = { configured?: boolean; installations?: GitHubInstallationDTO[]; services?: ServiceDTO[] }
+type Setup = { configured?: boolean; installations?: GitHubInstallationDTO[]; services?: ServiceDTO[]; compose?: Partial<ComposeDTO> }
 
-function mockServer({ configured = true, installations = [acme], services = [] }: Setup = {}) {
+function mockServer({ configured = true, installations = [acme], services = [], compose = {} }: Setup = {}) {
+  vi.spyOn(api, "compose").mockResolvedValue({ compose: { file: "", parts: [], public_part: "", needs: [], problems: [], ...compose } })
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services, service_bindings: {}, database_instances: {} })
   vi.spyOn(api, "service").mockImplementation(async (id) => ({ service: service(id), bindings: [], environment_states: [] }))
@@ -114,6 +115,70 @@ describe("GitHub", () => {
   })
 })
 
+const part = (name: string, image = "", more = {}) => ({ name, image, keeps: [], ports: [], ends: false, ...more })
+const shop: Partial<ComposeDTO> = { file: "docker-compose.yml", parts: [part("db", "postgres:17", { keeps: ["/var/lib/postgresql/data"] }), part("api", "", { ports: [9000] }), part("web", "", { ports: [4000], keeps: ["/uploads"] })], public_part: "web" }
+
+describe("an app with a Compose file", () => {
+  it("shows what will run, and deploys the chosen part", async () => {
+    const { create } = mockServer({ compose: shop })
+    const user = open()
+    await chooseStore(user)
+    expect(await screen.findByRole("combobox", { name: "Run it with" })).toHaveTextContent("Docker Compose")
+    const tray = screen.getByRole("region", { name: "What will run" })
+    expect(tray).toHaveTextContent("3 parts")
+    expect(within(tray).getAllByRole("row").map((row) => row.textContent)).toEqual(["PartComes fromFiles to keep", expect.stringContaining("postgres:17"), expect.stringMatching(/^api.*Your code.*None$/), expect.stringMatching(/^web.*Your code.*\/uploads$/)])
+    expect(tray).toHaveTextContent("HostForge does not back up db.")
+    const port = within(tray).getByRole("textbox", { name: "Port" })
+    expect(port).toHaveValue("4000")
+    await user.clear(port)
+    expect(port).toHaveValue("")
+
+    await pick(user, "Which part gets the address?", "api")
+    expect(within(tray).getByRole("textbox", { name: "Port" })).toHaveValue("9000")
+    await user.click(screen.getByRole("button", { name: "Deploy to Staging" }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith("shop", expect.objectContaining({ runtime: "compose", public_part: "api", internal_port: 9000 })))
+  })
+
+  it("can still use a normal build", async () => {
+    const { create } = mockServer({ compose: shop })
+    const user = open()
+    await chooseStore(user)
+    await pick(user, "Run it with", "A normal build")
+    expect(screen.queryByRole("region", { name: "What will run" })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Deploy to Staging" }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith("shop", expect.objectContaining({ runtime: "auto", public_part: "", internal_port: 3000 })))
+  })
+
+  it("does not use a file that only has a database", async () => {
+    mockServer({ compose: { ...shop, parts: shop.parts!.slice(0, 1), public_part: "db" } })
+    const user = open()
+    await chooseStore(user)
+    expect(await screen.findByRole("combobox", { name: "Run it with" })).toHaveTextContent("A normal build")
+  })
+
+  it("names the lines to change in a file that is not safe, and checks it again", async () => {
+    mockServer({ compose: { file: "compose.yaml", problems: [{ line: 4, part: "web", message: "HostForge does not run a part with full control of the server." }] } })
+    const user = open()
+    await chooseStore(user)
+    await pick(user, "Run it with", "Docker Compose")
+    expect(screen.getByRole("alert")).toHaveTextContent("HostForge cannot run compose.yamlLine 4, web: HostForge does not run a part")
+    expect(screen.getByRole("button", { name: "Deploy to Staging" })).toBeDisabled()
+    vi.mocked(api.compose).mockResolvedValue({ compose: { ...shop, needs: [], problems: [] } as ComposeDTO })
+    await user.click(screen.getByRole("button", { name: "Check again" }))
+    expect(await screen.findByRole("region", { name: "What will run" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Deploy to Staging" })).toBeEnabled()
+  })
+
+  it("asks for the variables that the file needs, until you add them", async () => {
+    mockServer({ compose: { ...shop, needs: ["SECRET"] } })
+    const user = open()
+    await chooseStore(user)
+    expect(await screen.findByRole("alert")).toHaveTextContent("The file needs a variableAdd SECRET below.")
+    await user.type(screen.getByRole("textbox", { name: "Lines" }), "SECRET=x")
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument()
+  })
+})
+
 describe("the first deploy", () => {
   it("needs only a repository, saves the variables first and opens the deployment", async () => {
     const { create, variable, deploy } = mockServer()
@@ -129,7 +194,7 @@ describe("the first deploy", () => {
     await user.click(screen.getByRole("button", { name: "Deploy to Staging" }))
 
     await waitFor(() => expect(address()).toBe("/projects/shop/staging/store/deployments/first"))
-    expect(create).toHaveBeenCalledWith("shop", { name: "store", repo_url: "https://github.com/acme/store.git", github_installation_id: 7, environment_id: "staging", branch: "main", auto_deploy: true, root_directory: "", runtime: "auto", internal_port: 3000, install_cmd: "", build_cmd: "", start_cmd: "", health_check_path: "/" })
+    expect(create).toHaveBeenCalledWith("shop", { name: "store", repo_url: "https://github.com/acme/store.git", github_installation_id: 7, environment_id: "staging", branch: "main", auto_deploy: true, root_directory: "", runtime: "auto", internal_port: 3000, install_cmd: "", build_cmd: "", start_cmd: "", health_check_path: "/", public_part: "" })
     expect(variable).toHaveBeenCalledWith("shop", "staging", { key: "API_KEY", value: "secret", service_id: "store" })
     expect(variable.mock.invocationCallOrder[0]).toBeLessThan(deploy.mock.invocationCallOrder[0])
     expect(deploy).toHaveBeenCalledWith("store", "staging")

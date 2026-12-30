@@ -22,7 +22,7 @@ const maxBufferedCharacters = 1_000_000
 /** A proxy without WebSockets can leave a connection open for minutes, without an answer. */
 const connectTimeout = 5_000
 
-export function useDeploymentLogStream(deploymentID: string, enabled: boolean, source: "build" | "container" = "build") {
+export function useDeploymentLogStream(deploymentID: string, enabled: boolean, source: "build" | "container" = "build", part = "") {
   const [text, setText] = useState("")
   const [connection, setConnection] = useState<ConnectionState>("idle")
   const [error, setError] = useState("")
@@ -48,7 +48,7 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
       if (stopped) return
       setConnection(attempts ? "reconnecting" : "connecting")
       const protocol = window.location.protocol === "https:" ? "wss:" : "ws:"
-      const params = new URLSearchParams({ source, format: "json", cursor: String(cursor.current) })
+      const params = new URLSearchParams({ source, format: "json", cursor: String(cursor.current), ...(part && { part }) })
       socket = new WebSocket(`${protocol}//${window.location.host}/api/deployments/${encodeURIComponent(deploymentID)}/logs/live?${params}`)
       connectTimer = window.setTimeout(() => socket?.close(), connectTimeout)
       socket.onopen = () => {
@@ -113,7 +113,7 @@ export function useDeploymentLogStream(deploymentID: string, enabled: boolean, s
       window.clearTimeout(connectTimer)
       socket?.close()
     }
-  }, [deploymentID, enabled, source])
+  }, [deploymentID, enabled, source, part])
 
   const state = enabled ? connection : "idle"
   /** One line that says if new text can come. */

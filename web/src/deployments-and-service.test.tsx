@@ -23,13 +23,13 @@ const deployment = (id: string, status: DeploymentDTO["status"], minutes: number
 const live = deployment("live", "SUCCESS", 120, { is_active: true, public_url: "https://shop.example.com" })
 const old = deployment("old", "SUCCESS", 500)
 
-type Setup = { deployments?: DeploymentDTO[]; steps?: Array<Partial<DeploymentStepDTO>>; log?: string; state?: Partial<ServiceEnvironmentStateDTO>; stagingBranch?: string }
+type Setup = { container?: object; deployments?: DeploymentDTO[]; steps?: Array<Partial<DeploymentStepDTO>>; log?: string; state?: Partial<ServiceEnvironmentStateDTO>; stagingBranch?: string }
 
-function mockServer({ deployments = [live, old], steps = [], log = "", state = {}, stagingBranch = "" }: Setup = {}) {
+function mockServer({ deployments = [live, old], steps = [], log = "", state = {}, stagingBranch = "", container: more = {} }: Setup = {}) {
   const binding = (environmentID: string, branch: string, active: string) => ({ service_id: "web", environment_id: environmentID, branch, auto_deploy: true, active_deployment_id: active, desired_state: "running" as const, ...times })
   const production = { ...binding("production", "main", "live"), ...state }
   const bindings = [production, binding("staging", stagingBranch, "")]
-  const container = { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "", runtime: { state: "running" as const, restarts: 0 } }
+  const container = { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "", runtime: { state: "running" as const, restarts: 0 }, ...more }
 
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: { web: bindings }, database_instances: {} })
@@ -166,6 +166,20 @@ describe("service", () => {
     const alert = await screen.findByRole("alert")
     expect(alert).toHaveTextContent(text)
     expect(within(alert).getByRole("link", { name: button })).toHaveAttribute("href", href)
+  })
+
+  it("shows each part of an app, and names the one that is down", async () => {
+    const runtime = { state: "crashing" as const, restarts: 2, exit_code: 3 }
+    mockServer({ container: { runtime, part_down: "worker", parts: [{ name: "web", public: true, status: "RUNNING", runtime: { state: "running", restarts: 0 } }, { name: "migrate", public: false, status: "FINISHED" }, { name: "worker", public: false, status: "RUNNING", runtime }] } })
+    open(servicePage)
+    const tray = await screen.findByRole("region", { name: "Parts" })
+    expect(tray).toHaveTextContent("1 of 2 running")
+    const [, web, migrate, worker] = within(tray).getAllByRole("row")
+    expect(within(web).getByRole("link", { name: /shop\.example\.com/ })).toHaveAttribute("href", "https://shop.example.com")
+    expect(migrate).toHaveTextContent(/Private.*Finished/)
+    expect(worker).toHaveTextContent(/Private.*Crashing/)
+    expect(within(worker).getByRole("link", { name: "Log of worker" })).toHaveAttribute("href", `${servicePage}/logs?part=worker`)
+    expect(screen.getByRole("alert")).toHaveTextContent("The part worker does not run. It ended with exit code 3.")
   })
 
   it("asks for no HTTPS on an address that only opens on this computer", async () => {
@@ -352,6 +366,19 @@ describe("logs", () => {
 
     act(() => LogSocket.last?.onclose?.())
     expect(screen.getByText("Connection lost. Trying again.")).toBeInTheDocument()
+  })
+
+  it("shows all parts of an app, or one of them", async () => {
+    mockServer({ container: { parts: ["web", "worker"].map((name) => ({ name, public: name === "web", status: "RUNNING" })) } })
+    const user = userEvent.setup()
+    open(`${servicePage}/logs`)
+    const picker = await screen.findByRole("combobox", { name: "Part" })
+    expect(picker).toHaveTextContent("All parts")
+    expect(LogSocket.last?.url).not.toContain("part=")
+    await user.click(picker)
+    await user.click(await screen.findByRole("option", { name: "worker" }))
+    expect(address()).toBe(`${servicePage}/logs?part=worker`)
+    expect(LogSocket.last?.url).toContain("part=worker")
   })
 
   it("says that a stopped app has nothing to follow", async () => {

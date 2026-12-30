@@ -23,7 +23,7 @@ export function StorageScreen() {
   const [text, setText] = useState("")
   const [adding, setAdding] = useState(false)
 
-  const apps = projects.flatMap(({ application, services }) => services.filter((service) => service.service_type === "application").map(({ id, name }) => ({ id, name, project: application.name })))
+  const apps = projects.flatMap(({ application, services }) => services.filter((service) => service.service_type === "application" && service.runtime !== "compose").map(({ id, name }) => ({ id, name, project: application.name })))
   const all = query.data?.folders ?? []
   const words = text.trim().toLowerCase()
   const shown = all.filter((folder) => `${folder.path} ${folder.service_name} ${folder.application_name}`.toLowerCase().includes(words))

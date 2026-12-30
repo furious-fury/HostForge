@@ -46,6 +46,7 @@ const service: ServiceDTO = {
   github_installation_id: 42,
   root_directory: "",
   runtime: "auto",
+  public_part: "",
   install_cmd: "",
   build_cmd: "",
   start_cmd: "",
