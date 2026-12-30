@@ -88,7 +88,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 10, 12 to 20 and 26 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
+Screens 4 to 20 and 26 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -247,11 +247,11 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 
 **Must have**
 - Engine: PostgreSQL, MySQL, MariaDB, MongoDB, Redis or Valkey. Then the version.
-- Name, and which environments get one.
-- CPU and memory limits, with the server's limit shown.
+- Name, filled in from the engine, and which environments get one. It starts with the environment you came from.
+- CPU and memory limits, with what the server has left. A custom size has two sliders with fixed steps.
 - No form to connect an app. The database page has the internal URL to copy.
 - No public address by itself. People turn on outside access later.
-- Daily backups, if backup storage is set up.
+- Daily backups, on by default if backup storage is set up.
 - A review with the total CPU, memory and storage it will use.
 - Progress after creating. It continues if you leave the page.
 

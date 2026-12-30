@@ -28,6 +28,12 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- **"Add a database" is shorter.** It starts with one environment and a name,
+  and no longer asks which apps to connect: the database page has a URL that
+  works in every app. A custom size has sliders that stop at what the server
+  has left. Daily backups start on when there is backup storage.
+- **The pages that add a project or a service sit in the middle** of a wide
+  screen.
 - **Deleting a database frees its space at once.** Before, the data stayed for
   seven days. Now the dialog shows the space you get back and the apps that use
   the database, and offers a last backup. If that backup fails, nothing is

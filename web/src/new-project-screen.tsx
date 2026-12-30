@@ -32,10 +32,10 @@ export function NewProjectScreen() {
   }
 
   return (
-    <Page>
+    <Page narrow>
       <PageHeader title="New project" />
       {create.isError && <Alert title="The project was not created">{errorText(create.error)}</Alert>}
-      <Tray title="Details" className="w-full max-w-3xl">
+      <Tray title="Details">
         <form onSubmit={submit} className="flex flex-col">
           <div className="flex flex-col gap-4 p-3.5">
             <Field label="Name" hint="The name of your product, such as Shop.">

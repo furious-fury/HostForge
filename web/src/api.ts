@@ -700,11 +700,10 @@ export const api = {
       version: string
       environment_ids: string[]
       resource_preset: DatabaseResourcePresetDTO["id"]
-	  custom_cpu_millis?: number
-	  custom_memory_bytes?: number
-	  backup_enabled?: boolean
-	  backup_destination_id?: string
-      connections: Array<{ service_id: string; variable_key: string; replace_existing?: boolean }>
+      custom_cpu_millis?: number
+      custom_memory_bytes?: number
+      backup_enabled?: boolean
+      backup_destination_id?: string
     },
   ) => apiRequest<{
     status: "queued"
