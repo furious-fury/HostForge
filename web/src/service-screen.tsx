@@ -83,7 +83,7 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
   if (row.url) return null
   if (status === "platform_domain_required") {
     return (
-      <Alert tone="warning" title="HostForge does not know this server's public IP address" action={button("Set up an address", "/onboarding")}>
+      <Alert tone="warning" title="HostForge does not know this server's public IP address" action={button("Set up an address", "/settings/address")}>
         The app runs, but nobody can open it. Set HOSTFORGE_DNS_SERVER_IPV4 on the server and restart HostForge to get a free sslip.io address, or use your own domain.
       </Alert>
     )

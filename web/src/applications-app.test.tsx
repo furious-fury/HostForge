@@ -63,7 +63,8 @@ function mockShellAPI() {
   vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: false, error_code: "unsupported_host", samples: [] })
   vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v0.8.0", checks: [{ id: "docker", label: "Docker daemon", status: "RUNNING" }] })
   vi.spyOn(api, "settings").mockRejectedValue(new Error("not asked here"))
-  vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { bootstrap_complete: false, bootstrap_enabled: false, bootstrap_expires_at: "", bootstrap_https_port: 443, bootstrap_public_ip: "", completed_at: "0001-01-01T00:00:00Z", github_app_complete: false, permanent_ingress_complete: false, platform_domain: "" } })
+  vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { bootstrap_complete: false, bootstrap_enabled: false, bootstrap_expires_at: "", bootstrap_https_port: 443, bootstrap_public_ip: "", completed_at: "0001-01-01T00:00:00Z", github_app_complete: false, permanent_ingress_complete: false, platform_domain: "", address: "", address_set: false, free_address: "", finished: false } })
+  vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [] })
   vi.spyOn(api, "githubInstallations").mockResolvedValue({ installations: [] })
   vi.spyOn(api, "service").mockResolvedValue({ service, bindings: [], environment_states: [] })
   vi.spyOn(api, "repositoryBranches").mockResolvedValue({ branches: ["main"], default_branch: "main" })
@@ -88,12 +89,13 @@ afterEach(() => {
 })
 
 describe("project shell with a newly created empty project", () => {
-  it("offers the first deploy, the menu and unfinished setup", async () => {
+  it("offers the next step of the setup, and the menu", async () => {
     mockShellAPI()
     renderApp("/")
 
-    expect(await screen.findByRole("link", { name: "Deploy your first app" })).toHaveAttribute("href", `/projects/${application.id}/services/new`)
-    expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/onboarding")
+    expect(await screen.findByText("Next: Choose an address")).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Setup" })).toHaveTextContent("0 of 3 done")
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute("href", "/setup")
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     const menu = screen.getByRole("navigation", { name: "Main" })
     expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Databases", "Domains", "Deployments", "Activity", "Observability", "Backups", "Health", "Settings"])

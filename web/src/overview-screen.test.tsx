@@ -43,7 +43,7 @@ function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_act
   vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: true, samples: [sample, sample] })
   vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v1", checks: [{ id: "caddy", label: "Caddy (HTTPS)", status: caddy }] })
   vi.spyOn(api, "settings").mockResolvedValue({ dns: { server_ipv4: "", detected_ipv4: "203.0.113.7" } } as SettingsDTO)
-  vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { bootstrap_complete: true } as Awaited<ReturnType<typeof api.onboarding>>["onboarding"] })
+  vi.spyOn(api, "onboarding").mockResolvedValue({ onboarding: { finished: true } as Awaited<ReturnType<typeof api.onboarding>>["onboarding"] })
 }
 
 function Address() {

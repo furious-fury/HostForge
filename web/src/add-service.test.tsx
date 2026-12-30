@@ -82,7 +82,7 @@ describe("GitHub", () => {
   it("asks to connect it first", async () => {
     mockServer({ configured: false, installations: [] })
     open()
-    expect(await screen.findByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/onboarding")
+    expect(await screen.findByRole("link", { name: "Connect GitHub" })).toHaveAttribute("href", "/setup")
   })
 
   it("asks for repositories, and finds them after a new check", async () => {

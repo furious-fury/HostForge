@@ -158,7 +158,7 @@ describe("service", () => {
 
   it.each([
     [{ public_url: "http://web.203-0-113-7.sslip.io" }, "The address has no HTTPS yet", "Use your own domain", "/settings/address"],
-    [{ public_url: undefined, public_url_status: "platform_domain_required" }, "does not know this server's public IP address", "Set up an address", "/onboarding"],
+    [{ public_url: undefined, public_url_status: "platform_domain_required" }, "does not know this server's public IP address", "Set up an address", "/settings/address"],
     [{ public_url: undefined, public_url_status: undefined }, "No public address", "Add a domain", `${servicePage}/domains`],
   ] as const)("says what to do about the address %o", async (state, text, button, href) => {
     mockServer({ state })
