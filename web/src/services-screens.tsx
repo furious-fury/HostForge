@@ -3,11 +3,7 @@ import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/rea
 import { api, APIError, queryKeys, type DatabaseEngineDTO, type DatabaseMetricDTO, type DatabaseResourcePresetDTO, type EnvironmentDTO, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom"
 import {
-  CalendarDotsIcon,
-  CodeIcon,
   DatabaseIcon,
-  DeployIcon,
-  GithubLogoIcon,
   GlobeIcon,
   HardDrivesIcon,
   TrashIcon,
@@ -25,7 +21,6 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { servicePath, type ServiceTab, serviceTabPath } from "@/lib/links"
-import { useToast } from "@/toast-provider"
 
 function initialCredentialStorageKey(serviceID: string) {
   return `hostforge:initial-database-credentials:${serviceID}`
@@ -66,119 +61,6 @@ function databaseCreationError(error: unknown, name: string) {
   if (error.code === "database_binding_variable_conflict") return "A selected app already uses this connection variable. Confirm replacement or choose another variable name."
   if (error.message && error.message !== error.code) return error.message
   return `The database could not be created: ${error.code.replaceAll("_", " ")}.`
-}
-
-class InitialServiceDeploymentError extends Error {
-  constructor(public service: ServiceDTO, public deploymentError: unknown) {
-    super("The service and branch were saved, but the first deployment could not be started.")
-    this.name = "InitialServiceDeploymentError"
-  }
-}
-
-export function AddService({ applicationID }: { applicationID: string }) {
-  const navigate = useNavigate()
-  const queryClient = useQueryClient()
-  const toast = useToast()
-  const [serviceType, setServiceType] = useState<"application" | "database" | null>(null)
-  const [installationName, setInstallationName] = useState("")
-  const [repositoryName, setRepositoryName] = useState("")
-  const [branch, setBranch] = useState("")
-  const [environmentName, setEnvironmentName] = useState("Production")
-  const [name, setName] = useState<string | null>(null)
-  const [rootDirectory, setRootDirectory] = useState("")
-  const [runtime, setRuntime] = useState("auto")
-  const [installCmd, setInstallCmd] = useState("")
-  const [buildCmd, setBuildCmd] = useState("")
-  const [startCmd, setStartCmd] = useState("")
-  const [internalPort, setInternalPort] = useState("3000")
-  const [healthPath, setHealthPath] = useState("/")
-  const [autoDeploy, setAutoDeploy] = useState(true)
-  const applicationQuery = useQuery({ queryKey: queryKeys.application(applicationID), queryFn: ({ signal }) => api.application(applicationID, signal) })
-  const installationsQuery = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal), enabled: serviceType === "application" })
-  const installations = installationsQuery.data?.installations.filter((item) => !item.suspended) || []
-  const installation = installations.find((item) => item.account_login === installationName) || installations[0]
-  const repositoriesQuery = useQuery({ queryKey: queryKeys.githubRepositories(installation?.installation_id || 0), queryFn: ({ signal }) => api.githubRepositories(installation.installation_id, signal), enabled: Boolean(installation) })
-  const repositories = repositoriesQuery.data?.repositories || []
-  const repository = repositories.find((item) => item.full_name === repositoryName) || repositories[0]
-  const branchesQuery = useQuery({ queryKey: queryKeys.repositoryBranches(repository?.clone_url || "", installation?.installation_id || 0), queryFn: ({ signal }) => api.repositoryBranches(repository.clone_url, installation.installation_id, signal), enabled: Boolean(repository && installation) })
-  const branches = branchesQuery.data?.branches || []
-  const selectedBranch = branches.includes(branch) ? branch : branchesQuery.data?.default_branch || repository?.default_branch || ""
-  const environments = applicationQuery.data?.environments || []
-  const environment = environments.find((item) => item.name === environmentName) || environments[0]
-  const applicationName = applicationQuery.data?.application.name || "project"
-  const repositoryServiceName = repository?.full_name.split("/").filter(Boolean).at(-1) || repository?.clone_url.split("/").filter(Boolean).at(-1)?.replace(/\.git$/i, "") || ""
-  const serviceName = name ?? repositoryServiceName
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      if (!installation || !repository || !environment || !selectedBranch) throw new Error("Select an installation, repository, environment, and branch.")
-      const result = await api.createService(applicationID, {
-        name: serviceName,
-        repo_url: repository.clone_url,
-        github_installation_id: installation.installation_id,
-        environment_id: environment.id,
-        branch: selectedBranch,
-        auto_deploy: autoDeploy,
-        root_directory: rootDirectory,
-        runtime,
-        install_cmd: installCmd,
-        build_cmd: buildCmd,
-        start_cmd: startCmd,
-        internal_port: Number(internalPort),
-        health_check_path: healthPath,
-      })
-      try {
-        const deployment = await api.deploy(result.service.id, environment.id)
-        return { service: result.service, deployment: deployment.deployment }
-      } catch (error) {
-        throw new InitialServiceDeploymentError(result.service, error)
-      }
-    },
-    onSuccess: async ({ deployment }) => {
-      await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) })
-      navigate("/deployments/" + deployment.id)
-    },
-    onError: async (error) => {
-      if (!(error instanceof InitialServiceDeploymentError)) return
-      await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) })
-      toast(`${error.message} ${serviceSourceError(error.deploymentError)}`, { tone: "warning", duration: 15000 })
-      navigate("/projects/" + applicationID + "/services/" + error.service.id)
-    },
-  })
-  if (applicationQuery.isPending || serviceType === "application" && installationsQuery.isPending) return <main className="mx-auto w-full max-w-5xl animate-pulse px-4 py-8 sm:px-6 lg:px-8"><div className="h-8 w-48 rounded bg-muted" /><div className="mt-8 h-64 rounded-xl border bg-card" /></main>
-  if (applicationQuery.isError || serviceType === "application" && installationsQuery.isError) return <main className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><GithubLogoIcon className="mx-auto text-muted-foreground" size={24} /><h1 className="mt-3 text-sm font-semibold">Service prerequisites could not be loaded</h1><p className="mt-1 text-xs text-muted-foreground">Check the server and GitHub App integration, then retry.</p><Button className="mt-4" variant="outline" onClick={() => { applicationQuery.refetch(); installationsQuery.refetch() }}>Retry</Button></section></main>
-  if (!environments.length) return <main className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><h1 className="text-sm font-semibold">No environment is available</h1><p className="mt-1 text-xs text-muted-foreground">This project needs an environment before a service can be configured.</p><Button asChild className="mt-4" variant="outline"><Link to={"/projects/" + applicationID + "/settings"}>Open project settings</Link></Button></section></main>
-  if (serviceType === "application" && !installations.length) return <main className="mx-auto w-full max-w-5xl px-4 py-16 sm:px-6 lg:px-8"><section className="rounded-xl border bg-card p-10 text-center"><GithubLogoIcon className="mx-auto text-muted-foreground" size={26} /><h1 className="mt-3 text-sm font-semibold">No active GitHub installation</h1><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-muted-foreground">Configure or restore a GitHub App installation, then synchronize it before adding a repository-backed service.</p><div className="mt-5 flex justify-center gap-2"><Button asChild><Link to="/onboarding">Configure GitHub App</Link></Button><Button variant="outline" onClick={() => installationsQuery.refetch()}>Check again</Button></div></section></main>
-  return <main className="mx-auto w-full max-w-5xl px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <div className="mb-8"><h1 className="text-3xl font-semibold tracking-[-0.035em]">Add service</h1><p className="mt-2 text-sm text-muted-foreground">{serviceType === "application" ? `Configure the app for ${applicationName}.` : serviceType === "database" ? `Configure a private database for ${applicationName}.` : `Choose what ${applicationName} needs.`}</p></div>
-    {!serviceType ? <ServiceTypeChooser onSelectApplication={() => setServiceType("application")} onSelectDatabase={() => setServiceType("database")} /> :
-    serviceType === "database" ? <DatabaseServiceWizard applicationID={applicationID} applicationName={applicationName} environments={environments} services={applicationQuery.data?.services || []} onBack={() => setServiceType(null)} /> :
-    <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); createMutation.mutate() }}>
-      <Panel title="GitHub source" subtitle="Choose exactly what HostForge should deploy for the first release"><div className="grid gap-5 p-6 sm:grid-cols-2"><Field label="Installation"><AppSelect options={installations.map((item) => item.account_login)} value={installation?.account_login || installationName} onValueChange={(value) => { setInstallationName(value); setRepositoryName(""); setBranch("") }} className="h-10 w-full bg-background text-xs" /></Field><Field label="Repository"><AppSelect searchable searchPlaceholder="Search repositories..." emptyMessage="No repository matches your search." options={repositories.map((item) => item.full_name)} value={repository?.full_name || repositoryName} onValueChange={(value) => { setRepositoryName(value); setBranch("") }} disabled={!installation || repositoriesQuery.isPending} className="h-10 w-full bg-background text-xs" /></Field><Field label="Environment"><AppSelect options={environments.map((item) => item.name)} value={environment?.name || environmentName} onValueChange={setEnvironmentName} className="h-10 w-full bg-background text-xs" /></Field><Field label="Branch"><AppSelect options={branches} value={selectedBranch} onValueChange={setBranch} disabled={!repository || branchesQuery.isPending} className="h-10 w-full bg-background text-xs" /></Field></div><div className="border-t px-6 py-3 text-xs" aria-live="polite">{repositoriesQuery.isPending ? <p className="text-muted-foreground">Loading repositories from GitHub...</p> : repositoriesQuery.isError ? <p role="alert" className="flex items-center justify-between gap-3 text-destructive"><span>Repositories could not be loaded for this installation.</span><Button type="button" size="sm" variant="outline" onClick={() => repositoriesQuery.refetch()}>Retry</Button></p> : !repositories.length ? <p className="text-muted-foreground">This installation does not expose any repositories. Update its repository access on GitHub.</p> : branchesQuery.isPending ? <p className="text-muted-foreground">Loading repository branches...</p> : branchesQuery.isError ? <p role="alert" className="flex items-center justify-between gap-3 text-destructive"><span>Branches could not be loaded for this repository.</span><Button type="button" size="sm" variant="outline" onClick={() => branchesQuery.refetch()}>Retry</Button></p> : !branches.length ? <p className="text-muted-foreground">No branches are available in this repository.</p> : <p className="text-muted-foreground">Ready to deploy <span className="font-mono font-semibold text-foreground">{selectedBranch}</span> to <span className="font-semibold text-foreground">{environment?.name}</span>.</p>}</div></Panel>
-      <Panel title="Build and runtime" subtitle="Railpack detects framework defaults during the first deployment"><div className="grid gap-5 p-6 sm:grid-cols-2"><Field label="Service name"><Input value={serviceName} onChange={(event) => setName(event.target.value)} placeholder="api" /></Field><Field label="Runtime"><AppSelect options={["auto", "bun"]} value={runtime} onValueChange={setRuntime} className="h-10 w-full bg-background text-xs" /></Field><Field label="Root directory"><Input value={rootDirectory} onChange={(event) => setRootDirectory(event.target.value)} placeholder="Repository root" /></Field><Field label="Internal port"><Input type="number" min="1" max="65535" value={internalPort} onChange={(event) => setInternalPort(event.target.value)} /></Field><Field label="Install command"><Input value={installCmd} onChange={(event) => setInstallCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Build command"><Input value={buildCmd} onChange={(event) => setBuildCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Start command"><Input value={startCmd} onChange={(event) => setStartCmd(event.target.value)} placeholder="Auto-detected" /></Field><Field label="Health-check path"><Input value={healthPath} onChange={(event) => setHealthPath(event.target.value)} placeholder="/" /><span className="mt-1.5 block text-[10px] leading-4 text-muted-foreground">Use `/` for zero-config framework apps. Set a dedicated endpoint only when the app provides one.</span></Field></div></Panel>
-      <Panel title="Release behavior" subtitle="The first deployment starts immediately after the service is created"><div className="p-6"><label className="flex items-center justify-between gap-5 rounded-lg border bg-muted/25 p-4"><span><span className="block text-xs font-semibold">Deploy future pushes automatically</span><span className="mt-1 block text-[11px] leading-5 text-muted-foreground">When enabled, pushes to {selectedBranch || "the selected branch"} will create new deployments for {environment?.name || "this environment"}.</span></span><Switch checked={autoDeploy} onCheckedChange={setAutoDeploy} aria-label="Deploy future pushes automatically" /></label><p className="mt-4 text-[11px] leading-5 text-muted-foreground">Railpack detects the app stack, build method, and runtime commands during the first deployment. You will be taken to live deployment details to watch detection and build progress.</p></div></Panel>
-      {createMutation.isError && !(createMutation.error instanceof InitialServiceDeploymentError) && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{serviceSourceError(createMutation.error)}</div>}
-      <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={() => setServiceType(null)}>Change service type</Button><Button type="button" variant="outline" onClick={() => navigate("/projects/" + applicationID)}>Cancel</Button><Button type="submit" disabled={!serviceName.trim() || !installation || !repository || !selectedBranch || createMutation.isPending}><DeployIcon />{createMutation.isPending ? "Creating and starting deployment..." : "Create and deploy"}</Button></div>
-    </form>
-    }
-  </main>
-}
-
-function ServiceTypeChooser({ onSelectApplication, onSelectDatabase }: { onSelectApplication: () => void; onSelectDatabase: () => void }) {
-  return <section className="grid gap-4 md:grid-cols-3">
-    <button type="button" onClick={onSelectApplication} className="group rounded-xl border bg-card p-6 text-left shadow-sm transition hover:border-primary hover:bg-muted/30 focus:outline-none focus:ring-3 focus:ring-ring/20">
-      <span className="grid size-11 place-items-center rounded-lg bg-primary text-primary-foreground"><CodeIcon size={21} /></span>
-      <h2 className="mt-5 text-sm font-semibold">App</h2>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">Frontend, backend, API, worker, or full-stack repository. Railpack detects the framework and build process.</p>
-      <span className="mt-5 inline-flex text-xs font-semibold group-hover:underline">Configure app</span>
-    </button>
-    <button type="button" onClick={onSelectDatabase} className="group rounded-xl border bg-card p-6 text-left shadow-sm transition hover:border-primary hover:bg-muted/30 focus:outline-none focus:ring-3 focus:ring-ring/20">
-      <span className="grid size-11 place-items-center rounded-lg bg-primary text-primary-foreground"><DatabaseIcon size={21} /></span>
-      <h2 className="mt-5 text-sm font-semibold">Database</h2>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">Persistent PostgreSQL, MySQL, MariaDB, MongoDB, Redis, or Valkey isolated by environment.</p>
-      <span className="mt-5 inline-flex text-xs font-semibold group-hover:underline">Configure database</span>
-    </button>
-    <PlannedServiceType icon={CalendarDotsIcon} title="Cron job" description="Run repository commands on a recurring schedule with execution history and logs." />
-  </section>
 }
 
 function formatMemory(bytes: number) {
@@ -234,7 +116,7 @@ function DatabaseWizardConnection({ applicationID, consumer, environmentIDs, var
   return <div className={`rounded-lg border bg-background p-4 ${conflict ? "border-amber-500/50" : ""}`}><label className="flex cursor-pointer items-center justify-between gap-4"><span><span className="block text-xs font-semibold">{consumer.name}</span><span className="mt-1 block font-mono text-[10px] text-muted-foreground">{normalizedKey}</span></span><Switch checked={selected} onCheckedChange={onToggle} aria-label={`Connect ${consumer.name}`} /></label>{selected && conflict && <label className="mt-3 flex items-start gap-3 border-t pt-3"><Switch checked={replaceExisting} onCheckedChange={onReplacementChange} aria-label={`Replace existing ${normalizedKey} for ${consumer.name}`} /><span className="text-[10px] leading-4 text-amber-700 dark:text-amber-400"><strong className="block">Existing variable conflict</strong>{normalizedKey} already exists in {conflictCount} selected environment scope{conflictCount === 1 ? "" : "s"}. Confirm that this managed database URL may replace that value for {consumer.name} at deployment time. The saved variable remains unchanged for other services.</span></label>}</div>
 }
 
-function DatabaseServiceWizard({ applicationID, applicationName, environments, services, onBack }: { applicationID: string; applicationName: string; environments: EnvironmentDTO[]; services: ServiceDTO[]; onBack: () => void }) {
+export function DatabaseServiceWizard({ applicationID, applicationName, environments, services, onBack }: { applicationID: string; applicationName: string; environments: EnvironmentDTO[]; services: ServiceDTO[]; onBack: () => void }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const catalogQuery = useQuery({ queryKey: queryKeys.databaseEngines, queryFn: ({ signal }) => api.databaseEngines(signal) })
@@ -332,15 +214,6 @@ function DatabaseServiceWizard({ applicationID, applicationName, environments, s
     {createMutation.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{databaseCreationError(createMutation.error, databaseName)}</div>}
     <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={onBack}>Change service type</Button><Button type="button" onClick={() => createMutation.mutate()} disabled={!databaseName.trim() || nameConflict || !selectedVersion || !selectedEnvironmentIDs.length || !preset || !customResourcesValid || backupEnabled && !backupDestination || conflictingServiceIDs.some((id) => consumerServiceIDs.includes(id) && !replacementServiceIDs.includes(id)) || createMutation.isPending}><DatabaseIcon />{createMutation.isPending ? "Queuing database..." : "Create database"}</Button></div>
   </div>
-}
-
-function PlannedServiceType({ icon: Icon, title, description }: { icon: React.ComponentType<{ size?: number }>; title: string; description: string }) {
-  return <article className="rounded-xl border border-dashed bg-muted/15 p-6">
-    <div className="flex items-start justify-between gap-3"><span className="grid size-11 place-items-center rounded-lg border bg-card text-muted-foreground"><Icon size={21} /></span><StatusBadge tone="neutral">Planned</StatusBadge></div>
-    <h2 className="mt-5 text-sm font-semibold">{title}</h2>
-    <p className="mt-2 text-xs leading-5 text-muted-foreground">{description}</p>
-    <p className="mt-5 text-[11px] font-medium text-muted-foreground">Setup wizard shell only; provisioning is not available yet.</p>
-  </article>
 }
 
 const DatabaseSettings = lazy(() => import("@/settings-screens").then((module) => ({ default: module.DatabaseSettings })))

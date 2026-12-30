@@ -4,16 +4,11 @@ import { Link, Navigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import type { ServiceTab } from "@/lib/links"
 
-const AddService = lazy(() => import("@/services-screens").then((module) => ({ default: module.AddService })))
 const ServiceOverview = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServiceOverview })))
 
 const oldTabs: Record<string, ServiceTab> = { deployments: "deployments", logs: "logs", metrics: "metrics", environment: "variables", domains: "domains", settings: "settings" }
 
 export function ServicesRouter({ path }: { path: string }) {
-  if (/^\/projects\/[^/]+\/services\/new\/?$/.test(path)) {
-    return <AddService applicationID={path.split("/")[2]} />
-  }
-
   // The tabs of an app from before the environment was in the address.
   const [, projectID, serviceID, tab] = path.match(/^\/projects\/([^/]+)\/services\/([^/]+)\/([^/]+)\/?$/) ?? []
   const page = tab && oldTabs[tab]

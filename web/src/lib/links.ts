@@ -17,6 +17,11 @@ export function projectPath({ projectID, environmentID }: Omit<ServicePlace, "se
   return `/projects/${projectID}/${environmentID}`
 }
 
+/** Add a service. It starts with this environment. */
+export function newServicePath(projectID: string, environmentID: string) {
+  return `/projects/${projectID}/services/new?environment=${environmentID}`
+}
+
 /** Old project pages have a name in the place of the environment: `/projects/:project/domains`. */
 export const oldProjectPages = ["services", "deployments", "domains", "environment", "activity", "settings"]
 

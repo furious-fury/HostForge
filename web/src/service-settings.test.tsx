@@ -207,7 +207,11 @@ describe("settings", () => {
     const user = open("settings")
     const port = await screen.findByLabelText("Port")
     await user.clear(port)
+    await user.type(port, "0")
     expect(port).toHaveAccessibleDescription("Use a number from 1 to 65535.")
+    await user.clear(port)
+    // Empty means the default, 3000.
+    expect(port).not.toHaveAccessibleDescription("Use a number from 1 to 65535.")
     await user.type(port, "8080")
     await user.clear(screen.getByLabelText("Build command"))
     const form = port.closest("form")!

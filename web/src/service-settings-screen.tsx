@@ -3,6 +3,7 @@ import { type FormEvent, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
 import { api, queryKeys, type ServiceDTO, type ServiceEnvironmentDTO } from "@/api"
+import { BuildFields } from "@/build-fields"
 import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Facts } from "@/components/facts"
@@ -12,6 +13,7 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Switch } from "@/components/ui/switch"
+import { buildErrors, type BuildText, buildValue, newBuild } from "@/lib/build"
 import { errorText } from "@/lib/format"
 import { type ServicePlace, textLink } from "@/lib/links"
 import type { ServiceRow } from "@/lib/services"
@@ -96,28 +98,23 @@ function Branch({ service, environment, environmentID, binding, onSaved }: { ser
   )
 }
 
-type BuildSettings = Pick<ServiceDTO, "name" | "root_directory" | "runtime" | "internal_port" | "install_cmd" | "build_cmd" | "start_cmd" | "health_check_path">
-
-const runtimes = [{ value: "auto", label: "Work it out" }, { value: "bun", label: "Bun" }]
-const worksItOut = "HostForge works it out"
+type AppText = BuildText & { name: string }
 
 function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () => void }) {
   const toast = useToast()
   const refresh = useRefreshServices()
-  // Text, so a field can be empty while you type.
-  const [draft, setDraft] = useState<Partial<Record<keyof BuildSettings, string>>>({})
-  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value.trim() !== String(service[key as keyof BuildSettings])))
-  const value = (key: keyof BuildSettings) => draft[key] ?? String(service[key])
-  const port = Number(value("internal_port"))
-  const errors = {
-    name: value("name").trim() ? undefined : "The app needs a name.",
-    port: Number.isInteger(port) && port >= 1 && port <= 65_535 ? undefined : "Use a number from 1 to 65535.",
-    path: !("health_check_path" in changes) || value("health_check_path").trim().startsWith("/") ? undefined : "Start with a slash, such as /health.",
-  }
+  const [draft, setDraft] = useState<Partial<AppText>>({})
+  const changes = Object.fromEntries(Object.entries(draft).filter(([key, value]) => value.trim() !== String(service[key as keyof AppText])))
+  const value = (key: keyof AppText) => draft[key] ?? String(service[key])
+  const text = Object.fromEntries(Object.keys(newBuild).map((key) => [key, value(key as keyof BuildText)])) as BuildText
+  const errors = buildErrors(text)
+  // An old app can have a path without a slash. It must not block other changes.
+  if (!("health_check_path" in changes)) delete errors.health_check_path
+  const nameError = value("name").trim() ? undefined : "The app needs a name."
   const save = useMutation({
     mutationFn: () => {
-      const { internal_port, ...text } = Object.fromEntries(Object.entries(changes).map(([key, item]) => [key, item.trim()]))
-      return api.updateService(service.id, { ...text, ...(internal_port && { internal_port: Number(internal_port) }) })
+      const { internal_port, ...rest } = Object.fromEntries(Object.entries(changes).map(([key, item]) => [key, buildValue(key, item)]))
+      return api.updateService(service.id, { ...rest, ...(internal_port && { internal_port: Number(internal_port) }) })
     },
     onSuccess: async () => {
       toast("Settings saved.")
@@ -127,30 +124,18 @@ function BuildAndRun({ service, onSaved }: { service: ServiceDTO; onSaved: () =>
       setDraft({})
     },
   })
-  const field = (key: keyof BuildSettings, label: string, more: { hint?: string; error?: string; placeholder?: string; mono?: boolean; numeric?: boolean } = {}) => (
-    <Field label={label} hint={more.hint} error={more.error}>
-      {(control) => <Input {...control} value={value(key)} onChange={(event) => setDraft({ ...draft, [key]: event.target.value })} placeholder={more.placeholder} inputMode={more.numeric ? "numeric" : undefined} autoCapitalize="none" autoComplete="off" spellCheck={false} className={more.mono === false ? undefined : "font-mono"} />}
-    </Field>
-  )
 
   return (
     <Tray title="Build and run" aside="the same in every environment">
       <form onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate() }}>
         <div className="border-b"><Facts items={[{ label: "Repository", mono: true, value: <Repository url={service.repo_url} /> }, { label: "To use another repository", value: "Add a new service" }]} /></div>
         <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
-          {field("name", "Name", { error: errors.name, mono: false })}
-          {field("root_directory", "Root folder", { placeholder: "The top of the repository", hint: "Only for a repository with more than one app." })}
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <p className="text-body font-semibold">Runtime</p>
-            <AppSelect aria-label="Runtime" options={runtimes} value={value("runtime")} onValueChange={(runtime) => setDraft({ ...draft, runtime })} className="w-full" />
-          </div>
-          {field("internal_port", "Port", { error: errors.port, numeric: true, hint: "Your app listens here. It also gets this number as PORT." })}
-          {field("install_cmd", "Install command", { placeholder: worksItOut })}
-          {field("build_cmd", "Build command", { placeholder: worksItOut })}
-          {field("start_cmd", "Start command", { placeholder: worksItOut })}
-          {field("health_check_path", "Health check path", { error: errors.path, hint: "A new version goes live only when this path answers." })}
+          <Field label="Name" error={nameError}>
+            {(control) => <Input {...control} value={value("name")} onChange={(event) => setDraft({ ...draft, name: event.target.value })} autoCapitalize="none" autoComplete="off" spellCheck={false} />}
+          </Field>
+          <BuildFields text={text} errors={errors} onChange={(change) => setDraft({ ...draft, ...change })} />
         </div>
-        <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!errors.name && !errors.port && !errors.path} error={save.error} onReset={() => { save.reset(); setDraft({}) }} />
+        <SaveRow busy={save.isPending} changed={Object.keys(changes).length > 0} valid={!nameError && !Object.keys(errors).length} error={save.error} onReset={() => { save.reset(); setDraft({}) }} />
       </form>
     </Tray>
   )

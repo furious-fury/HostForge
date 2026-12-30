@@ -12,6 +12,7 @@ const loadApplicationActivity = () => import("@/application-activity")
 const loadNewProject = () => import("@/new-project-screen")
 const loadProject = () => import("@/project-screen")
 const loadProjects = () => import("@/projects-screen")
+const loadAddService = () => import("@/add-service-screen")
 const loadDeployment = () => import("@/deployment-screen")
 const loadDeployments = () => import("@/deployments-screen")
 const loadService = () => import("@/service-screen")
@@ -25,9 +26,10 @@ const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadServices = () => import("@/services-router")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
+const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
 const ApplicationActivity = lazy(() => loadApplicationActivity().then((module) => ({ default: module.ApplicationActivity })))
 const NewProjectScreen = lazy(() => loadNewProject().then((module) => ({ default: module.NewProjectScreen })))
 const ProjectScreen = lazy(() => loadProject().then((module) => ({ default: module.ProjectScreen })))
@@ -73,11 +75,11 @@ function newScreen(path: string) {
   // The deployments of one project are a filter of all deployments.
   if (root === "projects" && environmentID === "deployments" && !serviceID) return <Navigate replace to={`/deployments?project=${projectID}`} />
 
-
   if (root !== "projects" || more.length) return undefined
   if (!projectID) return <ProjectsScreen />
   if (projectID === "new") return environmentID ? undefined : <NewProjectScreen />
   if (!environmentID) return <ProjectScreen projectID={projectID} />
+  if (environmentID === "services" && serviceID === "new" && !tab) return <AddServiceScreen projectID={projectID} />
   if (oldProjectPages.includes(environmentID)) return undefined
   if (!serviceID) return <ProjectScreen projectID={projectID} environmentID={environmentID} />
   const place = { projectID, environmentID, serviceID }
