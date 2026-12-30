@@ -3,13 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import {
   BookOpenIcon,
-  CheckCircleIcon,
   GithubLogoIcon,
   GlobeIcon,
-  ShieldCheckIcon,
   TrashIcon,
   WarningCircleIcon,
-  WrenchIcon,
 } from "@/components/icons"
 
 import { api, APIError, queryKeys } from "@/api"
@@ -52,7 +49,6 @@ export function GlobalSettings() {
   const toast = useToast()
   const queryClient = useQueryClient()
   const settingsQuery = useQuery({ queryKey: queryKeys.settings, queryFn: ({ signal }) => api.settings(signal) })
-  const statusQuery = useQuery({ queryKey: queryKeys.systemStatus, queryFn: ({ signal }) => api.systemStatus(signal) })
   const githubAppQuery = useQuery({ queryKey: queryKeys.githubApp, queryFn: ({ signal }) => api.githubApp(signal) })
   const installationsQuery = useQuery({ queryKey: queryKeys.githubInstallations, queryFn: ({ signal }) => api.githubInstallations(signal), enabled: githubAppQuery.data?.app.configured === true })
   const [result, setResult] = useState("")
@@ -63,7 +59,7 @@ export function GlobalSettings() {
     onSuccess: async (payload, kind) => {
       setResult(kind.replaceAll("-", " ") + " completed" + (payload.detail ? ": " + String(payload.detail) : ""))
       toast(kind.replaceAll("-", " ") + " completed")
-      await Promise.all([settingsQuery.refetch(), statusQuery.refetch()])
+      await settingsQuery.refetch()
     },
   })
   const syncInstallations = useMutation({
@@ -103,10 +99,9 @@ export function GlobalSettings() {
       ])
     },
   })
-  if (settingsQuery.isPending || statusQuery.isPending) return <Loading />
-  if (settingsQuery.isError || statusQuery.isError) return <ErrorState retry={() => { settingsQuery.refetch(); statusQuery.refetch() }} />
+  if (settingsQuery.isPending) return <Loading />
+  if (settingsQuery.isError) return <ErrorState retry={() => void settingsQuery.refetch()} />
   const settings = settingsQuery.data
-  const checks = statusQuery.data.checks
   const githubApp = githubAppQuery.data?.app
   const platformDomain = settings.platform.domain
   const nextPlatformDomain = platformDraft.trim().toLowerCase()
@@ -127,11 +122,6 @@ export function GlobalSettings() {
         <div className="overflow-hidden rounded-lg border"><Row label="Data directory" value={settings.paths.data_dir} mono /><Row label="Database" value={settings.paths.db_path} mono /><Row label="Logs" value={settings.paths.logs_dir} mono /></div>
       </Section>
 
-      <Section title="Platform health" description="Read-only dependency checks. Daemon restart controls are intentionally not exposed.">
-        <div className="overflow-hidden rounded-lg border">{checks.map((check) => { const healthy = ["RUNNING", "READY"].includes(check.status); return <div key={check.id} className="flex items-start gap-3 border-b p-4 last:border-b-0"><span className="grid size-8 shrink-0 place-items-center rounded-lg border bg-muted">{healthy ? <CheckCircleIcon className="text-emerald-600" size={16} /> : <WarningCircleIcon className="text-amber-600" size={16} />}</span><div className="min-w-0"><p className="text-xs font-semibold">{check.label}</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{check.detail || "Check completed successfully."}</p></div><StatusBadge className="ml-auto shrink-0" tone={healthy ? "success" : check.status === "SKIPPED" ? "neutral" : check.status === "WARNING" ? "warning" : "error"}>{check.status === "SKIPPED" ? "Not used" : check.status}</StatusBadge></div> })}</div>
-        <Button asChild variant="outline"><Link to="/health">Open Health</Link></Button>
-      </Section>
-
       <Section title="GitHub App" description="GitHub App is the only supported private-source authentication path.">
         {githubAppQuery.isPending ? <div className="h-20 animate-pulse rounded-lg bg-muted" /> : githubAppQuery.isError ? <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4"><p className="text-xs text-destructive">GitHub App configuration could not be loaded.</p><Button className="mt-3" size="sm" variant="outline" onClick={() => githubAppQuery.refetch()}>Retry</Button></div> : githubApp?.configured ? <div className="flex items-center gap-3 rounded-lg border p-4"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-foreground text-background"><GithubLogoIcon size={18} /></span><div className="min-w-0"><p className="truncate text-xs font-semibold">{githubApp.slug || `GitHub App ${githubApp.app_id}`}</p><p className="mt-1 text-[10px] text-muted-foreground">Credentials stored and webhook verification enabled</p></div><StatusBadge className="ml-auto" tone="success">Configured</StatusBadge></div> : <div className="rounded-lg border border-dashed p-6 text-center"><GithubLogoIcon className="mx-auto text-muted-foreground" size={22} /><p className="mt-3 text-sm font-semibold">GitHub App is not configured</p><p className="mt-1 text-xs text-muted-foreground">Complete setup before adding private repository services.</p></div>}
         {githubApp?.configured && (installationsQuery.isPending ? <p className="text-xs text-muted-foreground">Loading installations...</p> : installationsQuery.isError ? <p className="text-xs text-destructive">GitHub installations could not be loaded.</p> : installationsQuery.data.installations.length ? <div className="overflow-hidden rounded-lg border">{installationsQuery.data.installations.map((installation) => <div key={installation.installation_id} className="flex items-center gap-3 border-b p-4 last:border-b-0"><GithubLogoIcon size={18} /><div><p className="text-xs font-semibold">{installation.account_login}</p><p className="mt-1 font-mono text-[10px] text-muted-foreground">Installation {installation.installation_id}</p></div><StatusBadge className="ml-auto" tone={installation.suspended ? "warning" : "success"}>{installation.suspended ? "Suspended" : "Connected"}</StatusBadge></div>)}</div> : <div className="rounded-lg border border-dashed p-5 text-center"><p className="text-xs font-semibold">No installations synchronized</p><p className="mt-1 text-[10px] text-muted-foreground">Install this App on a GitHub account or organization, then synchronize.</p></div>)}
@@ -143,7 +133,7 @@ export function GlobalSettings() {
 
       <Section title="Networking and Caddy" description="Detected addresses, route paths, and safe operator actions.">
         <div className="overflow-hidden rounded-lg border"><Row label="Listen address" value={settings.network.listen} mono /><Row label="Public IPv4" value={settings.dns.detected_ipv4 || "Not detected"} mono /><Row label="Detection source" value={settings.dns.detected_ipv4_source || "Unavailable"} /><Row label="Webhook path" value={settings.webhooks.base_path} mono /><Row label="Caddy root" value={settings.caddy.root_config || "Not configured"} mono /><Row label="Generated routes" value={settings.caddy.generated_path || "Not configured"} mono /></div>
-        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate("detect-public-ipv4")}><GlobeIcon />Detect public IP</Button><Button variant="outline" disabled={action.isPending || !settings.caddy.root_config} onClick={() => action.mutate("caddy-validate")}><ShieldCheckIcon />Validate Caddy</Button><ConfirmationAction title="Synchronize Caddy routes?" description="HostForge will regenerate managed routes from current app domains, validate the root configuration, and reload Caddy only if validation succeeds." confirmLabel="Sync routes" onConfirm={() => action.mutate("caddy-sync")} trigger={<Button disabled={action.isPending || !settings.caddy.root_config}><WrenchIcon />Sync routes</Button>} /></div>
+        <div className="flex flex-wrap gap-2"><Button variant="outline" disabled={action.isPending} onClick={() => action.mutate("detect-public-ipv4")}><GlobeIcon />Detect public IP</Button><Button asChild variant="outline"><Link to="/health">Check routes in Health</Link></Button></div>
         {result && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-[11px] text-emerald-800">{result}</p>}
         {action.isError && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-[11px] text-destructive">{mutationMessage(action.error)}</p>}
       </Section>

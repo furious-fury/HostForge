@@ -34,6 +34,9 @@ changes, since the API has not yet reached 1.0 stability.
   with failed ones and databases without a schedule first. You add, test and
   remove backup storage there, no longer in Settings. It also keeps
   the backups of deleted databases, and makes a new database from one.
+- **A clearer Health page.** Each server check says what it does and how to fix
+  it. You check and sync routes there, no longer in Settings. It shows what uses
+  the disk, and has a report to copy into a bug report.
 
 ### Changed
 
