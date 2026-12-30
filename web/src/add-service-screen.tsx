@@ -57,7 +57,7 @@ export function AddServiceScreen({ projectID }: { projectID: string }) {
   }
 
   if (type === "app") return <Page narrow><PageHeader title={titles.app} /><AddApp project={project} startIn={environment.id} back={choose()} /></Page>
-  if (type === "database") return <Page narrow><PageHeader title={titles.database} /><AddDatabase project={project} startIn={environment.id} back={choose()} /></Page>
+  if (type === "database") return <Page narrow><PageHeader title={titles.database} /><AddDatabase from={{ projectID, environment }} cancelTo={project.services.length ? projectPath({ projectID, environmentID: environment.id }) : choose()} /></Page>
   return (
     <Page narrow>
       <PageHeader title="Add a service" />

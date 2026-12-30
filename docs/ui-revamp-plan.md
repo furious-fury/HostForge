@@ -50,6 +50,7 @@ The menu has four groups. Each item opens a page you can work on.
 **Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
 **The names.** A project has environments. An environment has services. A service is an app or a database. A service has deployments.
+Every database is in a project, also one that many projects use. The project only groups it: any app on the server can reach it.
 The API and the database still say "application" for a project. Never show that word on a screen.
 Production and Staging are a switch at the top of the page, not separate pages.
 
@@ -69,7 +70,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/variables` | 8 Project variables | `/applications/:id/environment` |
 | `/projects/:project/settings` | 9 Project settings | `/applications/:id/settings` |
 | `/projects/:project/services/new` | 10 Add a service | `.../services/new` |
-| `/projects/:project/services/new?type=database` | 11 Add a database | `.../services/new` |
+| `/projects/:project/services/new?type=database`, `/databases/new` | 11 Add a database | `.../services/new` |
 | `/projects/:project/:env/:svc` | 12 Service, or 20 Database | `.../services/:id` |
 | `/projects/:project/:env/:svc/deployments` | 13 Deployments | `.../deployments` |
 | `/projects/:project/:env/:svc/deployments/:dep` | 14 Deployment | `/deployments/:id` |
@@ -246,6 +247,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 **Job:** get a private database, with a URL to copy.
 
 **Must have**
+- The project, always shown. "New project" is one of the choices and asks only for a name. With several projects, the form never picks one by itself.
 - Engine: PostgreSQL, MySQL, MariaDB, MongoDB, Redis or Valkey. Then the version.
 - Name, filled in from the engine, and which environments get one. It starts with the environment you came from.
 - CPU and memory limits, with what the server has left. A custom size has two sliders with fixed steps.
@@ -493,7 +495,7 @@ Three pages, each with its own menu item.
 - Name, engine, project, environment, what it does now, storage used, last backup and its schedule.
 - A warning on a database with no backup schedule.
 - Search, and a filter for the engine.
-- "Add database" asks which project it is for, then opens screen 11. With one project it does not ask.
+- "Add database" opens screen 11, which asks for the project.
 - Outside access: on or off. Its settings are on the page of the database.
 
 **Phone:** made for. **Server:** one request, `GET /api/databases`.

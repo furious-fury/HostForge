@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { MemoryRouter, useLocation } from "react-router-dom"
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, type ApplicationDTO, type ListedDatabaseDTO } from "@/api"
+import { api, type ListedDatabaseDTO } from "@/api"
 import { DatabasesScreen } from "@/databases-screen"
 
 const at = new Date(Date.now() - 3 * 3_600_000).toISOString()
@@ -21,23 +21,15 @@ const cache: ListedDatabaseDTO = {
   storage_used_bytes: 0, last_backup: undefined, backup_schedule: undefined, outside_access: false,
 }
 
-const project = (id: string, name: string, archived = false) => ({ id, name, description: "", archived, created_at: at, updated_at: at }) as ApplicationDTO
-
-function open(databases = [orders, cache], projects = [project("shop", "Shop"), project("blog", "Blog"), project("old", "Old", true)]) {
+function open(databases = [orders, cache]) {
   vi.spyOn(api, "databases").mockResolvedValue({ databases })
-  vi.spyOn(api, "applications").mockResolvedValue({ applications: projects })
   return show()
-}
-
-function Address() {
-  const { pathname, search } = useLocation()
-  return <output data-testid="address">{pathname + search}</output>
 }
 
 function show() {
   render(
     <MemoryRouter initialEntries={["/databases"]}>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DatabasesScreen /><Address /></QueryClientProvider>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DatabasesScreen /></QueryClientProvider>
     </MemoryRouter>,
   )
   return userEvent.setup()
@@ -82,30 +74,13 @@ describe("All databases", () => {
     expect(screen.getByRole("link", { name: "orders" })).toBeInTheDocument()
   })
 
-  it("asks for the project before it opens the form", async () => {
-    const user = open()
-    await waitFor(() => expect(screen.getByRole("button", { name: "Add database" })).toBeEnabled())
-    await user.click(screen.getByRole("button", { name: "Add database" }))
-    await user.click(await screen.findByRole("combobox", { name: "Project" }))
-    expect(screen.queryByRole("option", { name: "Old" })).not.toBeInTheDocument()
-    await user.click(await screen.findByRole("option", { name: "Blog" }))
-    await user.click(screen.getByRole("button", { name: "Continue" }))
-    await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent("/projects/blog/services/new?type=database"))
-  })
-
-  it("skips the question without a choice", async () => {
-    open([], [project("shop", "Shop")])
-    expect(await screen.findByRole("link", { name: "Add database" })).toHaveAttribute("href", "/projects/shop/services/new?type=database")
+  it("opens the form, also without a database", async () => {
+    open([])
+    expect(await screen.findByRole("link", { name: "Add database" })).toHaveAttribute("href", "/databases/new")
     expect(screen.getByText(/No databases yet/)).toBeInTheDocument()
   })
 
-  it("starts with a project when there is none", async () => {
-    open([], [])
-    expect(await screen.findByRole("link", { name: "New project" })).toHaveAttribute("href", "/projects/new")
-  })
-
   it("says that the list did not load, and tries again", async () => {
-    vi.spyOn(api, "applications").mockResolvedValue({ applications: [] })
     vi.spyOn(api, "databases").mockRejectedValueOnce(new Error("down")).mockResolvedValue({ databases: [orders] })
     const user = show()
     await user.click(await screen.findByRole("button", { name: /again/i }))

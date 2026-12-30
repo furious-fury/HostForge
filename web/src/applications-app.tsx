@@ -29,13 +29,14 @@ const loadProjectSettings = () => import("@/project-settings-screen")
 const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadDatabase = () => import("@/database-screen")
+const loadAddDatabase = () => import("@/add-database")
 const loadDatabases = () => import("@/databases-screen")
 const loadBackups = () => import("@/backups-screen")
 const loadDatabaseBackups = () => import("@/database-backups-screen")
 const loadDatabaseSettings = () => import("@/database-settings-screen")
 const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadDatabases, loadBackups, loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
+const routeModuleLoaders = [loadDatabases, loadAddDatabase, loadBackups, loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
@@ -58,6 +59,7 @@ const ProjectSettingsScreen = lazy(() => loadProjectSettings().then((module) => 
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
 const SystemStatusScreen = lazy(() => loadPlatform().then((module) => ({ default: module.SystemStatusScreen })))
 const DatabaseScreen = lazy(() => loadDatabase().then((module) => ({ default: module.DatabaseScreen })))
+const AddDatabaseScreen = lazy(() => loadAddDatabase().then((module) => ({ default: module.AddDatabaseScreen })))
 const DatabasesScreen = lazy(() => loadDatabases().then((module) => ({ default: module.DatabasesScreen })))
 const BackupsScreen = lazy(() => loadBackups().then((module) => ({ default: module.BackupsScreen })))
 const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => ({ default: module.DatabaseBackupsScreen })))
@@ -91,6 +93,7 @@ function ServiceOrDatabase({ place, settings = false }: { place: ServicePlace; s
 function newScreen(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
+  if (path === "/databases/new") return <AddDatabaseScreen />
   if (path === "/backups") return <BackupsScreen />
 
   const [root, projectID, environmentID, serviceID, tab, deploymentID, ...more] = path.split("/").filter(Boolean)

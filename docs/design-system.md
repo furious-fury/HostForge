@@ -159,6 +159,7 @@ They are in `web/src/components`.
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
 | **Option cards** | One choice out of two to six, when each needs a logo or a second line, such as the database engine. The chosen card has a `foreground` line. A card that cannot be chosen says why. For a longer list, use a picker. |
+| **Picker** | One choice from a list. More than eight choices get a search box. A choice that makes something new, such as "New project", comes last, with a plus and a line above it, so nobody reads it as an existing name. |
 | **Step slider** | An amount from fixed steps, such as CPU and memory. It has a mark for each step, and the value stands next to the label. It stops at what the server has left. The thumb glides to the next step, grows while it is held, and gives a short tick on a phone that can vibrate. |
 | **Environment switch** | Production and Staging side by side. The choice is part of the page address. As high as a button, with its frame. |
 | **Tabs** | One row at most on a page. |
