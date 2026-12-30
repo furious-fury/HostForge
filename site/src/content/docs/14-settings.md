@@ -1,12 +1,12 @@
 ---
 title: Settings
-description: Change the limits of your apps, the address of the dashboard, the connection to GitHub, and who signs in.
+description: Change the limits of your apps, the address of the dashboard, the connection to GitHub, the messages you get, and who signs in.
 slug: settings
 group: The dashboard
 order: 14
 ---
 
-**Settings** has four tabs: General, Address, Git providers and Access. A saved change needs no restart.
+**Settings** has five tabs: General, Address, Git providers, Notifications and Access. A saved change needs no restart.
 
 ## General
 
@@ -43,6 +43,10 @@ HostForge gets your code through your own GitHub App. This tab shows which GitHu
 - **An account says "Paused"?** Its apps keep running, but a deploy fails until you allow the access again on GitHub.
 
 **Disconnect** makes HostForge forget its keys for GitHub. Your apps keep running, but a push does not deploy, and private repositories cannot be deployed until you connect again.
+
+## Notifications
+
+HostForge can send you a message in Slack, Discord, Telegram or by email when something fails. [Notifications](/docs/notifications) explains the setup and each message.
 
 ## Access
 

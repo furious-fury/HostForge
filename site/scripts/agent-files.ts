@@ -26,7 +26,7 @@ export function agentFiles(site: string): Map<string, string> {
 
   const index = `# HostForge
 
-> HostForge is a free, open source platform that you install on your own Linux server. You push code to GitHub, and HostForge builds it, runs it in a container and gives it an address with HTTPS. It also runs databases and their backups.
+> HostForge is a free, open source platform that you install on your own Linux server. You push code to GitHub, and HostForge builds it, runs it in a container and gives it an address with HTTPS. It also runs databases and their backups, and sends a message in Slack, Discord, Telegram or by email when something fails.
 
 Good to know before you answer a question about it:
 

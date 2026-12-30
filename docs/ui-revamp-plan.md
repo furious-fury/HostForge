@@ -78,7 +78,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
 | `/observability`, `/observability/deploys`, `/observability/requests` | 22 Observability | same |
-| `/settings`, `/settings/address`, `/settings/git` | 23 Settings | same |
+| `/settings`, `/settings/address`, `/settings/git`, `/settings/notifications` | 23 Settings | same |
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
 | `/deployments` | 26 All deployments | same |
@@ -481,12 +481,13 @@ It opens in place of the service page when the service is a database. Tabs: Over
 
 **Job:** see and change how HostForge is set up.
 
-One page with four tabs. The link to the documentation is at the top.
+One page with five tabs. The link to the documentation is at the top.
 
 | Tab | Must have |
 |---|---|
 | Address | The dashboard address, your domain, DNS records and their check. A change needs a good DNS check first, and warns that old app links stop. After it, the page gives the new webhook URL and callback URL for GitHub. |
 | Git providers | GitHub: connected or not, accounts, sync, disconnect. Other providers can join later. |
+| Notifications | A card with a logo for each service: Slack, Discord, Telegram and email. Each has its own form. Below, the channels, each with its messages, a test, and why the last message did not arrive. No secret is shown again. |
 | General | Light, dark, system and accent. Editable: memory and CPU for each app and deploys at the same time. The version. No file paths, ports or other values that you cannot change here. |
 | Access | Your name, and a new password. Your GitHub account, with "Change". The browsers that are signed in, with "Sign out" for each one and for all others. How long you stay signed in. If GitHub does not know this address, what to add there. |
 
@@ -591,7 +592,7 @@ A screen never fakes these. Each gap is its own pull request.
 | **G11** | The last answer of a failed health check, as data | Deployment |
 | **G12** | Done: one request for every database (`GET /api/databases`) and one for every domain (`GET /api/domains`) | All databases, All domains |
 | **G13 (done)** | Whether a newer HostForge version exists. The menu then shows the update command, because HostForge does not update itself | Menu |
-| **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge asks Docker when a page asks, so it keeps no crash history and sends no message | Overview, Service |
+| **G14 (done)** | Whether an app container runs right now. The service answer has `current_container.runtime`: running, crashing, stopped or missing. HostForge also looks every 30 seconds, writes a crash to Activity and can send a message | Overview, Service |
 
 ## Order of work
 
@@ -630,7 +631,6 @@ Not part of the revamp, and not part of the core product today. It closes G4.
 
 These are ideas. Each one becomes a tab of Settings when it works, and none is shown before that.
 
-- **Notifications.** Connect Slack, GitHub or another service, and get a message when a deploy fails or works, and when something else needs you.
 - **Certificates.** Caddy gets and renews certificates by itself, and Domains shows their state. This tab is useful when you can add your own certificate.
 - **More Git providers**, such as GitLab, beside GitHub in the same tab.
 - **More users and roles**, in the Access tab. Today a server has one owner.

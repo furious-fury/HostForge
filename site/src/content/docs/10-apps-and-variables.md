@@ -44,4 +44,4 @@ Each deploy starts with a clean copy of your code. **Files that the app wrote ar
 
 ## When an app crashes
 
-HostForge starts it again. If that keeps happening, the app shows **Crashing** with the number of restarts, and its **Logs** tab says why. An app that needs more memory than its limit also stops: see [Settings](/docs/settings#general).
+HostForge starts it again. If that keeps happening, the app shows **Crashing** with the number of restarts, and its **Logs** tab says why. An app that needs more memory than its limit also stops: see [Settings](/docs/settings#general). [Notifications](/docs/notifications) can tell you about a crash.
