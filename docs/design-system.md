@@ -43,13 +43,15 @@ Screens use token names only. A screen never contains a hex value, an `oklch()` 
 
 Status colours never change with the theme. Always show an icon and a word with them.
 
-| Token | Means | Light | Dark |
-|---|---|---|---|
-| `good` | Running, live, healthy | `#12734a` | `#56d398` |
-| `warning` | Works, but needs attention | `#8a5a00` | `#f0b54a` |
-| `bad` | Failed, down, deletes data | `#b3261e` | `#ff8f85` |
+Each has a second token, such as `good-soft`, for the fill of a pill behind its text.
 
-"Stopped" and "never deployed" use `muted-foreground`. "In progress" uses the accent.
+| Token | Means | Light: text / fill | Dark: text / fill |
+|---|---|---|---|
+| `good` | Running, live, healthy | `#0f6b44` / `#b5ecca` | `#56d398` / `#12452e` |
+| `warning` | Works, but needs attention | `#7d5000` / `#ffdf8a` | `#f0b54a` / `#47340c` |
+| `bad` | Failed, down, deletes data | `#b3261e` / `#ffd0ca` | `#ff8f85` / `#55211d` |
+
+"Stopped" and "never deployed" are `foreground` on `muted`. "In progress" is `accent-foreground` on `accent`.
 
 ### Accents
 
@@ -142,7 +144,7 @@ They are in `web/src/components`.
 | **Tray** | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
 | **Running tray** | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
 | **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". The button that saves a form is a main button, and the page does not count it. Until there is something to save it is off: grey with readable text, never a faded copy of itself. |
-| **Status** | Pill with icon and word. Good, warning and bad have a light tint of their own colour behind them. One pill shows one fact. |
+| **Status** | Pill with icon and word, filled with a solid colour and without a border. Never a see-through tint: it takes the colour of what is behind it and fades on a light screen. Words are in sentence case: "Down", not "DOWN". One pill shows one fact. |
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. A fact that the page of the row also shows can stay out of that list. |
 | **Facts** | Labels with their values, side by side as far as they fit. For the header of a page and for details. |
@@ -236,7 +238,7 @@ These are in `web/`:
 - **One file for all tokens:** `web/src/index.css`.
 - **A parts page** at `/dev/parts`, in development only, that shows every part in every state.
 - **A lint rule** in `web/eslint.config.js` that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
-- **A test**, `web/src/tokens.test.ts`, that runs the first three accent checks on every accent. The fourth check is yours.
+- **A test**, `web/src/tokens.test.ts`, that runs the first three accent checks on every accent. It also checks that pills are readable and stand out from a card, a tray and the menu. The fourth check is yours.
 - **One wrapper**, `.hf-old-screens`, that keeps the old 36 px controls on old screens. A route leaves it in `web/src/router.tsx` when its screen is rebuilt.
 
 A screen is ready when the checklist at the end of [ui-revamp-plan.md](ui-revamp-plan.md#ready-checklist) passes.

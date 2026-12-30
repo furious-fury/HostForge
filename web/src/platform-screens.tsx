@@ -10,6 +10,7 @@ import {
 } from "@/components/icons"
 
 import { api, queryKeys } from "@/api"
+import { failedChecks } from "@/lib/problems"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 
@@ -30,7 +31,7 @@ export function SystemStatusScreen() {
   const sample = hostQuery.data?.sample
   const disk = sample?.disks.find((item) => item.mount === "/") || sample?.disks[0]
   const checks = statusQuery.data.checks
-  const attention = checks.filter((check) => !["RUNNING", "READY"].includes(check.status))
+  const attention = failedChecks(checks)
   const uptime = settings.build.uptime_seconds
   const uptimeLabel = uptime >= 86400 ? `${Math.floor(uptime / 86400)}d ${Math.floor(uptime % 86400 / 3600)}h` : uptime >= 3600 ? `${Math.floor(uptime / 3600)}h ${Math.floor(uptime % 3600 / 60)}m` : `${Math.floor(uptime / 60)}m`
   const values = [
@@ -47,7 +48,7 @@ export function SystemStatusScreen() {
       <div className="grid grid-cols-2 divide-x divide-y lg:grid-cols-4 lg:divide-y-0">{values.map((item) => <div key={item.label} className="p-5"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{item.label}</p><p className="mt-3 text-2xl font-semibold tracking-tight">{item.value}</p><p className="mt-1 truncate text-[10px] text-muted-foreground">{item.detail}</p></div>)}</div>
     </section>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,.6fr)]">
-      <section className="overflow-hidden rounded-xl border bg-card"><header className="border-b bg-muted/75 px-5 py-4"><h2 className="text-sm font-semibold">Platform services</h2><p className="mt-1 text-xs text-muted-foreground">Latest safe, read-only connectivity checks</p></header><div className="divide-y">{checks.map((check) => { const healthy = ["RUNNING", "READY"].includes(check.status); return <div key={check.id} className="flex items-center gap-3 px-5 py-4"><span className="grid size-9 place-items-center rounded-lg border bg-muted"><StackIcon size={17} /></span><div className="min-w-0"><p className="text-xs font-semibold">{check.label}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{check.detail || "Connectivity check completed successfully."}</p>{check.error_code && <p className="mt-1 font-mono text-[9px] text-destructive">{check.error_code}</p>}</div><StatusBadge className="ml-auto shrink-0" tone={healthy ? "success" : check.status === "SKIPPED" ? "neutral" : "warning"} dot>{check.status}</StatusBadge></div> })}</div></section>
+      <section className="overflow-hidden rounded-xl border bg-card"><header className="border-b bg-muted/75 px-5 py-4"><h2 className="text-sm font-semibold">Platform services</h2><p className="mt-1 text-xs text-muted-foreground">Latest safe, read-only connectivity checks</p></header><div className="divide-y">{checks.map((check) => { const healthy = ["RUNNING", "READY"].includes(check.status); return <div key={check.id} className="flex items-center gap-3 px-5 py-4"><span className="grid size-9 place-items-center rounded-lg border bg-muted"><StackIcon size={17} /></span><div className="min-w-0"><p className="text-xs font-semibold">{check.label}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{check.detail || "Connectivity check completed successfully."}</p>{check.error_code && <p className="mt-1 font-mono text-[9px] text-destructive">{check.error_code}</p>}</div><StatusBadge className="ml-auto shrink-0" tone={healthy ? "success" : check.status === "SKIPPED" ? "neutral" : check.status === "WARNING" ? "warning" : "error"}>{check.status === "SKIPPED" ? "Not used" : check.status}</StatusBadge></div> })}</div></section>
       <div className="grid gap-5">
         <section className="overflow-hidden rounded-xl border bg-card"><header className="border-b bg-muted/75 px-5 py-4"><h2 className="text-sm font-semibold">Installation</h2><p className="mt-1 text-xs text-muted-foreground">Version and runtime information</p></header><div className="divide-y">{[
           { label: "HostForge", value: settings.build.version_display },

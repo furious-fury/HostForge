@@ -20,12 +20,6 @@ function linear(hex: string) {
     .map((channel) => (channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
 }
 
-function mix(top: string, bottom: string, share: number) {
-  const channels = (hex: string) => [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16))
-  const below = channels(bottom)
-  return "#" + channels(top).map((value, index) => Math.round(value * share + below[index] * (1 - share)).toString(16).padStart(2, "0")).join("")
-}
-
 function contrast(first: string, second: string) {
   const [dark, light] = [first, second]
     .map((hex) => {
@@ -77,8 +71,9 @@ describe.each(modes)("$mode colours", ({ base, accentSelector }) => {
   it("status and button text is readable", () => {
     for (const status of ["good", "warning", "bad"]) {
       expect(contrast(base[status], base.card), status).toBeGreaterThanOrEqual(4.5)
-      // A pill has 10% of its own colour behind the text, in a card or in the menu.
-      for (const surface of ["card", "sidebar"]) expect(contrast(base[status], mix(base[status], base[surface], 0.1)), `${status} pill on ${surface}`).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(base[status], base[`${status}-soft`]), `${status} pill`).toBeGreaterThanOrEqual(4.5)
+      // The pill must stand out from what is behind it, also on a pale screen.
+      for (const surface of ["card", "tray", "sidebar"]) expect(distance(base[`${status}-soft`], base[surface]), `${status} pill on ${surface}`).toBeGreaterThanOrEqual(7)
     }
     expect(contrast(base["primary-foreground"], base.primary)).toBeGreaterThanOrEqual(4.5)
   })

@@ -22,9 +22,12 @@
   --primary-foreground: #ffffff;
   --overlay: rgb(23 24 26 / 0.45);
 
-  --good: #12734a;
-  --warning: #8a5a00;
+  --good: #0f6b44;
+  --warning: #7d5000;
   --bad: #b3261e;
+  --good-soft: #b5ecca;
+  --warning-soft: #ffdf8a;
+  --bad-soft: #ffd0ca;
 
   --raised: 0 1px 2px rgb(23 24 26 / 0.06), 0 6px 14px -10px rgb(23 24 26 / 0.18);
 
@@ -48,6 +51,9 @@
   --good: #56d398;
   --warning: #f0b54a;
   --bad: #ff8f85;
+  --good-soft: #12452e;
+  --warning-soft: #47340c;
+  --bad-soft: #55211d;
 
   --raised: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 6px 14px -8px rgb(0 0 0 / 0.7);
 }
@@ -89,6 +95,9 @@
   --color-good: var(--good);
   --color-warning: var(--warning);
   --color-bad: var(--bad);
+  --color-good-soft: var(--good-soft);
+  --color-warning-soft: var(--warning-soft);
+  --color-bad-soft: var(--bad-soft);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-mark: var(--accent-mark);
