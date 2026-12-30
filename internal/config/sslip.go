@@ -10,14 +10,18 @@ import (
 // has no known public IPv4: no public CA can reach a private address.
 func (c *Config) SslipDomain() string {
 	for _, raw := range []string{c.DNSServerIPv4, c.BootstrapPublicIP} {
-		ip, err := netip.ParseAddr(strings.TrimSpace(raw))
-		if err != nil || !ip.Is4() {
-			continue
+		if ip, err := netip.ParseAddr(strings.TrimSpace(raw)); err == nil && ip.Is4() {
+			return SslipDomainFor(raw)
 		}
-		if !ip.IsGlobalUnicast() || ip.IsPrivate() {
-			return ""
-		}
-		return strings.ReplaceAll(ip.String(), ".", "-") + ".sslip.io"
 	}
 	return ""
+}
+
+// SslipDomainFor is SslipDomain for one address.
+func SslipDomainFor(raw string) string {
+	ip, err := netip.ParseAddr(strings.TrimSpace(raw))
+	if err != nil || !ip.Is4() || !ip.IsGlobalUnicast() || ip.IsPrivate() {
+		return ""
+	}
+	return strings.ReplaceAll(ip.String(), ".", "-") + ".sslip.io"
 }

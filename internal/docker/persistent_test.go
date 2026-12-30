@@ -216,6 +216,12 @@ func TestRunManagedDatabaseGatewayIsHardenedAndPublishesOnlyPostgreSQL(t *testin
 			if !ok || len(bindings) != 1 || bindings["5432/tcp"] == nil {
 				t.Fatalf("gateway did not publish exactly PostgreSQL: %+v", hostConfig["PortBindings"])
 			}
+			if published := fmt.Sprint(bindings["5432/tcp"]); !strings.Contains(published, "6000") {
+				t.Fatalf("gateway is not on the chosen port: %s", published)
+			}
+			if payload["User"] != "999:998" {
+				t.Fatalf("gateway cannot read its files as user %v", payload["User"])
+			}
 			mounts, _ := hostConfig["Mounts"].([]any)
 			if len(mounts) != 1 {
 				t.Fatalf("gateway has unexpected mounts: %+v", mounts)
@@ -236,7 +242,7 @@ func TestRunManagedDatabaseGatewayIsHardenedAndPublishesOnlyPostgreSQL(t *testin
 			return nil, nil
 		}
 	})
-	id, err := RunManagedDatabaseGateway(context.Background(), dockerClient, ManagedDatabaseGatewayOptions{Engine: "postgresql", ImageRef: "pgbouncer@sha256:pinned", ContainerName: "hostforge-database-gateway-postgresql", IngressNetwork: "hostforge-database-gateway-postgresql-ingress", ConfigDir: t.TempDir(), HostPort: 5432})
+	id, err := RunManagedDatabaseGateway(context.Background(), dockerClient, ManagedDatabaseGatewayOptions{Engine: "postgresql", ImageRef: "pgbouncer@sha256:pinned", ContainerName: "hostforge-database-gateway-postgresql", IngressNetwork: "hostforge-database-gateway-postgresql-ingress", ConfigDir: t.TempDir(), HostPort: 6000, UserID: 999, GroupID: 998})
 	if err != nil || id != "gateway-1" {
 		t.Fatalf("gateway id=%q err=%v", id, err)
 	}

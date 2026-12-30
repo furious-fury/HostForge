@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -345,6 +346,9 @@ type ManagedDatabaseGatewayOptions struct {
 	IngressNetwork string
 	ConfigDir      string
 	HostPort       int
+	// User is the owner of ConfigDir. Its files hold a private key and are
+	// readable only by that user.
+	UserID, GroupID int
 }
 
 // RunManagedDatabaseGateway is the sole persistent-resource path allowed to
@@ -354,7 +358,7 @@ func RunManagedDatabaseGateway(ctx context.Context, cli *client.Client, opts Man
 	engine := strings.ToLower(strings.TrimSpace(opts.Engine))
 	imageRef, containerName := strings.TrimSpace(opts.ImageRef), strings.TrimSpace(opts.ContainerName)
 	ingressNetwork, configDir := strings.TrimSpace(opts.IngressNetwork), strings.TrimSpace(opts.ConfigDir)
-	if engine == "" || imageRef == "" || containerName == "" || ingressNetwork == "" || configDir == "" || opts.HostPort != 5432 {
+	if engine == "" || imageRef == "" || containerName == "" || ingressNetwork == "" || configDir == "" || opts.HostPort < 1 || opts.HostPort > 65535 || opts.UserID < 1 || opts.GroupID < 1 {
 		return "", fmt.Errorf("complete PostgreSQL gateway container configuration required")
 	}
 	if !strings.Contains(imageRef, "@sha256:") {
@@ -365,6 +369,7 @@ func RunManagedDatabaseGateway(ctx context.Context, cli *client.Client, opts Man
 		Config: &container.Config{
 			Image:      imageRef,
 			Entrypoint: []string{},
+			User:       fmt.Sprintf("%d:%d", opts.UserID, opts.GroupID),
 			Cmd:        []string{"pgbouncer", "/etc/hostforge-gateway/current/pgbouncer.ini"},
 			Labels: map[string]string{
 				ManagedLabel:       "true",
@@ -379,11 +384,11 @@ func RunManagedDatabaseGateway(ctx context.Context, cli *client.Client, opts Man
 			CapDrop:        []string{"ALL"},
 			SecurityOpt:    []string{"no-new-privileges"},
 			Tmpfs: map[string]string{
-				"/run/pgbouncer": "rw,noexec,nosuid,nodev,size=16m,mode=0770",
+				"/run/pgbouncer": fmt.Sprintf("rw,noexec,nosuid,nodev,size=16m,mode=0770,uid=%d,gid=%d", opts.UserID, opts.GroupID),
 				"/tmp":           "rw,noexec,nosuid,nodev,size=16m",
 			},
 			Mounts:       []mount.Mount{{Type: mount.TypeBind, Source: filepath.Clean(configDir), Target: "/etc/hostforge-gateway", ReadOnly: true}},
-			PortBindings: network.PortMap{postgresPort: []network.PortBinding{{HostPort: "5432"}}},
+			PortBindings: network.PortMap{postgresPort: []network.PortBinding{{HostPort: strconv.Itoa(opts.HostPort)}}},
 		},
 		NetworkingConfig: &network.NetworkingConfig{EndpointsConfig: map[string]*network.EndpointSettings{
 			ingressNetwork: {Aliases: []string{"hostforge-postgresql-gateway"}},

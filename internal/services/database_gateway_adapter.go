@@ -603,16 +603,44 @@ func WriteInactiveDatabaseGatewayGeneration(root string, generation GatewayGener
 		}
 	}
 	final := filepath.Join(generationsDir, strconv.Itoa(generation.Generation))
-	if _, err := os.Stat(final); err == nil {
-		return "", fmt.Errorf("gateway generation %d already exists", generation.Generation)
-	} else if !os.IsNotExist(err) {
+	// A failed attempt leaves its files behind and never becomes the current
+	// generation, so the next attempt with the same number replaces them.
+	if current, err := os.Readlink(filepath.Join(root, "current")); err == nil && filepath.Base(current) == filepath.Base(final) {
+		return "", fmt.Errorf("gateway generation %d is in use", generation.Generation)
+	}
+	if err := os.RemoveAll(final); err != nil {
 		return "", err
+	}
+	if os.Geteuid() == 0 {
+		userID, groupID := databaseGatewayOwner()
+		if err := chownAll(root, userID, groupID); err != nil {
+			return "", err
+		}
 	}
 	if err := os.Rename(staging, final); err != nil {
 		return "", err
 	}
 	cleanup = false
 	return final, nil
+}
+
+// databaseGatewayOwner is the user that owns the gateway's files and runs its
+// container: the one HostForge runs as. PgBouncer refuses to run as root, so a
+// HostForge that does hands the files to the user of the image instead.
+func databaseGatewayOwner() (userID, groupID int) {
+	if os.Geteuid() > 0 {
+		return os.Geteuid(), os.Getegid()
+	}
+	return 1001, 1001
+}
+
+func chownAll(root string, userID, groupID int) error {
+	return filepath.WalkDir(root, func(path string, _ os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		return os.Lchown(path, userID, groupID)
+	})
 }
 
 // ActivateDatabaseGatewayGeneration swaps current atomically and returns the

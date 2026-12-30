@@ -62,7 +62,7 @@ func TestDatabaseGatewayConnectionStateIsTransactionalAndSecretsStaySealed(t *te
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstance(t, store)
-	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2")
+	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestDatabaseGatewayOperationsLeaseRequeueAndExpiryClaim(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstance(t, store)
-	_, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2")
+	_, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestDatabaseGatewaySchemaEnforcesAliasesRolesAndCascades(t *testing.T) {
 	ctx := context.Background()
 	firstInstance := createGatewayTestInstanceNamed(t, store, "first")
 	secondInstance := createGatewayTestInstanceNamed(t, store, "second")
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -278,7 +278,7 @@ func TestPlatformDomainChangeRequiresExternalConnectionRevocation(t *testing.T) 
 	ctx := context.Background()
 	completeGatewayDomainTestOnboarding(t, store, "apps.example.test")
 	instance := createGatewayTestInstanceNamed(t, store, "domain-connection")
-	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, CreateExternalConnectionInput{
@@ -299,7 +299,7 @@ func TestPlatformDomainChangeRequiresTeardownAndRejectsStaleEndpointDiscovery(t 
 	store := newTestStore(t)
 	ctx := context.Background()
 	completeGatewayDomainTestOnboarding(t, store, "apps.example.test")
-	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); err != nil {
 		t.Fatal(err)
 	}
 	operation, err := store.QueueDatabaseGatewayProvision(ctx, "postgresql", "operator")
@@ -322,10 +322,10 @@ func TestPlatformDomainChangeRequiresTeardownAndRejectsStaleEndpointDiscovery(t 
 	if err != nil || endpoint.Hostname != "postgres.forge.example.test" || endpoint.DesiredStatus != "absent" || endpoint.ObservedStatus != "absent" {
 		t.Fatalf("torn-down endpoint was not moved safely: endpoint=%+v err=%v", endpoint, err)
 	}
-	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); !errors.Is(err, ErrPlatformDomainChanged) {
+	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2", "apps.example.test"); !errors.Is(err, ErrPlatformDomainChanged) {
 		t.Fatalf("stale endpoint discovery was accepted after domain change: %v", err)
 	}
-	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.forge.example.test", "pgbouncer@sha256:test", "1.25.2", "forge.example.test"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpointForPlatformDomain(ctx, "postgresql", "postgres.forge.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2", "forge.example.test"); err != nil {
 		t.Fatalf("current endpoint discovery failed: %v", err)
 	}
 }
@@ -334,7 +334,7 @@ func TestGatewayTeardownExcludesReprovisionAndConnectionCreation(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstanceNamed(t, store, "teardown-race")
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 	teardown, err := store.QueueDatabaseGatewayTeardown(ctx, "postgresql", "operator")
@@ -372,7 +372,7 @@ func TestFailedExternalConnectionRevocationCanBeRetriedWithoutDuplicates(t *test
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstanceNamed(t, store, "revoke-retry")
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, CreateExternalConnectionInput{
@@ -407,7 +407,7 @@ func TestInitialExternalConnectionFailsWhenDatabaseProvisioningFails(t *testing.
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstanceNamed(t, store, "initial-failure")
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 	connection, operation, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, CreateExternalConnectionInput{Name: "Initial access", PermissionProfile: "read_write", CIDRs: []string{"198.51.100.9/32"}})

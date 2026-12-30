@@ -31,7 +31,6 @@ func createGatewayAPIInstance(t *testing.T, server *server, engine string) repos
 
 func configureGatewayAPIServer(t *testing.T, server *server) {
 	t.Helper()
-	server.cfg.DatabaseGatewaysEnabled = true
 	server.cfg.PostgreSQLGatewayImage = "pgbouncer@sha256:test"
 	server.cfg.PostgreSQLGatewayVersion = "1.25.2"
 	if err := server.store.MarkGitHubAppComplete(context.Background()); err != nil {
@@ -56,13 +55,6 @@ func TestDatabaseGatewayStatusExposesFoundationForUnsupportedEngines(t *testing.
 	if _, leaked := payload["reserved_hostname"]; leaked {
 		t.Fatalf("unsupported engine leaked a PostgreSQL endpoint: %+v", payload)
 	}
-}
-
-func TestDatabaseGatewayMutationsAreFeatureGated(t *testing.T) {
-	server := newAPITestServer(t)
-	recorder := httptest.NewRecorder()
-	server.handleDatabaseGateways(recorder, httptest.NewRequest(http.MethodPost, "/api/database-gateways/postgresql", nil))
-	assertAPIError(t, recorder, http.StatusServiceUnavailable, "database_gateways_disabled")
 }
 
 func TestDatabaseExternalConnectionAPIQueuesEnvironmentScopedDesiredStateAndGuardsOpenCIDRs(t *testing.T) {
@@ -96,7 +88,7 @@ func TestDatabaseExternalCredentialRevealIsNoStoreAndPercentEncoded(t *testing.T
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
 	instance := createGatewayAPIInstance(t, server, "postgresql")
-	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil)); err != nil {
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := server.store.CreateDatabaseExternalConnection(context.Background(), instance.ID, repository.CreateExternalConnectionInput{Name: "Client", PermissionProfile: "read_write", CIDRs: []string{"198.51.100.7/32"}})
@@ -135,5 +127,43 @@ func TestDatabaseExternalCredentialRevealIsNoStoreAndPercentEncoded(t *testing.T
 	}
 	if response.Password != string(password) || strings.Contains(response.URL, string(password)) || !strings.Contains(response.URL, "sslmode=verify-full") {
 		t.Fatalf("unsafe reveal response: %+v", response)
+	}
+}
+
+// One gateway serves every open database, so the first one picks the port.
+func TestOutsideAccessUsesTheChosenPortUntilNothingIsOpen(t *testing.T) {
+	server := newAPITestServer(t)
+	configureGatewayAPIServer(t, server)
+	server.cfg.PortStart, server.cfg.PortEnd = 20000, 20999
+	instance := createGatewayAPIInstance(t, server, "postgresql")
+	open := func(name, port string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		body := `{"name":"` + name + `","profile":"read_only","cidrs":["203.0.113.9/32"]` + port + `}`
+		server.handleDatabaseInstances(recorder, httptest.NewRequest(http.MethodPost, "/api/database-instances/"+instance.ID+"/external-connections", strings.NewReader(body)))
+		return recorder
+	}
+	for _, port := range []string{"80", "20500", "65536", "-1"} {
+		assertAPIError(t, open("bad", `,"port":`+port), http.StatusUnprocessableEntity, "invalid_database_gateway_port")
+	}
+	if recorder := open("first", `,"port":6000`); recorder.Code != http.StatusAccepted {
+		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	assertAPIError(t, open("other", `,"port":6001`), http.StatusConflict, "database_gateway_port_fixed")
+	if recorder := open("second", ""); recorder.Code != http.StatusAccepted {
+		t.Fatalf("without a port it must use the open one: status=%d body=%s", recorder.Code, recorder.Body.String())
+	}
+	endpoint, err := server.store.GetDatabaseGatewayEndpoint(context.Background(), "postgresql")
+	if err != nil || endpoint.Port != 6000 {
+		t.Fatalf("endpoint=%+v err=%v", endpoint, err)
+	}
+}
+
+func TestOutsideAccessWorksWithoutAPlatformDomain(t *testing.T) {
+	server := newAPITestServer(t)
+	server.cfg.DNSServerIPv4 = "198.51.100.7"
+	server.cfg.PostgreSQLGatewayImage, server.cfg.PostgreSQLGatewayVersion = "pgbouncer@sha256:test", "1.25.2"
+	endpoint, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), 6000)
+	if err != nil || endpoint.Hostname != "postgres.198-51-100-7.sslip.io" {
+		t.Fatalf("endpoint=%+v err=%v", endpoint, err)
 	}
 }
