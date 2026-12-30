@@ -84,7 +84,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
 | `/deployments` | 26 All deployments | same |
-| `/backups` | 27 Backups | part of `/settings` |
+| `/backups` | 27 Backups | new; the storage places are still in `/settings` |
 | `/health` | 28 Health | `/status` (redirects now) |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
@@ -191,7 +191,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 - "Add service", with two choices: app or database.
 - Tabs: Overview, Domains, Variables, Settings. Activity stays here until its own page exists (21).
 - An app that is not set up in this environment stays in the list, with "Set up".
-- Deleted databases, with the date until which their data is kept. Hidden when there are none.
+- Databases that an older version deleted, with the date until which their data is kept. Hidden when there are none.
 
 **Empty:** one button to add the first service.
 **Phone:** made for. **Server:** ready.
@@ -431,7 +431,11 @@ It opens in place of the service page when the service is a database. Tabs: Over
 **Settings**
 - Change the password. Say which services must deploy again.
 - Apps that HostForge connected before, with Disconnect. There is no form to connect an app: people copy the internal URL.
-- Delete is alone at the bottom. It keeps the data for seven days. Offer Restore during that time, and "Delete for good".
+- Delete is alone at the bottom. There is no waiting time: the space is free at once.
+  - The dialog shows the space per environment, the apps that use the database, and "Make a last backup first", which is on. Without backup storage it says that nothing can bring the data back. People type the name. "Stop it instead" is there too.
+  - The page shows the steps: Last backup, Close outside access, Remove the database, Free the space.
+  - When the last backup fails, nothing is deleted. Offer "Try again" and "Delete without a backup".
+  - Databases that an older version deleted show Restore and "Delete now" until their date.
 
 **Must not:** offer replicas, volumes, networks or start commands. HostForge manages those. To change CPU and memory later, the server needs work first.
 
@@ -491,7 +495,6 @@ Three pages, each with its own menu item.
 - Search, and a filter for the engine.
 - "Add database" asks which project it is for, then opens screen 11.
 - Outside access: the state of the PostgreSQL gateway, its certificate, turn on, remove.
-- Deleted databases that can still be restored, with the days left.
 
 **Phone:** made for. **Server:** works with many requests. G12 makes it one.
 
@@ -528,6 +531,9 @@ Three pages, each with its own menu item.
 - The server time and time zone, because schedules depend on them.
 - Storage places, Cloudflare R2 and S3: add, test, edit, remove.
 - A row opens the Backups tab of its database. Restoring happens there.
+- The backups that deleted databases left. "Make a new database" asks for a name, a project and an environment.
+
+**Built so far:** the databases with their last backup, and the deleted databases. Schedules, filters and storage places come later; "Backup storage" opens Settings.
 
 **Empty:** what backups need, and one button to add a storage place.
 **Phone:** works. **Server:** storage is ready. The list needs G12.

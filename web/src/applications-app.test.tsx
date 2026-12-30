@@ -96,7 +96,7 @@ describe("project shell with a newly created empty project", () => {
     expect(screen.getByRole("link", { name: "Continue setup" })).toHaveAttribute("href", "/onboarding")
     expect(screen.queryByRole("alert")).not.toBeInTheDocument()
     const menu = screen.getByRole("navigation", { name: "Main" })
-    expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Deployments", "Observability", "Health", "Settings"])
+    expect(within(menu).getAllByRole("link").map((link) => link.textContent?.trim())).toEqual(["Overview", "Projects", "Deployments", "Observability", "Backups", "Health", "Settings"])
     expect(within(menu).getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page")
   })
 

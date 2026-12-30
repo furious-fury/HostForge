@@ -9,7 +9,7 @@ const overall = (statuses: DatabaseInstanceDTO["status"][], job?: string) => dat
 )
 
 describe("databaseOverallPill", () => {
-  it.each(["provision", "start", "stop", "restart", "restore", "upgrade", "delete", "restore_deleted", "purge"])("is never green during %s", (job) => {
+  it.each(["provision", "start", "stop", "restart", "restore", "upgrade", "delete", "restore_deleted"])("is never green during %s", (job) => {
     expect(overall(["healthy"], job).tone).toBe("running")
   })
 

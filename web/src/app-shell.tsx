@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom"
 import { api, queryKeys } from "@/api"
 import { Alert } from "@/components/alert"
 import { BottomBar } from "@/components/bottom-bar"
-import { CaretRightIcon, ChartBarIcon, CubeIcon, DeployIcon, FolderIcon, GearSixIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
+import { ArchiveIcon, CaretRightIcon, ChartBarIcon, CubeIcon, DeployIcon, FolderIcon, GearSixIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon } from "@/components/icons"
 import { type MenuGroup, type MenuItem, SideMenu } from "@/components/side-menu"
 import { Status } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -55,6 +55,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     { label: "History", items: [deployments] },
     { label: "Server", items: [
       { label: "Observability", href: "/observability", icon: ChartBarIcon },
+      { label: "Backups", href: "/backups", icon: ArchiveIcon },
       { label: "Health", href: "/health", icon: HeartbeatIcon },
       { label: "Settings", href: "/settings", icon: GearSixIcon },
     ] },

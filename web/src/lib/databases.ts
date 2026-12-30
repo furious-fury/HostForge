@@ -1,5 +1,6 @@
 import type { DatabaseBackupDTO, DatabaseEngineDTO, DatabaseInstanceDTO, DatabaseOperationDTO } from "@/api"
 import type { Tone } from "@/components/status"
+import type { Step } from "@/components/steps"
 
 type Pill = { tone: Tone; label: string }
 
@@ -27,7 +28,6 @@ const changes: Record<string, { pill: string; title: string }> = {
   upgrade: { pill: "Upgrading", title: "Upgrading the database" },
   delete: { pill: "Deleting", title: "Deleting the database" },
   restore_deleted: { pill: "Setting up", title: "Bringing the database back" },
-  purge: { pill: "Deleting", title: "Deleting the data" },
 }
 
 /** The jobs that a database works through as usual. */
@@ -94,7 +94,8 @@ export function databaseJobs(operations: readonly DatabaseOperationDTO[], instan
 
 /** The job that runs. Without one, the job that has waited longest, because it runs next. */
 export function currentJob(jobs: readonly DatabaseOperationDTO[]) {
-  return jobs.find(({ status }) => status === "running") ?? jobs.filter(({ status }) => status === "queued").at(-1)
+  // A delete waits for its last backup, but it is what happens to the database.
+  return jobs.find((job) => job.operation_type === "delete" && isWorking(job)) ?? jobs.find(({ status }) => status === "running") ?? jobs.filter(({ status }) => status === "queued").at(-1)
 }
 
 export function databaseJobTitle({ operation_type }: DatabaseOperationDTO) {
@@ -117,4 +118,18 @@ export function databaseOverallPill(instances: readonly DatabaseInstanceDTO[], j
   if (change) return { tone: "running", label: change.pill }
   const status = mostUrgent.find((candidate) => instances.some((instance) => instance.status === candidate))
   return instancePills[status ?? "provisioning"]
+}
+
+const deleteSteps = ["Close outside access", "Remove the database", "Free the space"]
+
+/** How far a delete is. The server says "waiting" while it makes the last backup. */
+export function deleteProgress(step: string, lastBackup: boolean): Step[] {
+  const labels = lastBackup ? ["Last backup", ...deleteSteps] : deleteSteps
+  const now = { stopping_work: deleteSteps[0], outside_access: deleteSteps[0], remove_container: deleteSteps[1], free_space: deleteSteps[2] }[step] ?? labels[0]
+  return labels.map((label, index) => ({ label, state: index < labels.indexOf(now) ? "done" : label === now ? "running" : "waiting" }))
+}
+
+/** The disk space of a database in every environment. Undefined until the server measured it. */
+export function usedSpace(instances: readonly DatabaseInstanceDTO[]) {
+  return instances.reduce((sum, { storage_used_bytes: bytes = 0 }) => sum + bytes, 0) || undefined
 }

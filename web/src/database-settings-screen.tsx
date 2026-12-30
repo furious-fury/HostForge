@@ -1,11 +1,12 @@
 import { useMutation } from "@tanstack/react-query"
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 
 import { api } from "@/api"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { DatabasePage, type DatabasePageData } from "@/database-page"
+import { DeleteDatabase } from "@/delete-database"
 import { errorText, knownTime } from "@/lib/format"
 import { servicePath, type ServicePlace, textLink } from "@/lib/links"
 import type { ServiceDetail } from "@/lib/services"
@@ -20,7 +21,7 @@ export function DatabaseSettingsScreen({ place }: { place: ServicePlace }) {
         <>
           <ConnectedApps {...data} />
           <Password {...data} />
-          <DeleteDatabase {...data} />
+          <DeleteTray {...data} />
         </>
       )}
     </DatabasePage>
@@ -83,26 +84,13 @@ function Password({ project, environment, detail, instance, row, job }: Database
   )
 }
 
-function DeleteDatabase({ project, place, service, detail, job }: DatabasePageData) {
-  const toast = useToast()
-  const navigate = useNavigate()
-  const refresh = useRefreshServices()
-  const remove = useMutation({
-    mutationFn: () => api.deleteService(service.id, service.name),
-    onSuccess: async () => {
-      toast(`${service.name} deleted. You can restore it for seven days.`)
-      navigate(servicePath(place))
-      await refresh()
-    },
-    onError: (error) => toast(`Could not delete ${service.name}. ${explain(error)}`, { tone: "error", duration: 8000 }),
-  })
-  const names = project.environments.filter(({ id }) => detail.database_instances?.some((instance) => instance.environment_id === id && instance.status !== "deleted")).map(({ name }) => name)
-  const places = new Intl.ListFormat("en").format(names)
+function DeleteTray({ project, place, service, detail, job }: DatabasePageData) {
+  const names = project.environments.filter(({ id }) => detail.database_instances?.some((instance) => instance.environment_id === id)).map(({ name }) => name)
   return (
     <Tray title="Delete">
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
-        <p className="max-w-prose min-w-0 flex-1 basis-64">Deletes {service.name} in {places}. You can restore it for seven days. After that the data is gone, and HostForge cannot use its backups any more.</p>
-        <ConfirmationAction destructive title={`Delete ${service.name}?`} description={`It stops in ${places} at once, and connected apps lose their data connection. You can restore it for seven days, then it is gone.`} confirmLabel="Delete database" confirmationText={service.name} onConfirm={() => remove.mutate()} trigger={<Button variant="destructive" busy={remove.isPending} disabled={Boolean(job)}>Delete database</Button>} />
+        <p className="max-w-prose min-w-0 flex-1 basis-64">Deletes {service.name} and its data in {new Intl.ListFormat("en").format(names)}, and frees the space at once. It can make a last backup first.</p>
+        <DeleteDatabase project={project} place={place} detail={detail} trigger={<Button variant="destructive" disabled={Boolean(job)}>Delete database</Button>} />
       </div>
     </Tray>
   )

@@ -33,16 +33,19 @@ export function DatabaseScreen({ place }: { place: ServicePlace }) {
 
 function Overview(data: DatabasePageData) {
   const { place, row, instance, engine, jobs, job } = data
-  const lastJob = jobs.at(0)
+  const lastJob = jobs.find(({ operation_type }) => operation_type !== "delete")
+  // A failed delete has its own message, which also covers its last backup.
+  const lastDelete = jobs.find(({ operation_type }) => operation_type === "delete")
+  const jobFailed = lastJob?.status === "failed" && !(lastDelete && Date.parse(lastDelete.created_at) >= Date.parse(lastJob.created_at))
   const hasContainer = Boolean(instance.docker_container_id)
   return (
     <>
-      {!job && lastJob?.status === "failed" && (
+      {!job && lastJob && jobFailed && (
         <Alert title={`${databaseJobTitle(lastJob)} failed`}>
           {lastJob.error_message || (lastJob.error_code ? errorText(new Error(lastJob.error_code)) : "The server gave no reason.")}{hasContainer && " The log below can say more."}
         </Alert>
       )}
-      {!job && lastJob?.status !== "failed" && findProblems({ rows: [row], backups: new Map() }).map(({ id, tone, title, detail }) => (
+      {!job && !jobFailed && findProblems({ rows: [row], backups: new Map() }).map(({ id, tone, title, detail }) => (
         <Alert key={id} tone={tone} title={title} action={hasContainer && <RestartAction row={row} trigger={<Button variant="outline"><ArrowClockwiseIcon />Restart</Button>} />}>{detail}</Alert>
       ))}
       {hasContainer && !job && <Update place={place} instance={instance} engine={engine} />}

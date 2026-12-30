@@ -332,9 +332,17 @@ export type DatabaseBackupDTO = {
   error_code?: string
   completed_at?: string
   expires_at?: string
+  /** The delete that waits for this backup. */
+  delete_operation_id?: string
   created_at: string
   updated_at: string
 }
+
+/** A backup of a database that is gone, with the names from before. */
+export type DeletedDatabaseBackupDTO = DatabaseBackupDTO & { service_name: string; application_id: string; application_name: string; environment_id: string; environment_name: string }
+
+/** An app that has the address of a database in its variables. */
+export type DatabaseUserDTO = { service_id: string; service_name: string; application_id: string; application_name: string; environment_id: string; environment_name: string }
 
 export type ServiceEnvironmentDTO = {
   service_id: string
@@ -759,14 +767,16 @@ export const api = {
     }),
   updateService: (id: string, input: Partial<Omit<ServiceDTO, "id" | "application_id" | "service_type" | "created_at" | "updated_at">>) =>
     apiRequest<{ service: ServiceDTO }>("/api/services/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(input) }),
-  deleteService: (id: string, confirmation?: string) => apiRequest<DeleteOutcomeDTO>("/api/services/" + encodeURIComponent(id), { method: "DELETE", ...(confirmation ? { body: JSON.stringify({ confirmation }) } : {}) }),
+  deleteService: (id: string) => apiRequest<DeleteOutcomeDTO>("/api/services/" + encodeURIComponent(id), { method: "DELETE" }),
+  /** Removes a database and its data. With `last_backup` it makes a backup first, and stops when that fails. */
+  deleteDatabase: (id: string, input: { confirmation: string; last_backup: boolean }) =>
+    apiRequest<{ status: "queued"; operation: DatabaseOperationDTO }>("/api/services/" + encodeURIComponent(id), { method: "DELETE", body: JSON.stringify(input) }),
+  databaseUsers: (id: string, signal?: AbortSignal) => apiRequest<{ apps: DatabaseUserDTO[] }>(`/api/database-services/${encodeURIComponent(id)}/apps`, { signal }),
   restoreDeletedDatabase: (id: string) =>
     apiRequest<{ status: "queued"; operations: DatabaseOperationDTO[] }>(
       `/api/database-services/${encodeURIComponent(id)}/restore-deleted`,
       { method: "POST" },
     ),
-  purgeDatabaseService: (id: string, confirmation: string) =>
-    apiRequest<{ status: "purged" }>(`/api/database-services/${encodeURIComponent(id)}/purge`, { method: "DELETE", body: JSON.stringify({ confirmation }) }),
   databaseRuntimeAction: (instanceID: string, action: "start" | "stop" | "restart") =>
     apiRequest<{ status: "queued"; operation: DatabaseOperationDTO }>(
       `/api/database-instances/${encodeURIComponent(instanceID)}/${action}`,
@@ -806,8 +816,9 @@ export const api = {
   databaseBackupPolicy: (instanceID: string, signal?: AbortSignal) => apiRequest<{ policy: DatabaseBackupPolicyDTO | null }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { signal }),
   saveDatabaseBackupPolicy: (instanceID: string, input: { destination_id: string; enabled: boolean; schedule: string; timezone: string; retention_days: number }) => apiRequest<{ policy: DatabaseBackupPolicyDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { method: "PUT", body: JSON.stringify(input) }),
   databaseBackups: (instanceID: string, signal?: AbortSignal) => apiRequest<{ backups: DatabaseBackupDTO[] }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { signal }),
+  deletedDatabaseBackups: (signal?: AbortSignal) => apiRequest<{ backups: DeletedDatabaseBackupDTO[] }>("/api/database-backups/deleted", { signal }),
   createDatabaseBackup: (instanceID: string) => apiRequest<{ backup: DatabaseBackupDTO; operation: DatabaseOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { method: "POST" }),
-  restoreDatabaseBackup: (backupID: string, input: { mode?: "new_service" | "replace_current"; target_instance_id?: string; confirmation?: string }) =>
+  restoreDatabaseBackup: (backupID: string, input: { mode?: "new_service" | "replace_current"; target_instance_id?: string; confirmation?: string; application_id?: string; environment_id?: string; name?: string }) =>
     apiRequest<{ status: "queued"; operation: DatabaseOperationDTO; target_instance?: DatabaseInstanceDTO }>(`/api/database-backups/${encodeURIComponent(backupID)}/restore`, { method: "POST", body: JSON.stringify(input) }),
   deleteDatabaseBackup: (backupID: string) => apiRequest<{ status: "deleted" }>(`/api/database-backups/${encodeURIComponent(backupID)}`, { method: "DELETE" }),
   createDatabaseBinding: (instanceID: string, input: { consumer_service_id: string; variable_key: string; replace_existing?: boolean }) => apiRequest<{ binding: { id: string } }>(`/api/database-instances/${encodeURIComponent(instanceID)}/bindings`, { method: "POST", body: JSON.stringify(input) }),

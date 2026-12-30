@@ -195,7 +195,7 @@ export function PartsPage() {
           <Body>
             <Row>
               <ConfirmationAction trigger={<Button variant="outline">Restart</Button>} title="Restart shop / web?" description="It is offline for a few seconds." confirmLabel="Restart" />
-              <ConfirmationAction destructive trigger={<Button variant="destructive">Delete database</Button>} title="Delete orders-db?" description="You can restore it for seven days. After that, the data is gone." confirmLabel="Delete database" confirmationText="orders-db" />
+              <ConfirmationAction destructive trigger={<Button variant="destructive">Delete database</Button>} title="Delete orders-db?" description="Its data is gone at once, and nobody can get it back." confirmLabel="Delete database" confirmationText="orders-db" />
             </Row>
           </Body>
         </Tray>

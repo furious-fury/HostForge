@@ -23,9 +23,16 @@ changes, since the API has not yet reached 1.0 stability.
   port, and list IP addresses if only those may connect. It needs no config
   file and no domain: without one it uses the free `sslip.io` address of the
   server.
+- **A Backups page.** It shows the last backup of every database. It also keeps
+  the backups of deleted databases, and makes a new database from one.
 
 ### Changed
 
+- **Deleting a database frees its space at once.** Before, the data stayed for
+  seven days. Now the dialog shows the space you get back and the apps that use
+  the database, and offers a last backup. If that backup fails, nothing is
+  deleted. Databases that wait for their date already can be restored until
+  then, or deleted now. `scripts/purge-retained-databases-now.sh` is gone.
 - **A new PostgreSQL database is always private.** With
   `HOSTFORGE_DATABASE_GATEWAYS_ENABLED=true` it used to get a public address by
   itself. That setting no longer has an effect.

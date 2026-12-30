@@ -13,6 +13,7 @@ import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { LastBackup } from "@/database-parts"
 import { isRunning } from "@/lib/deployments"
+import { knownTime } from "@/lib/format"
 import { databaseTabPath, newServicePath, servicePath, textLink } from "@/lib/links"
 import { newestFirst, type ProjectDetail, type ServiceDetail, type ServiceRow, serviceRows } from "@/lib/services"
 import { ProjectPage } from "@/project-page"
@@ -126,8 +127,8 @@ const databaseColumns = [
 
 const deletedColumns = [
   { label: "Database", render: (item: ServiceHere) => <Name service={item.service} href={databaseHref(item)} /> },
-  { label: "Now", render: ({ instance }: ServiceHere) => <Status tone="off">{instance?.status === "purging" ? "Deleting its data" : "Deleted"}</Status> },
-  { label: "Data is kept until", render: ({ instance }: ServiceHere) => instance?.purge_after ? new Date(instance.purge_after).toLocaleString() : "Not known", mono: true },
+  { label: "Now", render: ({ instance }: ServiceHere) => <Status tone="off">{instance?.status === "purging" ? "Deleting" : "Deleted"}</Status> },
+  { label: "Data is kept until", render: ({ instance }: ServiceHere) => knownTime(instance?.purge_after) ? new Date(instance!.purge_after!).toLocaleString() : "Not kept", mono: true },
 ]
 
 function usedBy({ detail, instance, names }: ServiceHere) {
