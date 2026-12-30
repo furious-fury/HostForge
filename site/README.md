@@ -9,7 +9,7 @@ What the landing page says must be true for the current release. Check it when a
 ```bash
 npm install
 npm run dev      # vite-react-ssg dev (SSR in dev)
-npm run build    # SSG + copy raw .md + sitemap + llms.txt
+npm run build    # SSG + files for AI agents + sitemap
 npm run preview  # vite preview (serves dist/)
 ```
 
@@ -37,7 +37,7 @@ SITE_URL=https://docs.yourdomain.com npm run build
 
 Artifacts for AI agents:
 
-- `/docs/<slug>.md` — raw Markdown (with frontmatter), copied from `src/content/docs/*.md`
-- `/llms.txt` — short index with links
+- `/docs/<slug>.md` — raw Markdown (with frontmatter) from `src/content/docs/*.md`
+- `/llms.txt` — what HostForge is, its limits, and links to the Markdown pages. Written in `scripts/agent-files.ts`; keep the limits true for the current release
 - `/llms-full.txt` — concatenated doc bodies (no frontmatter)
 - `/sitemap.xml` — URLs derived from slugs

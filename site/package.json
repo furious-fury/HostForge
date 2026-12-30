@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite-react-ssg dev",
-    "build": "vite-react-ssg build && tsx scripts/copy-raw-md.ts && tsx scripts/build-sitemap.ts && tsx scripts/build-llms.ts",
+    "build": "vite-react-ssg build && tsx scripts/write-agent-files.ts && tsx scripts/build-sitemap.ts",
     "preview": "vite preview"
   },
   "dependencies": {
