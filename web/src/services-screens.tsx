@@ -417,7 +417,7 @@ function PlannedServiceType({ icon: Icon, title, description }: { icon: React.Co
 }
 
 /** One database, and the old address of an app. An app opens in the environment you mean. */
-export function ServiceOverview({ applicationID, service: serviceID, page = "" }: { applicationID: string; service: string; page?: "" | "/deployments" }) {
+export function ServiceOverview({ applicationID, service: serviceID, page = "" }: { applicationID: string; service: string; page?: "" | "/deployments" | "/logs" | "/metrics" }) {
   const { search, hash } = useLocation()
   const serviceQuery = useQuery({
     queryKey: queryKeys.service(serviceID),

@@ -95,6 +95,8 @@ describe("old addresses", () => {
     ["/projects/shop/services/web", servicePage],
     ["/projects/shop/services/web?environment=Staging", "/projects/shop/staging/web"],
     ["/projects/shop/services/web/deployments", `${servicePage}/deployments`],
+    ["/projects/shop/services/web/logs?environment=Production", `${servicePage}/logs`],
+    ["/projects/shop/services/web/metrics?environment=Staging", "/projects/shop/staging/web/metrics"],
     ["/projects/shop/deployments", "/deployments?project=shop"],
     ["/projects/shop/production/db", "/projects/shop/services/db"],
   ])("%s opens %s", async (from, to) => {
@@ -125,7 +127,8 @@ describe("service", () => {
   it("links the other tabs to the same environment", async () => {
     open(servicePage)
     const tabs = await screen.findByRole("navigation", { name: "Service navigation" })
-    expect(within(tabs).getByRole("link", { name: "Logs" })).toHaveAttribute("href", "/projects/shop/services/web/logs?environment=Production")
+    expect(within(tabs).getByRole("link", { name: "Logs" })).toHaveAttribute("href", `${servicePage}/logs`)
+    expect(within(tabs).getByRole("link", { name: "Variables" })).toHaveAttribute("href", "/projects/shop/services/web/environment?environment=Production")
     expect(within(screen.getByRole("navigation", { name: "Environment" })).getByRole("link", { name: "Staging" })).toHaveAttribute("href", "/projects/shop/staging/web")
   })
 
@@ -305,6 +308,100 @@ describe("deployment", () => {
     vi.spyOn(api, "deploymentLogs").mockRejectedValue(new APIError(404, "deployment_log_not_found"))
     open(page("old"))
     expect(await screen.findByText("This deploy wrote no log.")).toBeInTheDocument()
+  })
+})
+
+describe("logs", () => {
+  const page = `${servicePage}/logs`
+
+  it("follows the app, and keeps new lines for later while it is paused", async () => {
+    const user = userEvent.setup()
+    open(page)
+    const log = await screen.findByRole("log", { name: "app log" })
+    expect(LogSocket.last?.url).toContain("/api/deployments/live/logs/live?source=container")
+    act(() => LogSocket.last?.onopen?.())
+    expect(screen.getByText("Live", { selector: "[role=status]" })).toBeInTheDocument()
+    LogSocket.last?.send({ t: "chunk", d: "listening\n" })
+    expect(within(log).getByText("listening")).toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Pause" }))
+    LogSocket.last?.send({ t: "chunk", d: "error: no database\n" })
+    expect(screen.getByText("Paused")).toBeInTheDocument()
+    expect(within(log).queryByText("error: no database")).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole("button", { name: "Continue" }))
+    expect(within(log).getByText("error: no database")).toHaveClass("text-bad")
+    expect(within(log).getAllByText("listening")).toHaveLength(1)
+
+    await user.click(screen.getByRole("button", { name: "Clear" }))
+    expect(within(log).queryByText("listening")).not.toBeInTheDocument()
+
+    act(() => LogSocket.last?.onclose?.())
+    expect(screen.getByText("Connection lost. Trying again.")).toBeInTheDocument()
+  })
+
+  it("says that a stopped app has nothing to follow", async () => {
+    mockServer({ state: { desired_state: "stopped" } })
+    LogSocket.last = undefined
+    open(page)
+    expect(await screen.findByText(/The app is stopped, so there is nothing to follow/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Start" })).toBeInTheDocument()
+    expect(LogSocket.last).toBeUndefined()
+  })
+
+  it("shows the last lines of an app that crashes", async () => {
+    mockServer({ state: { current_container: { id: "c", docker_container_id: "c", internal_port: 3000, host_port: 1, status: "RUNNING", updated_at: "", runtime: { state: "crashing", restarts: 2, exit_code: 1 } } } })
+    open(page)
+    expect(await screen.findByRole("alert")).toHaveTextContent("The app does not run now")
+    expect(screen.getByRole("log", { name: "app log" })).toBeInTheDocument()
+  })
+
+  it("has one Deploy button before the first deploy", async () => {
+    mockServer({ stagingBranch: "develop" })
+    open("/projects/shop/staging/web/logs")
+    expect(await screen.findByText(/The app has no log yet/)).toBeInTheDocument()
+    expect(screen.getAllByRole("button", { name: "Deploy" })).toHaveLength(1)
+  })
+})
+
+describe("metrics", () => {
+  const page = `${servicePage}/metrics`
+  const sample = (secondsAgo: number, cpu: number, received: number) => ({ id: secondsAgo, service_id: "web", environment_id: "production", cpu_percent: cpu, memory_bytes: 142 * 1024 ** 2, network_rx_bytes: received, network_tx_bytes: 0, sampled_at: new Date(Date.now() - secondsAgo * 1000).toISOString() })
+
+  it("shows the number now and the highest one, and keeps the range in the address", async () => {
+    const user = userEvent.setup()
+    const metrics = vi.spyOn(api, "serviceMetrics").mockResolvedValue({ supported: true, samples: [sample(600, 130, 0), sample(20, 4, 1000), sample(10, 12, 1000 + 20 * 1024 * 10)] })
+    open(page)
+    const cpu = await screen.findByRole("region", { name: "CPU" })
+    expect(cpu).toHaveTextContent(/12%.*Highest 130%.*200%/)
+    expect(within(cpu).getByRole("img", { name: "CPU since 1h ago. The highest was 130%." })).toBeInTheDocument()
+    expect(screen.getByRole("region", { name: "Memory" })).toHaveTextContent("142 MB")
+    expect(screen.getByRole("region", { name: "Network in" })).toHaveTextContent(/20 KB\/s/)
+    expect(metrics).toHaveBeenCalledWith("web", "production", 360, expect.anything())
+
+    await user.click(screen.getByRole("combobox", { name: "Time range" }))
+    await user.click(await screen.findByRole("option", { name: "Last 2 hours" }))
+    expect(address()).toBe(`${page}?range=2h`)
+    await waitFor(() => expect(metrics).toHaveBeenCalledWith("web", "production", 720, expect.anything()))
+  })
+
+  it("says when the numbers are old", async () => {
+    mockServer({ state: { desired_state: "stopped" } })
+    vi.spyOn(api, "serviceMetrics").mockResolvedValue({ supported: true, stale: true, stale_reason: "service_stopped", samples: [sample(7200, 4, 0)] })
+    open(page)
+    expect(await screen.findByText("The app does not run now. The last ones are from 2h ago.")).toBeInTheDocument()
+  })
+
+  it("waits for the first samples", async () => {
+    vi.spyOn(api, "serviceMetrics").mockResolvedValue({ supported: true, samples: [] })
+    open(page)
+    expect(await screen.findByText("Collecting the first samples. They come every 10 seconds.")).toBeInTheDocument()
+  })
+
+  it("can try again", async () => {
+    vi.spyOn(api, "serviceMetrics").mockRejectedValue(new APIError(500, "list_service_metrics_failed"))
+    open(page)
+    expect(await screen.findByText("Could not load the metrics.")).toBeInTheDocument()
   })
 })
 

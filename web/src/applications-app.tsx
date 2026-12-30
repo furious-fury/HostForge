@@ -29,12 +29,14 @@ const loadCreateApplication = () => import("@/create-application")
 const loadDeployment = () => import("@/deployment-screen")
 const loadDeployments = () => import("@/deployments-screen")
 const loadService = () => import("@/service-screen")
+const loadServiceLogs = () => import("@/service-logs-screen")
+const loadServiceMetrics = () => import("@/service-metrics-screen")
 const loadOperations = () => import("@/operations-screens")
 const loadObservability = () => import("@/observability-screen")
 const loadPlatform = () => import("@/platform-screens")
 const loadServices = () => import("@/services-router")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadCreateApplication, loadDeployment, loadDeployments, loadService, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
+const routeModuleLoaders = [loadOverview, loadApplicationActivity, loadCreateApplication, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadOperations, loadObservability, loadPlatform, loadServices, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const ApplicationActivity = lazy(() => loadApplicationActivity().then((module) => ({ default: module.ApplicationActivity })))
@@ -43,6 +45,8 @@ const AllDeploymentsScreen = lazy(() => loadDeployments().then((module) => ({ de
 const ServiceDeploymentsScreen = lazy(() => loadDeployments().then((module) => ({ default: module.ServiceDeploymentsScreen })))
 const DeploymentScreen = lazy(() => loadDeployment().then((module) => ({ default: module.DeploymentScreen })))
 const ServiceScreen = lazy(() => loadService().then((module) => ({ default: module.ServiceScreen })))
+const ServiceLogsScreen = lazy(() => loadServiceLogs().then((module) => ({ default: module.ServiceLogsScreen })))
+const ServiceMetricsScreen = lazy(() => loadServiceMetrics().then((module) => ({ default: module.ServiceMetricsScreen })))
 const DomainsScreen = lazy(() => loadOperations().then((module) => ({ default: module.DomainsScreen })))
 const EnvironmentScreen = lazy(() => loadOperations().then((module) => ({ default: module.EnvironmentScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
@@ -181,6 +185,9 @@ function newScreen(path: string) {
   const place = { projectID, environmentID, serviceID }
   if (!tab) return <ServiceScreen place={place} />
   if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
+  if (deploymentID) return undefined
+  if (tab === "logs") return <ServiceLogsScreen place={place} />
+  if (tab === "metrics") return <ServiceMetricsScreen place={place} />
 }
 
 export default function ApplicationsApp() {

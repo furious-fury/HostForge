@@ -1,11 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import { api, type ApplicationDTO, type EnvironmentDTO, type ServiceDTO } from "@/api"
-import { DomainsScreen, EnvironmentScreen, ServiceMetrics } from "@/operations-screens"
+import { DomainsScreen, EnvironmentScreen } from "@/operations-screens"
 import { formatRuntimeLogLine } from "@/runtime-log-format"
 import { ToastProvider } from "@/toast-provider"
 
@@ -191,35 +191,5 @@ describe("operations screens", () => {
 
     expect(formatRuntimeLogLine(line)).toBe("[access] 200 GET /img/children.jpg · 1 ms · 29.3 KB · 143.105.174.165")
     expect(formatRuntimeLogLine("server started")).toBe("server started")
-  })
-
-  it("requests persisted service metric ranges from the server", async () => {
-    const user = userEvent.setup()
-    mockApplication()
-    const sample = {
-      id: 1,
-      service_id: service.id,
-      environment_id: environment.id,
-      cpu_percent: 12.5,
-      memory_bytes: 64 * 1024 * 1024,
-      network_rx_bytes: 1024,
-      network_tx_bytes: 2048,
-      sampled_at: "2026-07-15T12:00:00Z",
-    }
-    const metrics = vi.spyOn(api, "serviceMetrics").mockResolvedValue({
-      supported: true,
-      stale: false,
-      sample_interval_seconds: 10,
-      sample,
-      samples: [sample],
-    })
-
-    renderScreen(<ServiceMetrics applicationID={application.id} service={service.id} />)
-    expect(await screen.findByText("Persisted Docker resource samples for the active container.")).toBeInTheDocument()
-    expect(metrics).toHaveBeenCalledWith(service.id, environment.id, 360, expect.any(AbortSignal))
-
-    await user.click(screen.getByRole("combobox", { name: "Metric time range" }))
-    await user.click(await screen.findByRole("option", { name: "2 hours" }))
-    await waitFor(() => expect(metrics).toHaveBeenCalledWith(service.id, environment.id, 720, expect.any(AbortSignal)))
   })
 })

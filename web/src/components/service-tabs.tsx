@@ -27,8 +27,8 @@ export function ServiceTabs({ active, serviceID, applicationID, environment }: S
       tabs={[
         { label: "Overview", href: base.overview + base.search },
         { label: "Deployments", href: `${base.overview}/deployments${base.search}` },
-        { label: "Logs", href: old("logs") },
-        { label: "Metrics", href: old("metrics") },
+        { label: "Logs", href: `${base.overview}/logs${base.search}` },
+        { label: "Metrics", href: `${base.overview}/metrics${base.search}` },
         { label: "Variables", href: old("environment") },
         { label: "Domains", href: old("domains") },
         { label: "Settings", href: old("settings") },

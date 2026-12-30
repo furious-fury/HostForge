@@ -14,7 +14,7 @@ import { When } from "@/components/when"
 import { Change, DeploymentStatus, ReleaseAction, RunningDeployment } from "@/deployment-parts"
 import { isRunning } from "@/lib/deployments"
 import { formatMemory, percentText, relativeTime } from "@/lib/format"
-import { oldTabPath, servicePath, type ServicePlace, textLink } from "@/lib/links"
+import { oldTabPath, type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { findProblems } from "@/lib/problems"
 import type { ServiceRow } from "@/lib/services"
 import { DeployAction, RestartAction } from "@/service-parts"
@@ -48,7 +48,7 @@ function ServiceOverview({ service, row, state, latest }: ServicePageData) {
       {latest.filter(isRunning).map((deployment) => <RunningDeployment key={deployment.id} deployment={deployment} />)}
       {row.liveDeploymentID && <PublicAddress row={row} status={state?.public_url_status} />}
 
-      <Tray title="Latest deployments" aside={<Link to={`${servicePath(row)}/deployments`} className={textLink}>View all</Link>}>
+      <Tray title="Latest deployments" aside={<Link to={serviceTabPath(row, "deployments")} className={textLink}>View all</Link>}>
         <DataTable label="Latest deployments" columns={deploymentColumns} rows={latest} rowKey={({ id }) => id} />
       </Tray>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -98,7 +98,7 @@ function UseNow({ row }: { row: ServiceRow }) {
   const serverMemory = host.data?.sample?.mem.total_bytes
 
   return (
-    <Tray title="Use now" aside={<Link to={oldTabPath(row, "metrics")} className={textLink}>History</Link>}>
+    <Tray title="Use now" aside={<Link to={serviceTabPath(row, "metrics")} className={textLink}>History</Link>}>
       {row.state !== "running"
         ? <EmptyState>The app does not run, so it uses nothing.</EmptyState>
         : metrics.isPending

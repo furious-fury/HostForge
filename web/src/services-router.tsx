@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button"
 
 const DomainsScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.DomainsScreen })))
 const EnvironmentScreen = lazy(() => import("@/operations-screens").then((module) => ({ default: module.EnvironmentScreen })))
-const ServiceLogs = lazy(() => import("@/operations-screens").then((module) => ({ default: module.ServiceLogs })))
-const ServiceMetrics = lazy(() => import("@/operations-screens").then((module) => ({ default: module.ServiceMetrics })))
 const ServiceSettings = lazy(() => import("@/settings-screens").then((module) => ({ default: module.ServiceSettings })))
 const AddService = lazy(() => import("@/services-screens").then((module) => ({ default: module.AddService })))
 const ServiceOverview = lazy(() => import("@/services-screens").then((module) => ({ default: module.ServiceOverview })))
@@ -21,8 +19,8 @@ export function ServicesRouter({ path }: { path: string }) {
   if (operationParts.length === 6 && operationParts[1] === "projects" && operationParts[3] === "services") {
     const service = operationParts[4]
     const operation = operationParts[5]
-    if (operation === "logs") return <ServiceLogs applicationID={operationParts[2]} service={service} />
-    if (operation === "metrics") return <ServiceMetrics applicationID={operationParts[2]} service={service} />
+    if (operation === "logs") return <ServiceOverview applicationID={operationParts[2]} service={service} page="/logs" />
+    if (operation === "metrics") return <ServiceOverview applicationID={operationParts[2]} service={service} page="/metrics" />
     if (operation === "environment") return <EnvironmentScreen scope="service" applicationID={operationParts[2]} service={service} />
     if (operation === "domains") return <DomainsScreen scope="service" applicationID={operationParts[2]} service={service} />
     if (operation === "settings") return <ServiceSettings applicationID={operationParts[2]} serviceID={service} />
