@@ -5,11 +5,11 @@ import { CodeBlock } from "./CodeBlock";
 const INSTALL_SNIPPET = `# On a fresh Ubuntu 24.04 host
 curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash`;
 
-const CLI_SNIPPET = `# Continue in the authenticated control plane
-# 1. Configure the GitHub App and synchronize installations
-# 2. Create an application and add a repository-backed service
-# 3. Select production/staging branches, then deploy
-# 4. Add a domain; HostForge validates Caddy before reload`;
+const CLI_SNIPPET = `# Open the address that the installer printed
+# 1. Sign in with the password below it
+# 2. Choose an address for the dashboard
+# 3. Connect GitHub
+# 4. Pick a repository and deploy your first app`;
 
 const VIEWPORT = { once: true, margin: "0px 0px -10% 0px" } as const;
 
@@ -29,15 +29,15 @@ export function CodeSampleSection() {
             One installer on one host. Deploys stay under your control.
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted md:text-lg">
-            The installer provisions the daemon, Docker, Caddy, and the control plane. Point a DNS record at the box and
-            you're shipping — no Kubernetes, no external control plane, no per-seat pricing.
+            The installer sets up Docker, Caddy and HostForge. Your first app gets a free address, so you need no domain to
+            start. No Kubernetes, no external control plane, no per-seat pricing.
           </p>
           <ul className="mt-6 space-y-2 text-sm text-muted">
             <li className="flex gap-2">
               <span className="text-primary" aria-hidden>
                 ▸
               </span>
-              <span>Systemd units for the daemon and Caddy</span>
+              <span>Systemd units for HostForge and Caddy</span>
             </li>
             <li className="flex gap-2">
               <span className="text-primary" aria-hidden>
@@ -64,7 +64,7 @@ export function CodeSampleSection() {
           className="flex flex-col gap-4"
         >
           <CodeBlock title="install" language="bash" code={INSTALL_SNIPPET} />
-          <CodeBlock title="first deploy" language="hostforge" code={CLI_SNIPPET} />
+          <CodeBlock title="first deploy" language="browser" code={CLI_SNIPPET} />
         </motion.div>
       </div>
     </section>

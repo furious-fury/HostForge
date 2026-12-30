@@ -606,9 +606,9 @@ Each step is one pull request or a few small ones. The app works after every ste
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
 8. ✅ **Activity, Observability and Health** (21, 22, 28).
 9. ✅ **Settings** (23).
-10. ✅ **Clean up.** The old screens, old styles and the lint exception list are gone. One thing waits for the release with the new names: change "application" to "project" on the website and in the README.
+10. ✅ **Clean up.** The old screens, old styles and the lint exception list are gone. The README and the website say "project" since 0.10.0.
 
-**Next, in this order:** more depth in light mode. Still open: a run on a real server, with a real sign-in through GitHub.
+**Still open:** more depth in light mode, which waits by choice, the look of the website, which is still the old one, and a run on a real server.
 
 In step 1, today's screens get the new colours and fonts, but keep their layouts. Check them all after that step.
 

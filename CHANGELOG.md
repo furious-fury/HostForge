@@ -9,8 +9,31 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-30
+
+A new dashboard from the first screen to the last, a guided setup, and a sign-in
+with a password or GitHub. Apps get a working address without a domain.
+
+**Before you update from 0.9.8**
+
+- This release changes the database. HostForge saves a copy first, and going
+  back to 0.9.8 needs that copy (`docs/vps-update.md`).
+- Run the update as before: `cd /opt/hostforge && sudo
+  ./scripts/vps-update-and-smoke.sh`. After that, `sudo hostforge update` does it.
+- Everyone signs in once more, with the admin secret you have now. Then set a
+  password or link GitHub in Settings > Access.
+- Open the HTTP port for the free addresses: `sudo ufw allow 80/tcp`.
+
 ### Added
 
+- **A new look.** The dashboard is rebuilt on one design, with light and dark
+  mode, a choice of accent colors, and every page also made for a phone. The
+  menu lists databases, domains, backups and activity, and the search opens
+  with Ctrl K from everywhere.
+- **Projects and apps.** What was called an application is now a project, and the
+  things in it are apps and databases. The API keeps the older names.
+- **Crashed apps show.** An app that ends by itself now reads as crashing, with
+  the number of restarts, on Overview and on its page.
 - **Apps get a working address without a domain.** Until a platform domain is
   registered, each deployed app gets a free `sslip.io` address that contains
   the server's IP, such as `web-shop.198-51-100-7.sslip.io` (ADR-0002 §22.3).
@@ -115,6 +138,30 @@ changes, since the API has not yet reached 1.0 stability.
   one reads `web-shop.example.com` instead of three random words. Existing
   addresses keep their names.
 
+### Fixed
+
+- **Pop-up messages work over plain HTTP.** On a new server without HTTPS each
+  one threw an error, so an action that worked looked as if it had failed.
+- **The page of a database shows its real state.** It said "Running" while the
+  image was still downloading, and "Provisioning" for a stopped database.
+- **Short app output shows right away.** The server kept it until it had 8 KB,
+  so a quiet app looked silent. When the live log cannot connect, the page now
+  says so and tries again.
+- **The Health page no longer warns for no reason.** It reported a failed check
+  on a new server that has no address yet, and after you left a page while the
+  check was running.
+- **The charts show an idle server.** CPU below 0.5% drew nothing, and memory
+  and disk had no history.
+- **You can connect GitHub from your own computer.** GitHub refused, because it
+  cannot reach a local address. HostForge now connects without a webhook there,
+  so you deploy with the button.
+- **Requests count as failed only when HostForge failed.** The numbers also
+  counted the health check of the webhook address, every 20 seconds, and
+  requests that the browser stopped because you left the page.
+- **"Sync routes" repairs a changed route file.** It did nothing when no route
+  had changed in HostForge, even if somebody had edited or deleted the Caddy
+  file. It now always writes the file and reloads Caddy.
+
 ## [0.9.8] - 2026-12-29
 
 ### Added
@@ -179,12 +226,6 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Fixed
 
-- **Requests count as failed only when HostForge failed.** The numbers also
-  counted the health check of the webhook address, every 20 seconds, and
-  requests that the browser stopped because you left the page.
-- **"Sync routes" repairs a changed route file.** It did nothing when no route
-  had changed in HostForge, even if somebody had edited or deleted the Caddy
-  file. It now always writes the file and reloads Caddy.
 - **A server that is down can be updated or rolled back.** The update helper
   asked the running HostForge for its version first, and quit without a
   message when nothing answered.

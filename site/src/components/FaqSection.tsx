@@ -5,23 +5,23 @@ type QA = { q: string; a: string };
 const FAQS: QA[] = [
   {
     q: "Is HostForge self-hosted only?",
-    a: "Yes. There is no managed service. You install the daemon on your own Linux host and own every bit of the stack — binaries, database, containers, and traffic.",
+    a: "Yes. There is no managed service. You install it on your own Linux server, and everything stays there: the code, the databases and the traffic.",
   },
   {
     q: "Which operating systems are supported?",
-    a: "Debian 12+ and Ubuntu 22.04+ are the primary targets. Any recent systemd-based Linux with Docker should work; the installer assumes apt for dependencies.",
+    a: "Ubuntu 24.04. The installer is tested on a clean Ubuntu 24.04 machine, and other systems are not supported.",
   },
   {
     q: "Do I have to use Caddy?",
-    a: "Caddy ships as the default reverse proxy because of its atomic config reloads and automatic HTTPS. The cutover logic is decoupled enough that swapping in Traefik or nginx is possible, but unsupported today.",
+    a: "Yes. The installer sets it up for you, and it gets the HTTPS certificates by itself. Traefik and nginx are not supported.",
   },
   {
-    q: "How does authentication work?",
-    a: "Local accounts stored in SQLite with hashed passwords. The control plane issues short-lived session tokens; the CLI uses API tokens minted from the UI. No SSO yet.",
+    q: "How do I sign in?",
+    a: "With a password that the installer makes for you, or with your GitHub account. One of the two is enough. HostForge has one owner today, so there are no accounts for a team yet.",
   },
   {
     q: "How do I upgrade HostForge itself?",
-    a: "Re-run the installer script or update the systemd-managed binary. Schema migrations run on start; SQLite means a cp of the database file is your backup.",
+    a: "The menu tells you when a new version is out. Run sudo hostforge update on the server. Your apps keep running, and HostForge saves a copy of its database before it changes it.",
   },
 ];
 

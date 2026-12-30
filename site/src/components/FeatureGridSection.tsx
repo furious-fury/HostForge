@@ -15,42 +15,42 @@ const FEATURES: Feature[] = [
   {
     eyebrow: "02",
     title: "Caddy zero-downtime cutover",
-    body: "Each deploy lands on a candidate container, passes a loopback health probe, then Caddy flips upstreams atomically.",
+    body: "Each deploy starts beside the running version and must pass a health check. Then Caddy switches, and visitors notice nothing.",
   },
   {
     eyebrow: "03",
     title: "Live WebSocket logs",
-    body: "Stream resumable build and runtime logs from the server into the authenticated control plane.",
+    body: "Follow a build line by line while it runs, then the logs of the running app.",
   },
   {
     eyebrow: "04",
     title: "Observability built in",
-    body: "HTTP access logs, deployment-step timings, service metrics, and failure reasons scoped by application and environment.",
+    body: "See what failed and why, how long each deploy step takes, and the CPU and memory of every service.",
   },
   {
     eyebrow: "05",
     title: "Linux host metrics",
-    body: "CPU, memory, disk, and network panels read directly from the host — the same box that serves your apps.",
+    body: "CPU, memory, disk and network of the server that runs your apps, with 30 days of history.",
   },
   {
     eyebrow: "06",
     title: "Encrypted environment config",
-    body: "Application variables and service overrides are encrypted at rest and injected only into the targeted environment deployment.",
+    body: "Variables are encrypted on disk and reach only the app and the environment that you set them for.",
   },
   {
     eyebrow: "07",
     title: "GitHub webhooks",
-    body: "Wire a webhook once; HostForge redeploys on push with signature verification and idempotent build ids.",
+    body: "The setup connects GitHub for you. After that, a push to the branch deploys it.",
   },
   {
     eyebrow: "08",
-    title: "React UI + command palette",
-    body: "Brutalist, keyboard-first control plane with ⌘K, live deploy status, and a unified light/dark theme.",
+    title: "A dashboard that works on a phone",
+    body: "Find anything with Ctrl K or ⌘K, in light or dark mode and with the accent color you like.",
   },
   {
     eyebrow: "09",
-    title: "SQLite persistence",
-    body: "A single file at rest. Back it up with cp. No Postgres, no Redis, no external dependencies to babysit.",
+    title: "Databases with backups",
+    body: "PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey, with encrypted backups to Cloudflare R2 or other S3 storage.",
   },
 ];
 
@@ -72,8 +72,7 @@ export function FeatureGridSection() {
             Everything a single-host PaaS actually needs.
           </h2>
           <p className="mt-4 text-base text-muted md:text-lg">
-            Nine primitives that turn one Linux box into a production-ready deploy target — without handing your
-            infrastructure to anyone.
+            One Linux server becomes the place where your apps and databases live, and it stays yours.
           </p>
         </motion.div>
 

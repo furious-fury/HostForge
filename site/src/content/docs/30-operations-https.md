@@ -1,41 +1,42 @@
 ---
 title: Operations and HTTPS
-description: Firewall expectations, operator validation phases, and where to record smoke-test evidence.
+description: Firewall, certificates, what to back up, and what to check when an app does not answer.
 slug: operations-https
 group: Operations
 order: 30
 ---
 
-## Firewall and exposure
+## Firewall
 
-- **Caddy** (or another edge proxy) should own inbound **TCP 80** and **443** on the public interface for ACME HTTP-01 and browser traffic.
-- The **HostForge API** port should **not** be world-exposed unless you intend it: bind to loopback and reverse-proxy admin paths, or restrict by source IP / VPN.
+- Open TCP ports **80** and **443** for Caddy. Port 80 is needed for certificates and for the first visit over plain HTTP.
+- Keep the port of HostForge itself (**8080**) on `127.0.0.1`. Caddy forwards the dashboard to it.
+- Open another port only for a database with outside access.
 
-## Operator validation (phase 1)
+## Certificates
 
-The main repository ships a staged runbook: **`docs/operator-validation-phase1.md`**.
+Caddy gets and renews the certificates by itself. HostForge shows the state of each one on the **Domains** page, with the reason when one is missing. The usual reason is a DNS record that does not point at this server.
 
-Sections:
+## Back up HostForge itself
 
-1. **§1.1 — Docker runtime proof** — recorded **PASS** (example: WSL2 + Docker Engine, 2026-04-19 in the operator validation record).
-2. **§1.2 — Public HTTPS + restarts** — **Pending** until exercised on a VPS with real DNS and Caddy.
-3. **§1.3 — Zero-downtime redeploy** — **Pending** until observed under load or a scripted curl loop through Caddy.
+HostForge copies its own database every 6 hours and keeps the copies for 14 days. It also makes one before an update changes the database. These copies are on the same server, so also keep these somewhere else:
 
-Completing §1.2 / §1.3 closes important **checkbox exits** in `task_list.md` that code alone cannot prove.
+- `/var/lib/hostforge`
+- `/etc/hostforge/hostforge.env`, which has the encryption key
 
-## TLS responsibility
+A copy of the database without that key does not restore your variables and passwords.
 
-**TLS issuance and renewal** are handled by **Caddy automatic HTTPS** (typically Let’s Encrypt). HostForge stores **`ssl_status`** in SQLite based on **validate/reload** outcomes, not by re-implementing ACME.
+## Your own proxy in front of HostForge
 
-Optional **`HOSTFORGE_CADDY_CERT_POLL_INTERVAL_SEC`** mirrors operator-facing cert hints into SQLite without duplicating ACME state.
+Forward **WebSocket upgrade** headers for `/api/deployments/*/logs/live`. Allow connections to stay quiet for a few minutes, because a build can print nothing for a while.
 
-## Logs and long-lived connections
+## When an app does not answer
 
-If you terminate TLS at Caddy, ensure **WebSocket upgrade** headers are forwarded for **`/api/deployments/*/logs/live`**, and proxy idle timeouts exceed your longest quiet build phases. The server emits JSON **heartbeats** on log streams to survive proxies that ignore WS ping frames.
+1. Open the app. Its status says if it runs, crashes or was never deployed, and its **Logs** tab says why.
+2. Open **Domains**. It shows broken addresses first, with the fix.
+3. Open **Health**. It checks Docker, Caddy and the webhook address. **Sync routes** writes all routes again.
+4. If the dashboard does not open either, run this on the server:
 
-## Incident checklist (short)
-
-1. **`docker ps`** — is the candidate container up? Published port?
-2. **HostForge deployment row** — status and `error_message`.
-3. **`caddy validate`** with your root config — syntax errors in the imported fragment?
-4. **`dig`** — does the public hostname still point at the old parking IP?
+```bash
+sudo systemctl status hostforge-server caddy docker
+sudo journalctl -u hostforge-server -n 50
+```

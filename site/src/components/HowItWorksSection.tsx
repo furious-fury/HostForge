@@ -10,27 +10,27 @@ const STEPS: Step[] = [
   {
     number: "01",
     title: "Clone",
-    body: "The selected service repository is cloned at the environment's exact branch or commit.",
+    body: "HostForge gets your repository at the exact commit of the branch.",
   },
   {
     number: "02",
     title: "Build",
-    body: "Railpack detects the stack and BuildKit produces an isolated HostForge image.",
+    body: "Railpack detects the stack and BuildKit builds an image from it.",
   },
   {
     number: "03",
     title: "Candidate",
-    body: "A candidate container starts on a fresh host port, env injected from encrypted storage.",
+    body: "The new version starts beside the old one, with its variables.",
   },
   {
     number: "04",
     title: "Health",
-    body: "Loopback probe confirms the candidate responds before any traffic is sent its way.",
+    body: "The new version must answer before any visitor reaches it.",
   },
   {
     number: "05",
     title: "Cutover",
-    body: "Caddy upstreams flip atomically; the previous SUCCESS keeps serving if the candidate fails.",
+    body: "Caddy switches to the new version. If it failed, the old one keeps serving.",
   },
 ];
 
@@ -54,7 +54,7 @@ export function HowItWorksSection() {
             Push a commit. Five steps later it's live.
           </h2>
           <p className="mt-4 text-base text-muted md:text-lg">
-            The same deterministic path runs for an operator deployment, redeploy, rollback, or matching GitHub webhook.
+            A push, the Deploy button, a redeploy and a rollback all take this path.
           </p>
         </motion.div>
 

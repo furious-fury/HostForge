@@ -40,7 +40,7 @@ export function FinalCtaSection() {
             Read the docs
           </Link>
           <a
-            href="https://github.com/search?q=HostForge+PaaS&type=repositories"
+            href="https://github.com/furious-fury/HostForge"
             target="_blank"
             rel="noreferrer"
             className="border border-border bg-surface px-6 py-3 font-mono text-sm font-semibold uppercase tracking-wide text-text transition-colors hover:border-border-strong"

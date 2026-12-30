@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: The v2 control plane, persistence model, and deployment path.
+description: The parts of HostForge, what it stores, and the path of a deployment.
 slug: architecture
 group: Concepts
 order: 10
@@ -10,7 +10,6 @@ order: 10
 flowchart LR
   UI[Browser UI] --> SRV[HostForge server]
   GH[GitHub App webhooks] --> SRV
-  CLI[Operator CLI] --> SRV
   SRV --> DB[(SQLite)]
   SRV --> RP[Railpack planner]
   RP --> BK[BuildKit]
@@ -22,7 +21,7 @@ flowchart LR
 
 ## Persistence
 
-SQLite stores applications, environments, services, service-environment bindings, deployments, containers, domains, encrypted environment variables, platform events, host samples, service metrics, and request/deployment observability. Legacy project, PAT, SSH, and project-variable tables are removed by migration `0017`.
+SQLite stores projects, environments, services, service-environment bindings, deployments, containers, domains, encrypted environment variables, platform events, host samples, service metrics, and request/deployment observability.
 
 ## Deployment pipeline
 
@@ -33,5 +32,5 @@ SQLite stores applications, environments, services, service-environment bindings
 5. Build through the digest-pinned Railpack BuildKit frontend; values enter BuildKit through temporary `0600` secret files.
 6. Start a candidate Docker container on a loopback host port and inject runtime variables.
 7. Pass the configured HTTP health check.
-8. Set the candidate as the active service-environment release, validate/reload Caddy, and restore the previous active release if routing fails.
-9. Remove the superseded container only after successful cutover.
+8. Make the candidate the active release of the service in that environment. A background loop then switches Caddy to it.
+9. Remove the old container only after Caddy has stopped routing to it.
