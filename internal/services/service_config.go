@@ -13,7 +13,7 @@ func ValidateDeployFields(runtime, install, build, start string) (normRuntime, n
 	if runtime == "" {
 		runtime = "auto"
 	}
-	if runtime != "auto" && runtime != "bun" {
+	if runtime != "auto" && runtime != "bun" && runtime != ComposeRuntime {
 		return "", "", "", "", "invalid_deploy_runtime"
 	}
 	for label, command := range map[string]string{"install_cmd": install, "build_cmd": build, "start_cmd": start} {

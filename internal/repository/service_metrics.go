@@ -9,11 +9,15 @@ import (
 
 const serviceMetricRetentionPerBinding = 720
 
+// ActiveServiceMetricTarget is one container of a live app. A Docker Compose
+// app has one for each part.
 type ActiveServiceMetricTarget struct {
 	ServiceID         string
 	EnvironmentID     string
 	DeploymentID      string
 	DockerContainerID string
+	ContainerRowID    string
+	Part              string
 }
 
 type ServiceMetricSample struct {
@@ -29,17 +33,13 @@ type ServiceMetricSample struct {
 
 func (s *Store) ListActiveServiceMetricTargets(ctx context.Context) ([]ActiveServiceMetricTarget, error) {
 	rows, err := s.db.QueryContext(ctx, `
-		SELECT se.service_id,se.environment_id,se.active_deployment_id,c.docker_container_id
+		SELECT se.service_id,se.environment_id,se.active_deployment_id,c.docker_container_id,c.id,c.part
 		FROM service_environments se
-		JOIN containers c ON c.id=(
-			SELECT latest.id FROM containers latest
-			WHERE latest.deployment_id=se.active_deployment_id
-			ORDER BY latest.created_at DESC,latest.id DESC LIMIT 1
-		)
+		JOIN containers c ON c.deployment_id=se.active_deployment_id
 		WHERE se.desired_state='running'
 		  AND se.active_deployment_id<>''
 		  AND c.status='RUNNING'
-		ORDER BY se.service_id,se.environment_id`)
+		ORDER BY se.service_id,se.environment_id,c.rowid`)
 	if err != nil {
 		return nil, fmt.Errorf("list active service metric targets: %w", err)
 	}
@@ -47,7 +47,7 @@ func (s *Store) ListActiveServiceMetricTargets(ctx context.Context) ([]ActiveSer
 	targets := make([]ActiveServiceMetricTarget, 0)
 	for rows.Next() {
 		var target ActiveServiceMetricTarget
-		if err := rows.Scan(&target.ServiceID, &target.EnvironmentID, &target.DeploymentID, &target.DockerContainerID); err != nil {
+		if err := rows.Scan(&target.ServiceID, &target.EnvironmentID, &target.DeploymentID, &target.DockerContainerID, &target.ContainerRowID, &target.Part); err != nil {
 			return nil, fmt.Errorf("scan active service metric target: %w", err)
 		}
 		targets = append(targets, target)

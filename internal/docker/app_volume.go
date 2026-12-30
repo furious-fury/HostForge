@@ -13,16 +13,18 @@ import (
 
 const appVolumeType = "app-volume"
 
-// VolumeMount puts a volume at a path in a container.
+// VolumeMount puts a volume at a path in a container. Without a Name, Docker
+// makes one for this container only.
 type VolumeMount struct {
-	Name string
-	Path string
+	Name     string
+	Path     string
+	ReadOnly bool
 }
 
 func volumeMounts(volumes []VolumeMount) []mount.Mount {
 	var mounts []mount.Mount
 	for _, volume := range volumes {
-		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: volume.Name, Target: volume.Path})
+		mounts = append(mounts, mount.Mount{Type: mount.TypeVolume, Source: volume.Name, Target: volume.Path, ReadOnly: volume.ReadOnly})
 	}
 	return mounts
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/config"
@@ -114,7 +115,14 @@ func (w *problemWatch) checkApps(ctx context.Context, now time.Time) {
 		return
 	}
 	seen := make(map[string]*watchedApp, len(targets))
-	for _, target := range targets {
+	for len(targets) > 0 {
+		target := targets[0]
+		// The containers of one app are next to each other.
+		parts := targets[:1]
+		for len(parts) < len(targets) && targets[len(parts)].ServiceID == target.ServiceID && targets[len(parts)].EnvironmentID == target.EnvironmentID {
+			parts = targets[:len(parts)+1]
+		}
+		targets = targets[len(parts):]
 		key := target.ServiceID + "/" + target.EnvironmentID
 		app := w.apps[key]
 		if app == nil {
@@ -129,12 +137,12 @@ func (w *problemWatch) checkApps(ctx context.Context, now time.Time) {
 			}
 		}
 		seen[key] = app
-		runtime, err := w.inspect(ctx, target.DockerContainerID)
+		runtime, down, finished, err := w.inspectParts(ctx, parts)
 		if err != nil {
 			// Docker did not answer, which says nothing about the app.
 			continue
 		}
-		if runtime.State == docker.AppStopped {
+		if runtime.State == docker.AppStopped || len(finished) > 0 {
 			// A deploy stops the old version of an app with storage. The deploy
 			// has its own message when it fails.
 			if deploying, err := w.store.ServiceIsDeploying(ctx, target.ServiceID, target.EnvironmentID); err != nil || deploying {
@@ -142,10 +150,37 @@ func (w *problemWatch) checkApps(ctx context.Context, now time.Time) {
 				continue
 			}
 		}
-		w.checkApp(ctx, target, app, runtime, now)
+		for _, part := range finished {
+			if err := w.store.UpdateContainerStatus(ctx, part.ContainerRowID, "FINISHED"); err != nil {
+				w.log.Warn("mark part finished failed", "error", err)
+			}
+		}
+		w.checkApp(ctx, down, app, runtime, now)
 	}
 	// An app that was stopped or deleted on purpose starts over.
 	w.apps = seen
+}
+
+// inspectParts looks at the containers of one app. It returns the state of the
+// first one that is down, and the ones that did their work.
+func (w *problemWatch) inspectParts(ctx context.Context, parts []repository.ActiveServiceMetricTarget) (worst docker.AppRuntime, down repository.ActiveServiceMetricTarget, finished []repository.ActiveServiceMetricTarget, err error) {
+	worst, down = docker.AppRuntime{State: docker.AppRunning}, parts[0]
+	for _, part := range parts {
+		runtime, inspectErr := w.inspect(ctx, part.DockerContainerID)
+		switch {
+		case inspectErr != nil:
+			err = inspectErr
+		case runtime.State == docker.AppFinished:
+			finished = append(finished, part)
+		case runtime.State != docker.AppRunning && worst.State == docker.AppRunning:
+			worst, down = runtime, part
+		}
+	}
+	if worst.State != docker.AppRunning {
+		// One part that is down is enough to know.
+		err = nil
+	}
+	return worst, down, finished, err
 }
 
 func (w *problemWatch) checkApp(ctx context.Context, target repository.ActiveServiceMetricTarget, app *watchedApp, runtime docker.AppRuntime, now time.Time) {
@@ -173,7 +208,11 @@ func (w *problemWatch) checkApp(ctx context.Context, target repository.ActiveSer
 	if runtime.State == docker.AppCrashing {
 		message = "App keeps crashing"
 	}
-	if w.record(ctx, AppHealthEvent, target, "failed", message, appProblemReason(runtime)) {
+	reason := appProblemReason(runtime)
+	if target.Part != "" {
+		reason = strings.TrimSpace("This is about the part " + target.Part + ". " + reason)
+	}
+	if w.record(ctx, AppHealthEvent, target, "failed", message, reason) {
 		app.problem, app.reportedAt = true, now
 	}
 }

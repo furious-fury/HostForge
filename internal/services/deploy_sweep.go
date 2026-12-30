@@ -34,6 +34,7 @@ func SweepOrphanedDeployContainers(ctx context.Context, log *slog.Logger, store 
 			removed++
 		}
 	}
+	removeUnusedAppNetworks(ctx, log, store, dockerClient)
 	return removed, nil
 }
 
@@ -66,7 +67,7 @@ func removeOwnedDeployContainer(ctx context.Context, log *slog.Logger, store *re
 		log.Warn("deploy container ownership labels do not match its row; leaving it alone")
 		return false
 	}
-	if err := docker.StopAndRemove(ctx, dockerClient, candidate.DockerContainerID); err != nil {
+	if err := removeDeployContainer(ctx, dockerClient, candidate.DockerContainerID, candidate.Part); err != nil {
 		log.Warn("failed to remove deploy container", "error", err)
 		return false
 	}
