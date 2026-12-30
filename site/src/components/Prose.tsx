@@ -27,7 +27,8 @@ const sharedClasses = [
   "prose-pre:text-text prose-pre:font-mono prose-pre:text-[0.85rem] prose-pre:leading-relaxed",
   "prose-pre:px-4 prose-pre:py-3 prose-pre:overflow-x-auto",
 
-  "prose-table:border-collapse prose-table:text-sm",
+  "prose-table:border-collapse prose-table:text-sm max-md:prose-table:block max-md:prose-table:overflow-x-auto",
+  "prose-th:px-3 prose-td:px-3",
   "prose-th:border prose-th:border-border prose-th:bg-surface-alt prose-th:text-left prose-th:text-text",
   "prose-td:border prose-td:border-border prose-td:text-text",
 ];
