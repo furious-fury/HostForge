@@ -144,7 +144,7 @@ They are in `web/src/components`.
 | **Alert** | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
 | **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. |
 | **Steps** | A row of blocks for each step, with its name and time below. |
-| **Blocks** | Meter or history chart. One series only. Highlight at most one point. Always print the number too. |
+| **Blocks** | Meter or history chart. One series only. Highlight at most one point. Always print the number too. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
 | **Environment switch** | Production and Staging side by side. The choice is part of the page address. |

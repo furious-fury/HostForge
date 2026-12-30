@@ -16,7 +16,7 @@ import { Steps } from "@/components/steps"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { deploymentResult, runningSteps } from "@/lib/deployments"
-import { elapsedTime, errorText, relativeTime } from "@/lib/format"
+import { elapsedTime, errorText, percentText, relativeTime } from "@/lib/format"
 import { findProblems, type Problem, rootDisk } from "@/lib/problems"
 import { countServices, isDeploying, type ServiceRow, serviceRows } from "@/lib/services"
 import { useDeployments, useProjects, useSystemStatus } from "@/project-queries"
@@ -35,7 +35,7 @@ export function OverviewScreen() {
 
   const instanceIDs = rows.flatMap(({ instanceID }) => instanceID ?? [])
   const backupQueries = useQueries({ queries: instanceIDs.map((id) => ({ queryKey: ["database-backups", id], queryFn: ({ signal }: { signal: AbortSignal }) => api.databaseBackups(id, signal), refetchInterval: 60_000 })) })
-  const host = useQuery({ queryKey: queryKeys.hostSnapshot, queryFn: ({ signal }) => api.hostSnapshot(signal), refetchInterval: 15_000 })
+  const host = useQuery({ queryKey: queryKeys.hostSnapshot, queryFn: ({ signal }) => api.hostSnapshot(signal), refetchInterval: 5_000 })
   const status = useSystemStatus()
   const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) })
 
@@ -164,9 +164,10 @@ function LastDeploy({ row }: { row: ServiceRow }) {
 
 function Address({ row }: { row: ServiceRow }) {
   if (!row.url) return row.internalAddress ? <span title="Apps in the same environment use this address">{row.internalAddress}</span> : "None"
+  const { host } = new URL(row.url)
   return (
     <a href={row.url} target="_blank" rel="noreferrer" className="focus-ring inline-flex items-center gap-1.5 rounded-control text-foreground hover:underline max-md:min-h-11">
-      {new URL(row.url).host}
+      <span title={host} className="md:max-w-36 md:truncate 2xl:max-w-80">{host}</span>
       <ArrowSquareOutIcon size={14} aria-label="Opens in a new tab" />
     </a>
   )
@@ -188,7 +189,7 @@ function RowActions({ row }: { row: ServiceRow }) {
   })
 
   return (
-    <span className="flex justify-end md:-my-1.5 md:justify-start">
+    <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start">
       <Button asChild variant="ghost" size="icon"><Link to={row.logsHref} title="Logs" aria-label={`Logs of ${place}`}><TextAlignLeftIcon /></Link></Button>
       {row.state !== "not deployed" && <RestartAction row={row} trigger={<Button variant="ghost" size="icon" title={row.state === "stopped" ? "Start" : "Restart"} aria-label={`${row.state === "stopped" ? "Start" : "Restart"} ${place}`}>{row.state === "stopped" ? <PlayIcon /> : <ArrowClockwiseIcon />}</Button>} />}
       {row.canDeploy && <Button variant="ghost" size="icon" title={isDeploying(row) ? "A deploy is running" : "Deploy"} aria-label={`Deploy ${place}`} disabled={isDeploying(row)} busy={deploy.isPending} onClick={() => deploy.mutate()}>{!deploy.isPending && <DeployIcon />}</Button>}
@@ -231,13 +232,23 @@ const deploymentColumns = [
 
 const historyPoints = 60
 
+// How to read each number from a sample of the server.
+const serverUse = {
+  CPU: (sample: HostSampleDTO) => sample.cpu_pct,
+  Memory: (sample: HostSampleDTO) => sample.mem.used_pct,
+  Disk: (sample: HostSampleDTO) => rootDisk(sample)?.used_pct ?? 0,
+}
+type ServerUse = keyof typeof serverUse
+
 function ServerTray({ sample, pending, failed, onRetry }: { sample?: HostSampleDTO; pending: boolean; failed: boolean; onRetry: () => void }) {
-  const history = useQuery({ queryKey: queryKeys.hostHistory(historyPoints), queryFn: ({ signal }) => api.hostHistory(historyPoints, signal), refetchInterval: 15_000 })
+  const history = useQuery({ queryKey: queryKeys.hostHistory(historyPoints), queryFn: ({ signal }) => api.hostHistory(historyPoints, signal), refetchInterval: 5_000 })
+  const [shown, setShown] = useState<ServerUse>("CPU")
   const samples = history.data?.samples ?? []
-  const disk = sample && rootDisk(sample)
+  const use = samples.map(serverUse[shown])
+  const names = (Object.keys(serverUse) as ServerUse[]).filter((name) => name !== "Disk" || (sample && rootDisk(sample)))
 
   return (
-    <Tray title="Server" aside={samples.length > 1 && "CPU history"}>
+    <Tray title="Server" aside={samples.length > 1 && `${shown} history`}>
       {pending
         ? <LoadingRows label="Loading server use" rows={4} />
         : failed && !sample
@@ -245,16 +256,14 @@ function ServerTray({ sample, pending, failed, onRetry }: { sample?: HostSampleD
           : !sample
             ? <EmptyState>This server does not report its CPU, memory and disk use.</EmptyState>
             : (
-              <div className="flex flex-col gap-5 p-3.5">
-                <div className="grid grid-cols-3 gap-4">
-                  <Meter label="CPU" percent={sample.cpu_pct} />
-                  <Meter label="Memory" percent={sample.mem.used_pct} />
-                  {disk && <Meter label="Disk" percent={disk.used_pct} />}
+              <div className="flex flex-col gap-4 p-3.5">
+                <div role="group" aria-label="Show the history of" className="-m-1 grid grid-cols-3 gap-1">
+                  {names.map((name) => <Meter key={name} label={name} percent={serverUse[name](sample)} selected={name === shown} onSelect={() => setShown(name)} />)}
                 </div>
                 {samples.length > 1 && (
                   <History
-                    description={`CPU use since ${relativeTime(samples[0].at)}. The highest was ${Math.round(Math.max(...samples.map(({ cpu_pct }) => cpu_pct)))}%.`}
-                    points={samples.map(({ at, cpu_pct }) => ({ label: new Date(at).toLocaleTimeString(), value: Math.round(cpu_pct) }))}
+                    description={`${shown} use since ${relativeTime(samples[0].at)}. The highest was ${percentText(Math.max(...use))}.`}
+                    points={samples.map(({ at }, index) => ({ label: new Date(at).toLocaleTimeString(), value: Number(use[index].toFixed(2)) }))}
                     max={100}
                     unit="%"
                     highlight={samples.length - 1}

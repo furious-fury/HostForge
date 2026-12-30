@@ -76,6 +76,24 @@ describe("Overview", () => {
     expect(api.application).toHaveBeenCalledTimes(1)
   })
 
+  it("charts CPU, memory or disk, and an idle server does not look like no data", async () => {
+    const user = userEvent.setup()
+    const at = (seconds: number) => ({ at: new Date(Date.now() - seconds * 1000).toISOString(), cpu_pct: 0.03, mem: { used_bytes: 1, total_bytes: 2, used_pct: 46 }, net: [], disks: [{ mount: "/", used_bytes: 1, total_bytes: 50 * 1024 ** 3, used_pct: 7 }], uptime_seconds: 1, rates_ready: true })
+    vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: true, sample: at(0) })
+    vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: true, samples: [at(10), at(5), at(0)] })
+    await renderOverview()
+
+    const cpu = await screen.findByRole("img", { name: /^CPU use since .* The highest was <1%/ })
+    expect(within(cpu).getAllByTitle(/: 0.03%$/)).toHaveLength(3)
+    for (const column of within(cpu).getAllByTitle(/%$/)) expect((column.firstElementChild as HTMLElement).style.height).toBe("11px")
+    expect(screen.getByRole("button", { name: /^CPU\s*<1%/ })).toHaveAttribute("aria-pressed", "true")
+
+    await user.click(screen.getByRole("button", { name: /^Memory/ }))
+    expect(screen.getByRole("img", { name: /^Memory use since .* The highest was 46%/ })).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: /^Disk/ }))
+    expect(screen.getByRole("img", { name: /^Disk use since .* The highest was 7%/ })).toBeInTheDocument()
+  })
+
   it("puts every problem on top, each with a button that helps", async () => {
     mockServer({
       deployments: [deployment("bad", "FAILED", 12, { error_message: "health_check_failed" }), deployment("live", "SUCCESS", 120, { is_active: true })],

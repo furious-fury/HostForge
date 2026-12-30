@@ -143,7 +143,7 @@ Phone levels: **made for** means designed for the phone first. **Works** means e
 2. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
 3. **All services.** Name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. The title row counts them: running, failed, stopped.
 4. **Recent deployments.** The last five: service, environment, result, when, and a link to the log. "View all" opens Deployments.
-5. **Server.** CPU, memory and disk now, with CPU history.
+5. **Server.** CPU, memory and disk now. Pick one to see its history.
 6. **Setup.** One line with "Continue setup", until it is done.
 
 **Must not:** show totals nobody acts on, such as "12 projects".
