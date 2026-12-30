@@ -391,6 +391,9 @@ func RestartServiceEnvironment(ctx context.Context, store *repository.Store, doc
 	if err != nil {
 		return ServiceRuntimeResult{}, err
 	}
+	if err := refuseWhilePaused(ctx, store, serviceID, environmentID); err != nil {
+		return ServiceRuntimeResult{}, err
+	}
 	client := dockerClient
 	if err := docker.RestartContainer(ctx, client, container.DockerContainerID, 10); err != nil {
 		return ServiceRuntimeResult{}, ErrCode("restart_container_failed", err)

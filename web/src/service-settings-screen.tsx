@@ -21,6 +21,7 @@ import { useConnectedDatabases, useRefreshServices } from "@/project-queries"
 import { SaveRow } from "@/save-row"
 import { ServicePage, type ServicePageData } from "@/service-page"
 import { DeployToUse, Repository } from "@/service-parts"
+import { ServiceStorage } from "@/service-storage"
 import { useToast } from "@/toast-provider"
 
 /** docs/ui-revamp-plan.md, screen 19. */
@@ -38,6 +39,7 @@ function Settings({ project, place, environment, service, row }: Omit<ServicePag
       {row && savedAfter !== undefined && savedAfter === row.lastDeployment?.id && <DeployToUse row={row} what="settings" />}
       <Branch key={place.environmentID} service={service} environment={environment} environmentID={place.environmentID} binding={binding} onSaved={saved} />
       <BuildAndRun service={service} onSaved={saved} />
+      <ServiceStorage service={service} environments={project.environments} environmentID={place.environmentID} onSaved={saved} />
       <Databases project={project} place={place} environment={environment} />
       <DeleteService service={service} projectID={place.projectID} environments={project.environments.map(({ name }) => name)} />
     </>
@@ -176,11 +178,11 @@ function DeleteService({ service, projectID, environments }: { service: ServiceD
   return (
     <Tray title="Delete">
       <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
-        <p className="max-w-prose min-w-0 flex-1 basis-64">Deletes {service.name} in {places}, with its deployments, logs, domains and variables. Your repository and your databases stay.</p>
+        <p className="max-w-prose min-w-0 flex-1 basis-64">Deletes {service.name} in {places}, with its deployments, logs, domains, variables and stored files. Your repository and your databases stay.</p>
         <ConfirmationAction
           destructive
           title={`Delete ${service.name}?`}
-          description={`The app stops in ${places}. Its deployments, logs, domains and variables are gone, and nobody can get them back.`}
+          description={`The app stops in ${places}. Its deployments, logs, domains, variables and stored files are gone, and nobody can get them back.`}
           confirmLabel="Delete app"
           confirmationText={service.name}
           onConfirm={() => remove.mutate()}

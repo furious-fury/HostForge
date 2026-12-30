@@ -7,7 +7,8 @@
 # Does NOT touch Docker, Node, Caddy, fail2ban, or other packages
 # bootstrap-ubuntu.sh installs -- those are shared system packages. This only
 # removes what is specifically HostForge's: that includes the containers of
-# deployed applications and databases, but never a database's volume.
+# deployed applications and databases, but never a volume with the data of a
+# database or an app.
 #
 # Usage:
 #   sudo HF_CONFIRM_UNINSTALL=UNINSTALL ./scripts/uninstall.sh
@@ -209,7 +210,7 @@ EOF
 elif [[ -n "${kept_volumes}" ]]; then
   cat <<EOF
 
-These volumes still hold the contents of your databases:
+These volumes still hold the data of your databases and apps:
 ${kept_volumes}
 Delete one for good with: docker volume rm NAME
 EOF

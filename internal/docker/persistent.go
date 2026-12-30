@@ -154,14 +154,24 @@ func RemoveManagedVolume(ctx context.Context, cli *client.Client, name string) e
 	return RemoveManagedDatabaseVolume(ctx, cli, name, "")
 }
 
+// ManagedVolumeUsage returns the size of each volume of a database.
 func ManagedVolumeUsage(ctx context.Context, cli *client.Client) (map[string]int64, error) {
+	return volumeUsage(ctx, cli, "database-volume")
+}
+
+// AppVolumeUsage returns the size of each volume with files of an app.
+func AppVolumeUsage(ctx context.Context, cli *client.Client) (map[string]int64, error) {
+	return volumeUsage(ctx, cli, appVolumeType)
+}
+
+func volumeUsage(ctx context.Context, cli *client.Client, resourceType string) (map[string]int64, error) {
 	result, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true, Verbose: true})
 	if err != nil {
 		return nil, fmt.Errorf("inspect managed volume usage: %w", err)
 	}
 	out := map[string]int64{}
 	for _, item := range result.Volumes.Items {
-		if item.Labels[ManagedLabel] == "true" && item.Labels[ResourceTypeLabel] == "database-volume" && item.UsageData != nil && item.UsageData.Size >= 0 {
+		if item.Labels[ManagedLabel] == "true" && item.Labels[ResourceTypeLabel] == resourceType && item.UsageData != nil && item.UsageData.Size >= 0 {
 			out[item.Name] = item.UsageData.Size
 		}
 	}

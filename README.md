@@ -5,6 +5,7 @@ HostForge turns one Linux server into a place for your apps and databases. Conne
 - **Deploy on push**, with live build logs, and rollback to an earlier version.
 - **No downtime.** The old version keeps running until the new one passes its health check.
 - **Addresses with HTTPS.** A free one for each app, or your own domain.
+- **Storage for apps.** Uploads and SQLite files stay after a deploy.
 - **Databases.** PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey, with encrypted backups to Cloudflare R2 or other S3 storage.
 - **Production and staging** for each project, encrypted variables, metrics, and a list of everything that changed.
 - **Messages in Slack, Discord, Telegram or by email** when a deploy, an app or a backup fails.

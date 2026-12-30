@@ -26,6 +26,7 @@ import (
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+	"github.com/moby/moby/api/types/container"
 	mobyclient "github.com/moby/moby/client"
 )
 
@@ -134,6 +135,94 @@ func TestCrashedAppEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect("removed container is noticed", docker.AppMissing, func(docker.AppRuntime) bool { return true })
+}
+
+// TestStorageEndToEnd checks that the files of an app stay after a deploy, that
+// two versions never have them at the same time, that a failed deploy brings
+// the old version back, and that a removed folder really goes.
+func TestStorageEndToEnd(t *testing.T) {
+	h := newDeployHarness(t)
+	folder, err := h.store.AddAppStorage(h.ctx, h.target.Service.ID, "/data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	volume := "hostforge-app-" + folder.ID + "-" + h.target.Environment.ID
+	t.Cleanup(func() {
+		if _, err := docker.RemoveAppVolume(context.Background(), h.docker, volume); err != nil {
+			t.Errorf("clean up volume: %v", err)
+		}
+	})
+	// Registered after the volume, so it runs before: Docker keeps a volume that
+	// a container still has.
+	t.Cleanup(h.removeDockerResources)
+	url := func(d deployed) string { return fmt.Sprintf("http://127.0.0.1:%d/data/note", d.container.HostPort) }
+	assertNote := func(d deployed) {
+		t.Helper()
+		eventually(t, "the saved note", func() error {
+			response, err := http.Get(url(d))
+			if err != nil {
+				return err
+			}
+			defer response.Body.Close()
+			if body, _ := io.ReadAll(response.Body); string(body) != "keep me" {
+				return fmt.Errorf("note = %d %q", response.StatusCode, body)
+			}
+			return nil
+		})
+	}
+	state := func(d deployed) *container.State {
+		t.Helper()
+		inspected, err := h.docker.ContainerInspect(h.ctx, d.container.DockerContainerID, mobyclient.ContainerInspectOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return inspected.Container.State
+	}
+
+	h.commitVersion("v1")
+	first := h.deploy()
+	response, err := http.Post(url(first), "text/plain", strings.NewReader("keep me"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("save the note: %s", response.Status)
+	}
+
+	secondCommit := h.commitVersion("v2")
+	second := h.deploy()
+	if stopped, started := state(first).FinishedAt, state(second).StartedAt; stopped > started || state(first).Running {
+		t.Errorf("the old version ended at %s, after the new one started at %s", stopped, started)
+	}
+	assertNote(second)
+	h.assertRetired(first)
+
+	h.commitVersion("unhealthy")
+	h.deployExpectingFailure("health_check_failed")
+	assertNote(second)
+	h.assertServing(second, "v2", secondCommit)
+	h.assertOnlyContainer(second)
+
+	if err := h.store.RemoveAppStorage(h.ctx, h.target.Service.ID, folder.ID); err != nil {
+		t.Fatal(err)
+	}
+	h.commitVersion("v3")
+	third := h.deploy()
+	h.assertRetired(second)
+	eventually(t, "the volume to be removed", func() error {
+		if _, err := h.docker.VolumeInspect(h.ctx, volume, mobyclient.VolumeInspectOptions{}); !docker.IsNotFound(err) {
+			return fmt.Errorf("volume is still there: %v", err)
+		}
+		return nil
+	})
+	if response, err = http.Get(url(third)); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Errorf("a removed folder still answers %s", response.Status)
+	}
 }
 
 type deployHarness struct {

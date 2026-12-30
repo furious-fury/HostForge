@@ -75,12 +75,13 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
       const binding = service_bindings[service.id]?.find((item) => item.environment_id === environment.id)
       if (!binding || (!binding.branch && !binding.active_deployment_id)) return []
       const detail = serviceDetails.find((item) => item.service.id === service.id)?.environment_states.find((item) => item.environment_id === environment.id)
-      const now = appState(binding.active_deployment_id, binding.desired_state, detail?.current_container)
+      const lastDeployment = deployments.find((item) => item.service_id === service.id && item.environment_id === environment.id)
+      const now = appState(binding.active_deployment_id, binding.desired_state, detail?.current_container, lastDeployment && isRunning(lastDeployment))
       return [{
         ...place,
         ...now,
         canDeploy: Boolean(binding.branch),
-        lastDeployment: deployments.find((item) => item.service_id === service.id && item.environment_id === environment.id),
+        lastDeployment,
         liveDeploymentID: binding.active_deployment_id || undefined,
         url: detail?.public_url,
         domains: detail?.domains ?? [],
@@ -95,12 +96,14 @@ export function serviceRows(projects: readonly ProjectDetail[], serviceDetails: 
  * What one app does now. Docker's answer decides. Without it, the last thing
  * that HostForge did to the container does.
  */
-export function appState(liveDeploymentID: string, desired: "running" | "stopped", container?: ServiceEnvironmentStateDTO["current_container"]): Pick<ServiceRow, "state" | "status" | "message" | "needsDeploy"> {
+export function appState(liveDeploymentID: string, desired: "running" | "stopped", container?: ServiceEnvironmentStateDTO["current_container"], deploying = false): Pick<ServiceRow, "state" | "status" | "message" | "needsDeploy"> {
   if (!liveDeploymentID) return { state: "not deployed", status: { tone: "off", label: "Not deployed" } }
   if (desired === "stopped") return { state: "stopped", status: { tone: "off", label: "Stopped" } }
   const now = container?.runtime?.state ?? (!container || container.status === "RUNNING" ? "running" : "stopped")
   if (now === "crashing") return { state: "down", status: { tone: "bad", label: "Crashing" }, message: crashMessage(container?.runtime) }
   if (now === "missing") return { state: "down", status: { tone: "bad", label: "Not running" }, message: "Its container is gone. Deploy it again.", needsDeploy: true }
+  // A deploy stops the old version of an app with storage before it starts the new one.
+  if (now === "stopped" && deploying) return { state: "changing", status: { tone: "running", label: "Updating" } }
   if (now === "stopped") return { state: "down", status: { tone: "bad", label: "Not running" }, message: container?.runtime?.out_of_memory ? "It ran out of memory." : undefined }
   return { state: "running", status: { tone: "good", label: "Running" } }
 }

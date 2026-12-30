@@ -11,6 +11,11 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Storage for apps.** Add a folder such as `/data` in the settings of an app, and
+  its files stay after a deploy. Each environment has its own files. A deploy of an
+  app with storage stops the old version before the new one starts, so the app is
+  offline for a moment. If the new version fails, the old one starts again. Other
+  apps still have no downtime. HostForge does not back up these files yet.
 - **Automatic cleanup.** Settings has a Cleanup tab. Choose how often HostForge
   cleans up, and how much it keeps of app images, build cache, build logs and app
   logs. "Clean up now" starts one at once, and the page shows how much space came

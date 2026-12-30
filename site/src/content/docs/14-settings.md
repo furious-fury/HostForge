@@ -50,7 +50,7 @@ HostForge can send you a message in Slack, Discord, Telegram or by email when so
 
 ## Cleanup
 
-HostForge deletes what it made and no longer needs, so the disk does not fill up. It never touches databases, backups or running apps.
+HostForge deletes what it made and no longer needs, so the disk does not fill up. It never touches databases, backups, running apps or their stored files.
 
 - **Last cleanup.** When it was, how much space came free, and when the next one is. **Clean up now** starts one at once.
 - **Clean up.** How often, from every hour to every week. With "Never", only the button cleans up.

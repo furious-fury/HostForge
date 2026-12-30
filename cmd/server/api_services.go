@@ -389,6 +389,10 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if (len(parts) == 2 || len(parts) == 3) && parts[1] == "storage" {
+		s.handleServiceStorage(w, r, service, strings.Join(parts[2:], ""))
+		return
+	}
 	if len(parts) == 4 && parts[1] == "environments" {
 		if service.ServiceType != "application" {
 			writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "service_type_not_deployable"})
@@ -480,7 +484,7 @@ func (s *server) handleServiceRuntimeActionV2(w http.ResponseWriter, r *http.Req
 	if err != nil {
 		code := publicAPIError(err, action+"_failed")
 		status := http.StatusBadGateway
-		if code == "runtime_no_active_deployment" || code == "runtime_active_container_lookup_failed" {
+		if code == "runtime_no_active_deployment" || code == "runtime_active_container_lookup_failed" || code == "service_deploying" {
 			status = http.StatusConflict
 		}
 		writeJSON(w, status, map[string]string{"status": "error", "error": code})

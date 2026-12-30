@@ -310,6 +310,10 @@ func runServer(log *slog.Logger, args []string) int {
 		log.Info("swept orphaned deploy containers at startup", "removed", removed)
 	}
 
+	if err := services.StartAppsAfterBrokenDeploy(shutdownCtx, log, store, dockerClient); err != nil {
+		log.Warn("start apps after a broken deploy failed", "error", err)
+	}
+
 	// Deploys get their own runtime and concurrency knob, separate from
 	// database operations (ADR-0002 phase 2): a stuck build must not starve
 	// database provisioning, and vice versa. SkipRecovery is set because

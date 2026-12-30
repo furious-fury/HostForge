@@ -40,7 +40,22 @@ Variables hold what your app reads when it starts, such as passwords and address
 
 ## Files that your app saves
 
-Each deploy starts with a clean copy of your code. **Files that the app wrote are gone after a deploy.** Keep them in a database or in storage such as Cloudflare R2.
+Each deploy starts with a clean copy of your code. **Files that the app wrote are gone after a deploy**, unless they are in a storage folder. Use one for uploads or a SQLite file:
+
+1. Open the **Settings** tab of the app and find **Storage**.
+2. Type the folder, such as `/data`, and choose **Add folder**.
+3. Deploy the app. From then on, files in that folder stay.
+
+Good to know:
+
+- Your code is in `/app`. If your app writes to `./data`, the folder is `/app/data`. You cannot keep `/app` itself.
+- Files that the app wrote before you added the folder do not move into it.
+- Production and staging have the same folders, but each has its own files.
+- **A deploy makes the app go offline for a moment.** HostForge stops the old version before it starts the new one, because two versions that write to one SQLite file can break it. If the new version fails, the old one starts again.
+- **HostForge does not back up these files.** Backups are for databases.
+- When you remove a folder, its files are deleted after the next deploy. When you delete the app, they are deleted at once.
+
+If your own Dockerfile uses a user other than root, make the folder there and give it to that user. Otherwise the app cannot write to it: `RUN mkdir -p /data && chown app /data`.
 
 ## When an app crashes
 

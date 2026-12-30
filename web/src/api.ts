@@ -89,6 +89,15 @@ export type ServiceDTO = {
   updated_at: string
 }
 
+/** A folder of an app that keeps its files after a deploy. */
+export type StorageFolderDTO = {
+  id: string
+  path: string
+  created_at: string
+  /** The environments that have the folder. Others get it with their next deploy. */
+  volumes: Array<{ environment_id: string; size_bytes?: number }>
+}
+
 export type DatabaseEngineDTO = {
   id: "postgresql" | "mysql" | "mariadb" | "mongodb" | "redis" | "valkey"
   name: string
@@ -914,6 +923,9 @@ export const api = {
   updateService: (id: string, input: Partial<Omit<ServiceDTO, "id" | "application_id" | "service_type" | "created_at" | "updated_at">>) =>
     apiRequest<{ service: ServiceDTO }>("/api/services/" + encodeURIComponent(id), { method: "PATCH", body: JSON.stringify(input) }),
   deleteService: (id: string) => apiRequest<DeleteOutcomeDTO>("/api/services/" + encodeURIComponent(id), { method: "DELETE" }),
+  serviceStorage: (id: string, signal?: AbortSignal) => apiRequest<{ folders: StorageFolderDTO[] }>(`/api/services/${encodeURIComponent(id)}/storage`, { signal }),
+  addServiceStorage: (id: string, path: string) => apiRequest<{ folder: StorageFolderDTO }>(`/api/services/${encodeURIComponent(id)}/storage`, { method: "POST", body: JSON.stringify({ path }) }),
+  deleteServiceStorage: (id: string, folderID: string) => apiRequest<{ status: "deleted" }>(`/api/services/${encodeURIComponent(id)}/storage/${encodeURIComponent(folderID)}`, { method: "DELETE" }),
   /** Removes a database and its data. With `last_backup` it makes a backup first, and stops when that fails. */
   deleteDatabase: (id: string, input: { confirmation: string; last_backup: boolean }) =>
     apiRequest<{ status: "queued"; operation: DatabaseOperationDTO }>("/api/services/" + encodeURIComponent(id), { method: "DELETE", body: JSON.stringify(input) }),
@@ -1115,6 +1127,7 @@ export const queryKeys = {
   repositoryBranches: (repoURL: string, installationID: number) => ["repository-branches", repoURL, installationID] as const,
   repositoryBranchesRoot: ["repository-branches"] as const,
   service: (id: string) => ["services", id] as const,
+  serviceStorage: (id: string) => ["services", id, "storage"] as const,
   domains: (applicationID: string, environmentID: string, serviceID = "") => ["domains", applicationID, environmentID, serviceID] as const,
   variables: (applicationID: string, environmentID: string, serviceID = "") => ["variables", applicationID, environmentID, serviceID] as const,
   deployments: (serviceID = "", environmentID = "", applicationID = "") => ["deployments", { serviceID, environmentID, applicationID }] as const,

@@ -125,11 +125,12 @@ function neverDeployed(row: ServiceRow) {
 function ServiceActions({ row }: { row: ServiceRow }) {
   if (neverDeployed(row)) return null
   const stopped = row.state === "stopped"
+  const updating = row.state === "changing"
   const hasContainer = row.state !== "not deployed" && !row.needsDeploy
   return (
     <>
-      {hasContainer && !stopped && <StopAction row={row} trigger={<Button variant="outline"><PauseIcon />Stop</Button>} />}
-      {hasContainer && <RestartAction row={row} trigger={<Button variant="outline">{stopped ? <PlayIcon /> : <ArrowClockwiseIcon />}{stopped ? "Start" : "Restart"}</Button>} />}
+      {hasContainer && !stopped && <StopAction row={row} trigger={<Button variant="outline" disabled={updating}><PauseIcon />Stop</Button>} />}
+      {hasContainer && <RestartAction row={row} trigger={<Button variant="outline" disabled={updating}>{stopped ? <PlayIcon /> : <ArrowClockwiseIcon />}{stopped ? "Start" : "Restart"}</Button>} />}
       {row.canDeploy && <DeployAction row={row} watch trigger={<Button>Deploy</Button>} />}
     </>
   )

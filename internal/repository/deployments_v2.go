@@ -134,6 +134,15 @@ func (s *Store) GetLatestSuccessfulServiceDeployment(ctx context.Context, servic
 	return scanServiceDeployment(s.db.QueryRowContext(ctx, `SELECT `+serviceDeploymentColumns+` FROM deployments WHERE service_id=? AND environment_id=? AND status=? ORDER BY created_at DESC LIMIT 1`, strings.TrimSpace(serviceID), strings.TrimSpace(environmentID), models.DeploymentSuccess))
 }
 
+// ServiceIsDeploying reports whether a deploy of the app runs now.
+func (s *Store) ServiceIsDeploying(ctx context.Context, serviceID, environmentID string) (bool, error) {
+	var deploying bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deployments WHERE service_id=? AND environment_id=? AND status='BUILDING')`, serviceID, environmentID).Scan(&deploying); err != nil {
+		return false, fmt.Errorf("check for a running deploy: %w", err)
+	}
+	return deploying, nil
+}
+
 func (s *Store) ActivateServiceDeployment(ctx context.Context, serviceID, environmentID, deploymentID string) error {
 	res, err := s.db.ExecContext(ctx, `UPDATE service_environments SET active_deployment_id=?,desired_state='running',updated_at=? WHERE service_id=? AND environment_id=?`, strings.TrimSpace(deploymentID), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(serviceID), strings.TrimSpace(environmentID))
 	if err != nil {

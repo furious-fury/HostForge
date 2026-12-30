@@ -30,7 +30,7 @@ HostForge is one program with a web page, and it uses four other tools on the sa
 - HostForge keeps its data in one SQLite file, `/var/lib/hostforge/hostforge.db`. It holds your projects, settings, history, and variables.
 - Variables, database passwords and keys are encrypted in it. The key is in `/etc/hostforge/hostforge.env`.
 - Apps listen only inside the server. Visitors always come through Caddy.
-- The data of each database is in its own Docker volume.
+- The data of each database, and each storage folder of an app, is in its own Docker volume.
 
 ## If HostForge stops
 

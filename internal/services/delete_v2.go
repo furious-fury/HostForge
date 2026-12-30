@@ -81,6 +81,17 @@ func cleanupServiceRuntime(ctx context.Context, log *slog.Logger, store *reposit
 	return nil
 }
 
+// deleteStorageAfterApp frees the disk at once. What fails here stays recorded,
+// and the next cleanup tries again.
+func deleteStorageAfterApp(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client) {
+	if dockerClient == nil {
+		return
+	}
+	if _, err := RemoveDeletedAppVolumes(ctx, log, store, dockerClient); err != nil && log != nil {
+		log.Warn("delete app storage failed", "error", err)
+	}
+}
+
 func DeleteServiceAndRuntime(ctx context.Context, log *slog.Logger, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, serviceID string, routeNotifier RouteNotifier) (DeleteRuntimeResult, error) {
 	service, err := store.GetService(ctx, serviceID)
 	if err != nil {
@@ -95,6 +106,7 @@ func DeleteServiceAndRuntime(ctx context.Context, log *slog.Logger, cfg *config.
 	if err := store.DeleteService(ctx, serviceID); err != nil {
 		return DeleteRuntimeResult{}, err
 	}
+	deleteStorageAfterApp(ctx, log, store, dockerClient)
 	notifyCaddyAfterDelete(cfg, routeNotifier)
 	return DeleteRuntimeResult{}, nil
 }
@@ -121,6 +133,7 @@ func DeleteApplicationAndRuntime(ctx context.Context, log *slog.Logger, cfg *con
 	if err := store.DeleteApplication(ctx, applicationID); err != nil {
 		return DeleteRuntimeResult{}, err
 	}
+	deleteStorageAfterApp(ctx, log, store, dockerClient)
 	// Network cleanup is best-effort: an orphaned empty network is a minor leak,
 	// not a reason to fail a delete that already committed. dockerClient is nil
 	// only in tests; production always constructs one at startup.
