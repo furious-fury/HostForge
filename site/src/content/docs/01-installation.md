@@ -14,7 +14,7 @@ On a fresh Ubuntu 24.04 host, as root:
 curl -fsSL https://raw.githubusercontent.com/furious-fury/HostForge/main/scripts/bootstrap-ubuntu.sh | sudo bash
 ```
 
-This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest HostForge release: a checksum-verified prebuilt binary and UI. Nothing is compiled on your server, so it needs neither the Go nor the Node toolchain. It asks no questions. At the end it prints the address and a password. Keep the password, because HostForge cannot show it again. If you lose it, run `sudo hostforge login` for a link that signs you in once.
+This provisions Docker, BuildKit, Railpack, and Caddy, then installs the latest HostForge release: a checksum-verified prebuilt binary and UI. Nothing is compiled on your server, so it needs neither the Go nor the Node toolchain. It asks no questions. At the end it prints the address and a password. Keep the password, because HostForge cannot show it again. If you lose it, see [Locked out](#locked-out).
 
 Pin a specific release instead of the latest:
 
@@ -29,6 +29,16 @@ The bootstrapper installs everything it needs. It expects:
 - Ubuntu 24.04
 - Root access
 - Ports 80, 443, and 5432 free
+
+## Locked out
+
+If you lose your password and cannot use GitHub either, run this on the server:
+
+```bash
+sudo hostforge login
+```
+
+It prints a link that signs you in. The link works once, for 15 minutes, and signs out every other browser. Then set a new password in Settings > Access.
 
 ## Installing from source
 
