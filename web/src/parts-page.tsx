@@ -45,7 +45,7 @@ import { ThemeSwitcher } from "@/theme-switcher"
 // Every shared part in every state, with made-up data. Development only: the
 // router does not include this page in a build.
 
-const swatches = ["bg-background", "bg-sidebar", "bg-tray", "bg-card", "bg-muted", "bg-border", "bg-foreground", "bg-muted-foreground", "bg-primary", "bg-good", "bg-warning", "bg-bad", "bg-accent", "bg-accent-mark"]
+const swatches = ["bg-background", "bg-sidebar", "bg-tray", "bg-card", "bg-muted", "bg-border", "bg-foreground", "bg-muted-foreground", "bg-primary", "bg-good", "bg-good-soft", "bg-warning", "bg-warning-soft", "bg-bad", "bg-bad-soft", "bg-accent", "bg-accent-mark"]
 
 const menu: MenuGroup[] = [
   { label: "Workspace", items: [

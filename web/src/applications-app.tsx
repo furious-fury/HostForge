@@ -72,7 +72,7 @@ function PageHeader({ eyebrow, title, description, children }: { eyebrow?: React
 
 function StatusPill({ status }: { status: string }) {
   const tone = status === "Healthy" || status === "Running" || status === "Live" || status.startsWith("Active in ") ? "success" : status === "Degraded" || status === "Failed" ? "warning" : "neutral"
-  return <StatusBadge tone={tone} dot>{status}</StatusBadge>
+  return <StatusBadge tone={tone}>{status}</StatusBadge>
 }
 
 function ScreenLoading() {

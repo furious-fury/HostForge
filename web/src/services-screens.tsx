@@ -50,7 +50,7 @@ function toInitialCredentialProgress(entries: import("@/api").InitialDatabaseExt
 
 function StatusPill({ status }: { status: string }) {
   const tone = status === "Running" || status === "Healthy" || status === "Live" ? "success" : status === "Deploying" || status === "Building" || status === "Provisioning" || status === "Queued" || status === "Starting" ? "info" : status === "Failed" || status === "Crashing" || status === "Not running" ? "error" : "neutral"
-  return <StatusBadge tone={tone} dot>{status}</StatusBadge>
+  return <StatusBadge tone={tone}>{status}</StatusBadge>
 }
 
 function Panel({ title, subtitle, action, children, className = "" }: { title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
