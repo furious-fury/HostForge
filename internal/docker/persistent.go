@@ -155,7 +155,7 @@ func RemoveManagedVolume(ctx context.Context, cli *client.Client, name string) e
 }
 
 func ManagedVolumeUsage(ctx context.Context, cli *client.Client) (map[string]int64, error) {
-	result, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true})
+	result, err := cli.DiskUsage(ctx, client.DiskUsageOptions{Volumes: true, Verbose: true})
 	if err != nil {
 		return nil, fmt.Errorf("inspect managed volume usage: %w", err)
 	}
@@ -187,6 +187,23 @@ func RemoveManagedDatabaseVolume(ctx context.Context, cli *client.Client, name, 
 	}
 	if _, err := cli.VolumeRemove(ctx, inspected.Volume.Name, client.VolumeRemoveOptions{}); err != nil && !errdefs.IsNotFound(err) {
 		return fmt.Errorf("remove volume %s: %w", name, err)
+	}
+	return nil
+}
+
+// RemoveDatabaseContainers stops and removes every container of one database
+// instance. It goes by label, so it also finds a container that a setup left
+// behind before it could save its id. None at all is fine.
+func RemoveDatabaseContainers(ctx context.Context, cli *client.Client, instanceID string, stopSeconds int) error {
+	listed, err := cli.ContainerList(ctx, client.ContainerListOptions{All: true, Filters: make(client.Filters).
+		Add("label", ManagedLabel+"=true", ResourceTypeLabel+"=database-container", InstanceIDLabel+"="+strings.TrimSpace(instanceID))})
+	if err != nil {
+		return fmt.Errorf("list the containers of the database: %w", err)
+	}
+	for _, item := range listed.Items {
+		if err := StopAndRemoveWithTimeout(ctx, cli, item.ID, stopSeconds); err != nil && !IsNotFound(err) {
+			return err
+		}
 	}
 	return nil
 }

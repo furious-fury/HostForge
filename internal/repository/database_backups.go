@@ -295,13 +295,21 @@ type DatabaseBackup struct {
 	ExpiresAt           time.Time `json:"expires_at,omitempty"`
 	CreatedAt           time.Time `json:"created_at"`
 	UpdatedAt           time.Time `json:"updated_at"`
+	// What the backup was of. Empty until its database is deleted.
+	ServiceName     string `json:"service_name,omitempty"`
+	ApplicationID   string `json:"application_id,omitempty"`
+	ApplicationName string `json:"application_name,omitempty"`
+	EnvironmentID   string `json:"environment_id,omitempty"`
+	EnvironmentName string `json:"environment_name,omitempty"`
+	// DeleteOperationID is the delete that waits for this backup.
+	DeleteOperationID string `json:"delete_operation_id,omitempty"`
 }
 
 func scanDatabaseBackup(scanner interface{ Scan(...any) error }) (DatabaseBackup, error) {
 	var item DatabaseBackup
 	var operationID, instanceID, destination sql.NullString
 	var started, completed, expires, created, updated string
-	err := scanner.Scan(&item.ID, &operationID, &instanceID, &destination, &item.Status, &item.TriggerKind, &item.ObjectKey, &item.ArchiveFormat, &item.Checksum, &item.CompressedSize, &item.Engine, &item.DatabaseName, &item.EngineVersion, &item.EncryptionAlgorithm, &item.EncryptedDataKey, &item.ErrorCode, &item.ErrorMessage, &started, &completed, &expires, &created, &updated)
+	err := scanner.Scan(&item.ID, &operationID, &instanceID, &destination, &item.Status, &item.TriggerKind, &item.ObjectKey, &item.ArchiveFormat, &item.Checksum, &item.CompressedSize, &item.Engine, &item.DatabaseName, &item.EngineVersion, &item.EncryptionAlgorithm, &item.EncryptedDataKey, &item.ErrorCode, &item.ErrorMessage, &started, &completed, &expires, &created, &updated, &item.ServiceName, &item.ApplicationID, &item.ApplicationName, &item.EnvironmentID, &item.EnvironmentName, &item.DeleteOperationID)
 	item.OperationID = operationID.String
 	item.DatabaseInstanceID = instanceID.String
 	item.DestinationID = destination.String
@@ -310,36 +318,22 @@ func scanDatabaseBackup(scanner interface{ Scan(...any) error }) (DatabaseBackup
 	return item, err
 }
 
-const databaseBackupColumns = `id,operation_id,database_instance_id,destination_id,status,trigger_kind,object_key,archive_format,checksum,compressed_size,engine,database_name,engine_version,encryption_algorithm,encrypted_data_key,error_code,error_message,started_at,completed_at,expires_at,created_at,updated_at`
+const databaseBackupColumns = `id,operation_id,database_instance_id,destination_id,status,trigger_kind,object_key,archive_format,checksum,compressed_size,engine,database_name,engine_version,encryption_algorithm,encrypted_data_key,error_code,error_message,started_at,completed_at,expires_at,created_at,updated_at,service_name,application_id,application_name,environment_id,environment_name,delete_operation_id`
+
+type databaseBackupInput struct {
+	instanceID, destinationID, triggerKind, actor string
+	retentionDays                                 int
+}
 
 func (s *Store) QueueDatabaseBackup(ctx context.Context, instanceID, destinationID, triggerKind, actor string, retentionDays, maxTransfersPerHour int) (DatabaseBackup, DatabaseOperation, error) {
+	backup, err := s.newDatabaseBackup(ctx, databaseBackupInput{instanceID, destinationID, triggerKind, actor, retentionDays})
+	if err != nil {
+		return DatabaseBackup{}, DatabaseOperation{}, err
+	}
 	instance, err := s.GetDatabaseInstance(ctx, instanceID)
 	if err != nil {
 		return DatabaseBackup{}, DatabaseOperation{}, err
 	}
-	if instance.Status != "healthy" || instance.DesiredState != "running" || !instance.DeletedAt.IsZero() {
-		return DatabaseBackup{}, DatabaseOperation{}, fmt.Errorf("database instance is not available for backup")
-	}
-	if _, err := s.GetBackupDestination(ctx, destinationID); err != nil {
-		return DatabaseBackup{}, DatabaseOperation{}, err
-	}
-	databaseService, err := s.GetDatabaseService(ctx, instance.ServiceID)
-	if err != nil {
-		return DatabaseBackup{}, DatabaseOperation{}, err
-	}
-	credential, err := s.GetDatabaseCredentialSealed(ctx, instance.ID)
-	if err != nil {
-		return DatabaseBackup{}, DatabaseOperation{}, err
-	}
-	if triggerKind != "manual" && triggerKind != "scheduled" && triggerKind != "safety" {
-		return DatabaseBackup{}, DatabaseOperation{}, fmt.Errorf("invalid backup trigger")
-	}
-	if retentionDays < 1 || retentionDays > 3650 {
-		return DatabaseBackup{}, DatabaseOperation{}, fmt.Errorf("invalid backup retention")
-	}
-	now := time.Now().UTC()
-	operation := DatabaseOperation{ID: newID(), ServiceID: instance.ServiceID, DatabaseInstanceID: instance.ID, OperationType: "backup", Status: "queued", ProgressStep: "queued", Actor: strings.TrimSpace(actor), CreatedAt: now, UpdatedAt: now}
-	backup := DatabaseBackup{ID: newID(), OperationID: operation.ID, DatabaseInstanceID: instance.ID, DestinationID: destinationID, Status: "queued", TriggerKind: triggerKind, Engine: databaseService.Engine, DatabaseName: credential.DatabaseName, EngineVersion: instance.EngineVersion, ExpiresAt: now.Add(time.Duration(retentionDays) * 24 * time.Hour), CreatedAt: now, UpdatedAt: now}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return DatabaseBackup{}, DatabaseOperation{}, err
@@ -348,23 +342,60 @@ func (s *Store) QueueDatabaseBackup(ctx context.Context, instanceID, destination
 	// Serialised by lock_key at claim time; see QueueDatabaseInstanceOperation.
 	// enforceDatabaseTransferRateLimit below stays: it is an hourly cap on
 	// transfer volume, not a serialiser, and answers a different question.
-	if err = enforceDatabaseTransferRateLimit(ctx, tx, now, maxTransfersPerHour); err != nil {
+	if err = enforceDatabaseTransferRateLimit(ctx, tx, backup.CreatedAt, maxTransfersPerHour); err != nil {
 		return DatabaseBackup{}, DatabaseOperation{}, err
 	}
-	stamp := now.Format(time.RFC3339)
-	if _, err = tx.ExecContext(ctx, `INSERT INTO database_operations(id,service_id,database_instance_id,operation_type,status,progress_step,progress_percent,actor,created_at,updated_at) VALUES(?,?,?,'backup','queued','queued',0,?,?,?)`, operation.ID, operation.ServiceID, operation.DatabaseInstanceID, operation.Actor, stamp, stamp); err != nil {
-		return DatabaseBackup{}, DatabaseOperation{}, err
-	}
-	if _, err = tx.ExecContext(ctx, `INSERT INTO database_backups(id,operation_id,database_instance_id,destination_id,status,trigger_kind,engine,database_name,engine_version,expires_at,created_at,updated_at) VALUES(?,?,?,?, 'queued',?,?,?,?,?,?,?)`, backup.ID, backup.OperationID, backup.DatabaseInstanceID, backup.DestinationID, backup.TriggerKind, backup.Engine, backup.DatabaseName, backup.EngineVersion, backup.ExpiresAt.Format(time.RFC3339), stamp, stamp); err != nil {
-		return DatabaseBackup{}, DatabaseOperation{}, err
-	}
-	if err = insertDatabaseOperationQueueRow(ctx, tx, operation.ID); err != nil {
+	if err = insertDatabaseBackupTx(ctx, tx, backup, instance.ServiceID, actor); err != nil {
 		return DatabaseBackup{}, DatabaseOperation{}, err
 	}
 	if err = tx.Commit(); err != nil {
 		return DatabaseBackup{}, DatabaseOperation{}, err
 	}
-	return backup, operation, nil
+	operation, err := s.GetDatabaseOperation(ctx, backup.OperationID)
+	return backup, operation, err
+}
+
+// newDatabaseBackup checks that a backup can be made and describes it. It does
+// not write anything.
+func (s *Store) newDatabaseBackup(ctx context.Context, in databaseBackupInput) (DatabaseBackup, error) {
+	instance, err := s.GetDatabaseInstance(ctx, in.instanceID)
+	if err != nil {
+		return DatabaseBackup{}, err
+	}
+	if instance.Status != "healthy" || instance.DesiredState != "running" || !instance.DeletedAt.IsZero() {
+		return DatabaseBackup{}, fmt.Errorf("database instance is not available for backup")
+	}
+	if _, err := s.GetBackupDestination(ctx, in.destinationID); err != nil {
+		return DatabaseBackup{}, err
+	}
+	databaseService, err := s.GetDatabaseService(ctx, instance.ServiceID)
+	if err != nil {
+		return DatabaseBackup{}, err
+	}
+	credential, err := s.GetDatabaseCredentialSealed(ctx, instance.ID)
+	if err != nil {
+		return DatabaseBackup{}, err
+	}
+	if in.triggerKind != "manual" && in.triggerKind != "scheduled" && in.triggerKind != "safety" {
+		return DatabaseBackup{}, fmt.Errorf("invalid backup trigger")
+	}
+	if in.retentionDays < 1 || in.retentionDays > 3650 {
+		return DatabaseBackup{}, fmt.Errorf("invalid backup retention")
+	}
+	now := time.Now().UTC()
+	return DatabaseBackup{ID: newID(), OperationID: newID(), DatabaseInstanceID: instance.ID, DestinationID: in.destinationID, Status: "queued", TriggerKind: in.triggerKind, Engine: databaseService.Engine, DatabaseName: credential.DatabaseName, EngineVersion: instance.EngineVersion, ExpiresAt: now.Add(time.Duration(in.retentionDays) * 24 * time.Hour), CreatedAt: now, UpdatedAt: now}, nil
+}
+
+// insertDatabaseBackupTx writes the backup, its operation and its place in the queue.
+func insertDatabaseBackupTx(ctx context.Context, tx *sql.Tx, backup DatabaseBackup, serviceID, actor string) error {
+	stamp := backup.CreatedAt.Format(time.RFC3339)
+	if _, err := tx.ExecContext(ctx, `INSERT INTO database_operations(id,service_id,database_instance_id,operation_type,status,progress_step,progress_percent,actor,created_at,updated_at) VALUES(?,?,?,'backup','queued','queued',0,?,?,?)`, backup.OperationID, serviceID, backup.DatabaseInstanceID, strings.TrimSpace(actor), stamp, stamp); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO database_backups(id,operation_id,database_instance_id,destination_id,status,trigger_kind,engine,database_name,engine_version,expires_at,delete_operation_id,created_at,updated_at) VALUES(?,?,?,?, 'queued',?,?,?,?,?,?,?,?)`, backup.ID, backup.OperationID, backup.DatabaseInstanceID, backup.DestinationID, backup.TriggerKind, backup.Engine, backup.DatabaseName, backup.EngineVersion, backup.ExpiresAt.Format(time.RFC3339), backup.DeleteOperationID, stamp, stamp); err != nil {
+		return err
+	}
+	return insertDatabaseOperationQueueRow(ctx, tx, backup.OperationID)
 }
 
 func (s *Store) GetQueuedDatabaseBackup(ctx context.Context, instanceID string) (DatabaseBackup, error) {
@@ -383,7 +414,11 @@ func (s *Store) ListDatabaseBackups(ctx context.Context, instanceID string, limi
 	if limit <= 0 || limit > 200 {
 		limit = 50
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+databaseBackupColumns+` FROM database_backups WHERE database_instance_id=? ORDER BY created_at DESC,id DESC LIMIT ?`, strings.TrimSpace(instanceID), limit)
+	return s.queryDatabaseBackups(ctx, `WHERE database_instance_id=? ORDER BY created_at DESC,id DESC LIMIT ?`, strings.TrimSpace(instanceID), limit)
+}
+
+func (s *Store) queryDatabaseBackups(ctx context.Context, where string, args ...any) ([]DatabaseBackup, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+databaseBackupColumns+` FROM database_backups `+where, args...)
 	if err != nil {
 		return nil, err
 	}

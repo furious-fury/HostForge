@@ -108,11 +108,8 @@ type DatabaseOperation struct {
 	// DatabaseInstanceID is empty for service-scoped audit rows; see the note
 	// on OperationType.
 	DatabaseInstanceID string `json:"database_instance_id,omitempty"`
-	// OperationType covers more values than processDatabaseOperation
-	// dispatches on. FinalizeDatabaseServiceDeletion writes a terminal
-	// 'delete' row as an audit record, which the claim query can never
-	// select; 'purge' is permitted by the 0021 CHECK constraint but has no
-	// writer at all.
+	// OperationType can also be 'purge' according to the 0021 CHECK
+	// constraint, but nothing writes it.
 	OperationType   string    `json:"operation_type"`
 	Status          string    `json:"status"`
 	ProgressStep    string    `json:"progress_step"`
@@ -1214,148 +1211,8 @@ func (s *Store) UpdateDatabaseInstanceState(ctx context.Context, instanceID stri
 	return s.GetDatabaseInstance(ctx, current.ID)
 }
 
-// MarkDatabaseServiceDeleted removes automatic consumer bindings and starts the
-// retained-volume window. Docker container cleanup is performed by the service
-// layer before this transaction is committed.
-func (s *Store) EnsureDatabaseServiceDeletionReady(ctx context.Context, serviceID string) error {
-	var running int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM operations WHERE service_id=? AND status='running'`, strings.TrimSpace(serviceID)).Scan(&running)
-	if err != nil {
-		return err
-	}
-	if running > 0 {
-		return fmt.Errorf("database operation is currently running")
-	}
-	return nil
-}
-
-func (s *Store) EnsureDatabaseServicePurgeReady(ctx context.Context, serviceID string) error {
-	var active int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM operations WHERE service_id=? AND status IN ('queued','running')`, strings.TrimSpace(serviceID)).Scan(&active)
-	if err != nil {
-		return err
-	}
-	if active > 0 {
-		return fmt.Errorf("database operation is active")
-	}
-	return nil
-}
-
-// BeginDatabaseServiceDeletion atomically prevents new instance work and
-// cancels queued operations while preserving container IDs for retryable
-// runtime cleanup. The retention clock starts only after cleanup succeeds.
-func (s *Store) BeginDatabaseServiceDeletion(ctx context.Context, serviceID string) ([]DatabaseInstance, error) {
-	if _, err := s.GetDatabaseService(ctx, serviceID); err != nil {
-		return nil, err
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	now := time.Now().UTC().Format(time.RFC3339Nano)
-	var running int
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM operations WHERE service_id=? AND status='running'`, strings.TrimSpace(serviceID)).Scan(&running); err != nil {
-		return nil, err
-	}
-	if running > 0 {
-		// Ask the running operations to stop at their next step boundary
-		// before refusing. The worker observes this on its lease-renewal
-		// tick, so a retry shortly after this error succeeds rather than
-		// hitting the same wall — previously the operator could only wait
-		// for the operation to finish on its own.
-		if _, err = tx.ExecContext(ctx, `
-			UPDATE operations SET cancel_requested_at=?,updated_at=?
-			WHERE service_id=? AND status='running' AND cancel_requested_at=''`,
-			now, now, strings.TrimSpace(serviceID)); err != nil {
-			return nil, err
-		}
-		if err = tx.Commit(); err != nil {
-			return nil, err
-		}
-		return nil, fmt.Errorf("database operation is currently running")
-	}
-	for _, table := range []string{"database_operations", "operations"} {
-		if _, err = tx.ExecContext(ctx, `
-			UPDATE `+table+`
-			SET status='cancelled',progress_step='cancelled_by_delete',completed_at=?,lease_owner='',lease_expires_at='',updated_at=?
-			WHERE service_id=? AND status='queued'`, now, now, strings.TrimSpace(serviceID)); err != nil {
-			return nil, err
-		}
-	}
-	if _, err = tx.ExecContext(ctx, `DELETE FROM database_bindings WHERE database_instance_id IN (SELECT id FROM database_instances WHERE service_id=?)`, strings.TrimSpace(serviceID)); err != nil {
-		return nil, err
-	}
-	result, err := tx.ExecContext(ctx, `UPDATE database_instances SET desired_state='deleted',status='stopping',updated_at=? WHERE service_id=? AND deleted_at=''`, now, strings.TrimSpace(serviceID))
-	if err != nil {
-		return nil, err
-	}
-	if count, _ := result.RowsAffected(); count == 0 {
-		return nil, ErrDatabaseServiceNotFound
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return s.ListDatabaseInstances(ctx, serviceID)
-}
-
-func (s *Store) FinalizeDatabaseServiceDeletion(ctx context.Context, serviceID string, retention time.Duration, actor string) ([]DatabaseInstance, error) {
-	if retention <= 0 {
-		return nil, fmt.Errorf("database retention must be positive")
-	}
-	now := time.Now().UTC()
-	purgeAfter := now.Add(retention)
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	var active int
-	if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM operations WHERE service_id=? AND status IN ('queued','running')`, strings.TrimSpace(serviceID)).Scan(&active); err != nil {
-		return nil, err
-	}
-	if active > 0 {
-		return nil, fmt.Errorf("database operation became active during deletion")
-	}
-	stamp := now.Format(time.RFC3339Nano)
-	result, err := tx.ExecContext(ctx, `
-		UPDATE database_instances
-		SET docker_container_id='',desired_state='deleted',status='deleted',deleted_at=?,purge_after=?,updated_at=?
-		WHERE service_id=? AND deleted_at='' AND desired_state='deleted'`, stamp, purgeAfter.Format(time.RFC3339Nano), stamp, strings.TrimSpace(serviceID))
-	if err != nil {
-		return nil, err
-	}
-	if count, _ := result.RowsAffected(); count == 0 {
-		return nil, ErrDatabaseServiceNotFound
-	}
-	// A terminal audit record, not work: it is never claimed. It still gets
-	// an operations row so the two tables stay one-to-one, and its lock_key
-	// falls back to the service because there is no instance.
-	auditOperationID := newID()
-	if _, err = tx.ExecContext(ctx, `
-		INSERT INTO database_operations(
-			id,service_id,database_instance_id,operation_type,status,progress_step,progress_percent,
-			actor,started_at,completed_at,created_at,updated_at
-		) VALUES(?,?,NULL,'delete','success','volume_retained',100,?,?,?,?,?)`,
-		auditOperationID, strings.TrimSpace(serviceID), strings.TrimSpace(actor), stamp, stamp, stamp, stamp); err != nil {
-		return nil, err
-	}
-	if err = insertDatabaseOperationQueueRow(ctx, tx, auditOperationID); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return s.ListDatabaseInstances(ctx, serviceID)
-}
-
-func (s *Store) MarkDatabaseServiceDeleted(ctx context.Context, serviceID string, retention time.Duration, actor string) ([]DatabaseInstance, error) {
-	if _, err := s.BeginDatabaseServiceDeletion(ctx, serviceID); err != nil {
-		return nil, err
-	}
-	return s.FinalizeDatabaseServiceDeletion(ctx, serviceID, retention, actor)
-}
-
+// RestoreDeletedDatabaseService brings back a database that an older version
+// deleted. Those kept their data for seven days; now a delete is final.
 func (s *Store) RestoreDeletedDatabaseService(ctx context.Context, serviceID, actor string) ([]DatabaseOperation, error) {
 	instances, err := s.ListDatabaseInstances(ctx, serviceID)
 	if err != nil {
@@ -1434,23 +1291,4 @@ func (s *Store) EnvironmentHasRetainedDatabaseInstances(ctx context.Context, env
 	var count int
 	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM database_instances WHERE environment_id=? AND deleted_at<>''`, strings.TrimSpace(environmentID)).Scan(&count)
 	return count > 0, err
-}
-
-// PurgeDatabaseServiceRecords permanently removes the shared service identity
-// only after every retained instance is past its purge deadline. The service
-// layer must remove each labelled Docker volume before calling this method.
-func (s *Store) PurgeDatabaseServiceRecords(ctx context.Context, serviceID string, at time.Time) error {
-	instances, err := s.ListDatabaseInstances(ctx, serviceID)
-	if err != nil {
-		return err
-	}
-	if len(instances) == 0 {
-		return ErrDatabaseServiceNotFound
-	}
-	for _, instance := range instances {
-		if instance.DeletedAt.IsZero() || instance.PurgeAfter.IsZero() || instance.PurgeAfter.After(at.UTC()) {
-			return fmt.Errorf("database instance %s is not eligible for purge", instance.ID)
-		}
-	}
-	return s.DeleteService(ctx, serviceID)
 }

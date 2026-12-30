@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactElement, useState } from "react"
+import { type MouseEvent, type ReactElement, type ReactNode, useState } from "react"
 
 import {
   AlertDialog,
@@ -26,9 +26,14 @@ type ConfirmationActionProps = {
   onConfirm?: () => void
   /** Asks for this text to be typed. On a phone it asks for a second tap instead. */
   confirmationText?: string
+  /** What to look at or fill in before the answer. A function gets a way to close the dialog. */
+  children?: ReactNode | ((close: () => void) => ReactNode)
+  /** False while something in `children` is not filled in. */
+  valid?: boolean
+  onOpen?: () => void
 }
 
-export function ConfirmationAction({ trigger, title, description, confirmLabel, cancelLabel = "Cancel", destructive = false, onConfirm, confirmationText }: ConfirmationActionProps) {
+export function ConfirmationAction({ trigger, title, description, confirmLabel, cancelLabel = "Cancel", destructive = false, onConfirm, confirmationText, children, valid = true, onOpen }: ConfirmationActionProps) {
   const [open, setOpen] = useState(false)
   const [typed, setTyped] = useState("")
   const [onPhone, setOnPhone] = useState(false)
@@ -38,7 +43,9 @@ export function ConfirmationAction({ trigger, title, description, confirmLabel, 
     setOpen(next)
     setTyped("")
     setTapped(false)
-    if (next) setOnPhone(window.matchMedia("(max-width: 767px)").matches)
+    if (!next) return
+    setOnPhone(window.matchMedia("(max-width: 767px)").matches)
+    onOpen?.()
   }
 
   const asksToType = Boolean(confirmationText) && !onPhone
@@ -61,6 +68,7 @@ export function ConfirmationAction({ trigger, title, description, confirmLabel, 
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {typeof children === "function" ? children(() => changeOpen(false)) : children}
         {asksToType && (
           <label className="block text-body font-medium">
             Type <span className="font-mono">{confirmationText}</span> to confirm
@@ -70,7 +78,7 @@ export function ConfirmationAction({ trigger, title, description, confirmLabel, 
         {asksTwice && <p role="status" className="text-body font-medium text-bad">{tapped && `Tap again to confirm for ${confirmationText}.`}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <AlertDialogAction disabled={asksToType && typed !== confirmationText} onClick={confirm} className={cn(destructive && buttonVariants({ variant: "destructive" }))}>
+          <AlertDialogAction disabled={!valid || (asksToType && typed !== confirmationText)} onClick={confirm} className={cn(destructive && buttonVariants({ variant: "destructive" }))}>
             {tapped ? "Yes, I am sure" : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

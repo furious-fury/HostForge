@@ -163,7 +163,8 @@ func TestQueueDatabaseUpgradePersistsImmutableImageTransition(t *testing.T) {
 	}
 }
 
-func TestDatabaseDeletionRetainsVolumesAndCanBeRestored(t *testing.T) {
+// An older version promised seven days, so those databases still come back.
+func TestRetainedDatabaseCanBeRestored(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
 	app, err := store.CreateApplication(ctx, "Retained", "")
@@ -183,13 +184,7 @@ func TestDatabaseDeletionRetainsVolumesAndCanBeRestored(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deleted, err := store.MarkDatabaseServiceDeleted(ctx, created.Service.ID, 7*24*time.Hour, "operator")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(deleted) != 1 || deleted[0].Status != "deleted" || deleted[0].PurgeAfter.IsZero() {
-		t.Fatalf("unexpected retained state: %+v", deleted)
-	}
+	retainDatabase(t, store, created.Service.ID)
 	due, err := store.ListDatabaseInstancesDueForPurge(ctx, time.Now().UTC().Add(6*24*time.Hour), 10)
 	if err != nil || len(due) != 0 {
 		t.Fatalf("database became purgeable too early: count=%d err=%v", len(due), err)
@@ -207,36 +202,6 @@ func TestDatabaseDeletionRetainsVolumesAndCanBeRestored(t *testing.T) {
 	}
 	if instance.Status != "provisioning" || instance.DesiredState != "running" || !instance.DeletedAt.IsZero() {
 		t.Fatalf("database was not restored: %+v", instance)
-	}
-}
-
-func TestDatabaseDeletionBlocksWorkBeforeForgettingRuntimeIdentity(t *testing.T) {
-	store := newTestStore(t)
-	ctx := context.Background()
-	app, _ := store.CreateApplication(ctx, "Two phase deletion", "")
-	environments, _ := store.ListApplicationEnvironments(ctx, app.ID)
-	created, err := store.CreateDatabaseService(ctx, CreateDatabaseServiceInput{ApplicationID: app.ID, Name: "database", Engine: "postgresql", DefaultVersion: "18", Instances: []CreateDatabaseInstanceInput{{EnvironmentID: environments[0].ID, EngineVersion: "18", ImageRef: "postgres@sha256:test", NetworkAlias: "database", InternalPort: 5432, VolumeName: "hostforge-db-two-phase", ResourcePreset: "development", CPULimitMillis: 500, MemoryLimitBytes: 512 * 1024 * 1024, DatabaseName: "app", Username: "app", PasswordCT: []byte{1}}}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, _ = store.UpdateDatabaseOperation(ctx, created.Operations[0].ID, "success", "ready", 100, "", "")
-	_, _ = store.UpdateDatabaseInstanceState(ctx, created.Instances[0].ID, UpdateDatabaseInstanceStateInput{DockerContainerID: "container-to-remove", DesiredState: "running", Status: "healthy"})
-	prepared, err := store.BeginDatabaseServiceDeletion(ctx, created.Service.ID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(prepared) != 1 || prepared[0].DockerContainerID != "container-to-remove" || prepared[0].DesiredState != "deleted" || prepared[0].Status != "stopping" || !prepared[0].DeletedAt.IsZero() {
-		t.Fatalf("deletion preparation did not preserve retry information: %+v", prepared)
-	}
-	if _, err := store.QueueDatabaseInstanceOperation(ctx, prepared[0].ID, "restart", "operator"); err == nil {
-		t.Fatal("runtime work was accepted after deletion preparation")
-	}
-	finalized, err := store.FinalizeDatabaseServiceDeletion(ctx, created.Service.ID, 7*24*time.Hour, "operator")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if finalized[0].DockerContainerID != "" || finalized[0].Status != "deleted" || finalized[0].DeletedAt.IsZero() || finalized[0].PurgeAfter.IsZero() {
-		t.Fatalf("deletion was not finalized after runtime cleanup: %+v", finalized[0])
 	}
 }
 

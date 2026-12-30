@@ -60,19 +60,15 @@ func TestEveryClaimableOperationTypeHasAHandler(t *testing.T) {
 	for _, handler := range handlers {
 		registered[handler.Kind()] = true
 	}
-	// The operation types the CHECK constraint allows, minus the two that are
-	// never claimed: 'delete' is written terminal as an audit record, and
-	// 'purge' has no writer at all.
+	// The operation types the CHECK constraint allows, minus 'purge', which
+	// nothing writes.
 	for _, operationType := range []string{
 		"provision", "start", "stop", "restart", "backup", "restore",
-		"rotate_credentials", "upgrade", "restore_deleted",
+		"rotate_credentials", "upgrade", "restore_deleted", "delete",
 	} {
 		if !registered[DatabaseOperationKind(operationType)] {
 			t.Errorf("no handler registered for %s", DatabaseOperationKind(operationType))
 		}
-	}
-	if registered["db_delete"] || registered["db_purge"] {
-		t.Error("a handler is registered for an operation type that is never claimed")
 	}
 }
 

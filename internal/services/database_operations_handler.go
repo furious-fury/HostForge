@@ -16,12 +16,8 @@ import (
 )
 
 // databaseOperationKinds maps each claimable database operation type to its
-// queue kind.
-//
-// 'delete' and 'purge' are absent deliberately. FinalizeDatabaseServiceDeletion
-// writes a terminal 'delete' row as an audit record, so it is never queued
-// and never claimed; 'purge' has no writer at all. See the note above the
-// dispatch switch in processDatabaseOperation.
+// queue kind. 'delete' is not here: it is for a whole service, and its records
+// go with the database, so it has its own handler in database_lifecycle.go.
 var databaseOperationKinds = []string{
 	"provision",
 	"restore_deleted",
@@ -76,7 +72,10 @@ func NewDatabaseOperationHandlers(log *slog.Logger, store *repository.Store, sea
 			routeNotifier:    routeNotifier,
 		})
 	}
-	return handlers
+	return append(handlers, &databaseDeleteHandler{databaseOperationHandler{
+		kind: DatabaseOperationKind("delete"), log: log, store: store, sealer: sealer,
+		dockerClient: dockerClient, cfg: cfg, routeNotifier: routeNotifier,
+	}})
 }
 
 func (h *databaseOperationHandler) Kind() string { return h.kind }

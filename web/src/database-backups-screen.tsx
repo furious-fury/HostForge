@@ -210,7 +210,7 @@ function BackupList({ place, service, environment, instance, row, job }: Databas
   const columns = [
     { label: "Made", render: (backup: DatabaseBackupDTO) => <span className="font-mono text-small"><When at={backup.created_at} /></span> },
     { label: "Result", render: (backup: DatabaseBackupDTO) => <><Status tone={backupPill(backup.status).tone}>{backupPill(backup.status).label}</Status>{backup.status === "failed" && backup.error_code && <span className="mt-1 block text-small">{errorText(new Error(backup.error_code))}</span>}</> },
-    { label: "Why", render: (backup: DatabaseBackupDTO) => reasons[backup.trigger_kind] },
+    { label: "Why", render: (backup: DatabaseBackupDTO) => backup.delete_operation_id ? "Before a delete" : reasons[backup.trigger_kind] },
     { label: "Size", mono: true, render: (backup: DatabaseBackupDTO) => backup.status === "success" ? formatSize(backup.compressed_size) : "None" },
     { label: "Actions", render: (backup: DatabaseBackupDTO) => (
       <span className="flex flex-wrap justify-end md:-mx-3 md:-my-1.5 md:flex-nowrap md:justify-start">

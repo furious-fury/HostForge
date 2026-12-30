@@ -14,6 +14,16 @@ import (
 
 func (s *server) handleDatabaseBackups(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/database-backups/"), "/"), "/")
+	// The backups of databases that are gone. The rest are under their database.
+	if len(parts) == 1 && parts[0] == "deleted" && r.Method == http.MethodGet {
+		backups, err := s.store.ListDeletedDatabaseBackups(r.Context())
+		if err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "list_database_backups_failed"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"backups": backups})
+		return
+	}
 	if len(parts) == 1 && parts[0] != "" && r.Method == http.MethodDelete {
 		s.handleDeleteDatabaseBackup(w, r, parts[0])
 		return
@@ -97,6 +107,10 @@ func (s *server) handleDatabaseBackups(w http.ResponseWriter, r *http.Request) {
 		EnvironmentIDs: []string{environmentID}, ResourcePreset: preset, Actor: "operator",
 		CustomCPUMillis: req.CustomCPUMillis, CustomMemoryBytes: req.CustomMemoryBytes,
 	})
+	if err != nil && platformservices.PublicCode(err) == "database_service_name_conflict" {
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_service_name_conflict"})
+		return
+	}
 	if err != nil || len(created.Instances) != 1 {
 		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_restore_target_creation_failed"})
 		return

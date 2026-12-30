@@ -6,7 +6,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/furious-fury/HostForge/internal/repository"
 	platformservices "github.com/furious-fury/HostForge/internal/services"
@@ -22,8 +21,8 @@ func (s *server) handleDatabaseServices(w http.ResponseWriter, r *http.Request) 
 		s.handleServices(w, proxied)
 		return
 	}
-	if len(parts) == 2 && parts[0] != "" && parts[1] == "purge" && r.Method == http.MethodDelete {
-		s.handlePurgeDatabaseService(w, r, parts[0])
+	if len(parts) == 2 && parts[0] != "" && parts[1] == "apps" && r.Method == http.MethodGet {
+		s.handleDatabaseUsers(w, r, parts[0])
 		return
 	}
 	if len(parts) != 2 || parts[0] == "" || parts[1] != "restore-deleted" {
@@ -60,30 +59,42 @@ func (s *server) handleDatabaseServices(w http.ResponseWriter, r *http.Request) 
 	writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "operations": operations})
 }
 
-func (s *server) handlePurgeDatabaseService(w http.ResponseWriter, r *http.Request, serviceID string) {
-	service, err := s.store.GetService(r.Context(), serviceID)
-	if errors.Is(err, sql.ErrNoRows) {
-		writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "database_service_not_found"})
-		return
-	}
-	if err != nil || service.ServiceType != "database" {
-		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "service_type_not_database"})
-		return
-	}
+// handleDeleteDatabaseService queues the delete. The data goes at once, so the
+// name must be typed, and last_backup asks for one more backup first.
+func (s *server) handleDeleteDatabaseService(w http.ResponseWriter, r *http.Request, service repository.Service) {
 	var req struct {
 		Confirmation string `json:"confirmation"`
+		LastBackup   bool   `json:"last_backup"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json_payload"})
 		return
 	}
 	if strings.TrimSpace(req.Confirmation) != service.Name {
-		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "database_purge_confirmation_mismatch"})
+		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "database_delete_confirmation_mismatch"})
 		return
 	}
-	if err := platformservices.PurgeDatabaseServiceAndRuntime(r.Context(), s.log, s.store, s.dockerClient, service.ID, time.Now().UTC(), "operator"); err != nil {
-		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": publicAPIError(err, "database_purge_unavailable")})
+	operation, err := s.store.QueueDatabaseDeletion(r.Context(), service.ID, "operator", req.LastBackup, s.cfg.DatabaseTransferMaxPerHour)
+	switch {
+	case errors.Is(err, repository.ErrDatabaseDeleteInProgress):
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_delete_in_progress"})
+	case errors.Is(err, repository.ErrDatabaseLastBackupUnavailable):
+		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_last_backup_unavailable"})
+	case errors.Is(err, repository.ErrDatabaseTransferLimited):
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"status": "error", "error": "database_transfer_rate_limited"})
+	case err != nil:
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "delete_database_service_failed"})
+	default:
+		writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "operation": operation})
+	}
+}
+
+// handleDatabaseUsers lists the apps that lose their data when this database goes.
+func (s *server) handleDatabaseUsers(w http.ResponseWriter, r *http.Request, serviceID string) {
+	apps, err := platformservices.AppsThatUseDatabase(r.Context(), s.store, s.envSealer, serviceID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "database_users_lookup_failed"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "purged"})
+	writeJSON(w, http.StatusOK, map[string]any{"apps": apps})
 }

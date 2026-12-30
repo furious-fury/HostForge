@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -187,7 +188,7 @@ func TestBeginDeletionRequestsCancellationOfRunningOperations(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := store.BeginDatabaseServiceDeletion(ctx, created.Service.ID); err == nil {
+	if _, err := store.BeginDatabaseServiceDeletion(ctx, created.Service.ID, "delete"); !errors.Is(err, ErrDatabaseOperationRunning) {
 		t.Fatal("deletion proceeded while an operation was running")
 	}
 

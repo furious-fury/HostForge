@@ -148,7 +148,7 @@ function Delete({ project: { application, environments, services } }: { project:
   if (databases.length) return (
     <Tray title="Delete">
       <Row action={<Button variant="outline" disabled>Delete project</Button>}>
-        Delete the databases first: {databases.map(({ id, name }, index) => <span key={id}>{index > 0 && ", "}<Link to={`/projects/${application.id}/services/${id}/settings`} className={textLink}>{name}</Link></span>)}. A deleted database keeps its data for seven days, and the project stays until that data is gone too.
+        Delete the databases first: {databases.map(({ id, name }, index) => <span key={id}>{index > 0 && ", "}<Link to={`/projects/${application.id}/services/${id}/settings`} className={textLink}>{name}</Link></span>)}.
       </Row>
     </Tray>
   )

@@ -13,7 +13,7 @@ Database services belong to an application and have one isolated instance per en
 - Database instances are reachable by every HostForge service on the server, through one shared network. The password protects them. (Until December 2026, only services in the same environment could reach them.)
 - HostForge can inject a generated connection URL into selected application services.
 - Backup destinations support a streamlined Cloudflare R2 connection and generic S3-compatible storage.
-- Deleting a database stops it immediately and retains its data volume for seven days before permanent purge.
+- Deleting a database removes it and its data at once, after an optional last backup. (Until December 2026, the data volume stayed for seven days.)
 - CPU and memory are selected through Development, Standard, Performance, or Custom resource presets.
 - Public database access is explicitly deferred until HostForge can provide authenticated TCP ingress, database-aware TLS, firewall controls, auditability, and copyable external credentials.
 
@@ -358,20 +358,17 @@ Stopping a database stops its container but keeps its network identity, credenti
 Deleting a database:
 
 1. Requires typing the service name.
-2. Stops and removes the container.
-3. Removes automatic application bindings.
-4. Marks the service and instances deleted.
-5. Retains volumes and backup metadata for seven days.
-6. Shows the purge date and a Restore database action.
+2. Offers a last backup of every environment. If one fails, nothing is deleted.
+3. Closes outside access.
+4. Stops and removes the containers.
+5. Removes the Docker volumes, so the space is free at once.
+6. Removes the bindings, the credentials and the service.
 
-Permanent purge:
+The backups stay in the backup destination until they expire. One can become a
+new database. A failed delete can run again.
 
-- runs from a background reconciliation worker after `purge_after`;
-- requires no active restore operation;
-- removes the Docker volume;
-- deletes encrypted credentials;
-- preserves a minimal audit event;
-- is retryable when Docker is temporarily unavailable.
+Databases that an older version deleted still wait until their `purge_after`
+date. They can be restored until then, or deleted now.
 
 The existing `DeleteServiceAndRuntime` path must branch on `service_type`. It must never pass a database service through application deployment/image cleanup.
 

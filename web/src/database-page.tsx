@@ -1,9 +1,8 @@
 import { useMutation, useQuery } from "@tanstack/react-query"
-import { type ReactNode, useState } from "react"
+import type { ReactNode } from "react"
 import { Link, Navigate } from "react-router-dom"
 
-import { api, type DatabaseInstanceDTO, type DatabaseOperationDTO, queryKeys, type ServiceDTO } from "@/api"
-import { ConfirmationAction } from "@/components/confirmation-action"
+import { api, APIError, type DatabaseInstanceDTO, type DatabaseOperationDTO, queryKeys, type ServiceDTO } from "@/api"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { type DatabaseTabName, DatabaseTabs } from "@/components/database-tabs"
 import { EnvironmentSwitch } from "@/components/environment-switch"
@@ -16,6 +15,7 @@ import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { LastBackup } from "@/database-parts"
+import { DatabaseGone, DeleteDatabase, DeleteProgress, StoppedDelete, UnfinishedDelete } from "@/delete-database"
 import { currentJob, databaseJobs, databaseJobTitle, databaseOverallPill, databaseStepLabel, engineName, isWorking } from "@/lib/databases"
 import { errorText, knownTime } from "@/lib/format"
 import { databaseTabPath, newServicePath, servicePath, type ServicePlace } from "@/lib/links"
@@ -55,6 +55,8 @@ export function DatabasePage({ place, tab, children }: { place: ServicePlace; ta
   })
   const project = projectQuery.data
   const detail = serviceQuery.data
+  const gone = serviceQuery.error instanceof APIError && serviceQuery.error.status === 404
+  if (project && detail && gone) return <DatabaseGone detail={detail} place={place} />
   if (!project || !detail) return <ServiceNotLoaded name={detail?.service.name} title={tab} queries={[projectQuery, serviceQuery]} />
 
   const { service } = detail
@@ -78,7 +80,9 @@ export function DatabasePage({ place, tab, children }: { place: ServicePlace; ta
       />
       {instance && <DatabaseFacts place={place} instance={instance} engine={engine} job={job} inUse={Boolean(row)} />}
       <DatabaseTabs active={tab} place={place} />
-      {job && (
+      {!job && row && <StoppedDelete project={project} place={place} detail={detail} />}
+      {job?.operation_type === "delete" && <DeleteProgress job={job} instanceID={instance?.id} />}
+      {job && job.operation_type !== "delete" && (
         <Tray running title={databaseJobTitle(job)} aside={`${job.progress_percent}%`}>
           <div className="flex flex-col gap-3 p-3.5">
             <div role="progressbar" aria-label={databaseJobTitle(job)} aria-valuenow={job.progress_percent} aria-valuemin={0} aria-valuemax={100} className="h-2.5 overflow-hidden rounded-full bg-muted">
@@ -98,7 +102,7 @@ export function DatabasePage({ place, tab, children }: { place: ServicePlace; ta
         )
         : row
           ? children({ project, place, environment: environment.name, service, detail, row, instance, engine, jobs, job })
-          : !job && <DeletedDatabase service={service} instance={instance} />}
+          : !job && <DeletedDatabase project={project} place={place} detail={detail} instance={instance} />}
     </Page>
   )
 }
@@ -127,28 +131,23 @@ function DatabaseFacts({ place, instance, engine, job, inUse }: { place: Service
   )
 }
 
-/** The data stays for seven days. Then the server deletes it by itself. */
-function DeletedDatabase({ service, instance }: { service: ServiceDTO; instance: DatabaseInstanceDTO }) {
+/** Older versions kept the data of a deleted database for seven days. Now this only shows a delete that stopped halfway. */
+function DeletedDatabase({ project, place, detail, instance }: Pick<DatabasePageData, "project" | "place" | "detail" | "instance">) {
+  const { service } = detail
   const toast = useToast()
   const refresh = useRefreshServices()
   const until = knownTime(instance.purge_after)
-  const [openedAt] = useState(() => Date.now())
-  const expired = until ? Date.parse(until) <= openedAt : false
-  const failed = (what: string) => (error: Error) => toast(`Could not ${what} ${service.name}. ${errorText(error)}`, { tone: "error", duration: 8000 })
-  const restore = useMutation({ mutationFn: () => api.restoreDeletedDatabase(service.id), onSuccess: refresh, onError: failed("restore") })
-  const purge = useMutation({ mutationFn: () => api.purgeDatabaseService(service.id, service.name), onSuccess: async () => { toast(`${service.name} is gone.`); await refresh() }, onError: failed("delete") })
-
-  if (instance.status === "purging" || !until) return <Tray title="Deleted"><EmptyState>HostForge deletes the data of {service.name} now.</EmptyState></Tray>
+  const restore = useMutation({ mutationFn: () => api.restoreDeletedDatabase(service.id), onSuccess: refresh, onError: (error) => toast(`Could not restore ${service.name}. ${errorText(error)}`, { tone: "error", duration: 8000 }) })
+  if (!until) return <UnfinishedDelete detail={detail} />
   return (
     <Tray title="Deleted">
-      <EmptyState
-        action={expired
-          ? <ConfirmationAction destructive title={`Delete ${service.name} for good?`} description="Its data in every environment is gone, and nobody can get it back." confirmLabel="Delete for good" confirmationText={service.name} onConfirm={() => purge.mutate()} trigger={<Button variant="destructive" busy={purge.isPending}>Delete for good</Button>} />
-          : <Button busy={restore.isPending} onClick={() => restore.mutate()}>Restore {service.name}</Button>}
-      >
-        {expired
-          ? "The seven days are over, so nobody can restore this database. The server deletes the data by itself, or you do it now."
-          : `The data stays until ${new Date(until).toLocaleString()}. Restore brings it back in every environment. After that time the server deletes it for good.`}
+      <EmptyState action={(
+        <span className="flex flex-wrap justify-center gap-2">
+          <Button busy={restore.isPending} onClick={() => restore.mutate()}>Restore {service.name}</Button>
+          <DeleteDatabase project={project} place={place} detail={detail} trigger={<Button variant="outline">Delete now</Button>} />
+        </span>
+      )}>
+        The data stays until {new Date(until).toLocaleString()} and uses space until then. Restore brings it back in every environment.
       </EmptyState>
     </Tray>
   )

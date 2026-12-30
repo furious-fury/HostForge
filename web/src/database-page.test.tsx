@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type BackupDestinationDTO, type DatabaseBackupDTO, type DatabaseBackupPolicyDTO, type DatabaseExternalConnectionDTO, type DatabaseGatewayEndpointDTO, type DatabaseGatewayOperationDTO, type DatabaseInstanceDTO, type DatabaseOperationDTO, type ServiceDTO } from "@/api"
+import { api, APIError, type BackupDestinationDTO, type DatabaseBackupDTO, type DatabaseBackupPolicyDTO, type DatabaseExternalConnectionDTO, type DatabaseGatewayEndpointDTO, type DatabaseGatewayOperationDTO, type DatabaseInstanceDTO, type DatabaseOperationDTO, type DatabaseUserDTO, type ServiceDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -39,9 +39,10 @@ type Setup = {
   backups?: DatabaseBackupDTO[]
   sharedPort?: number
   connections?: DatabaseExternalConnectionDTO[]
+  users?: DatabaseUserDTO[]
 }
 
-function mockServer({ instances = [instance], operations = [], connected = true, destinations = [destination], policy: saved = policy, backups = [], sharedPort, connections = [] }: Setup = {}) {
+function mockServer({ instances = [instance], operations = [], connected = true, destinations = [destination], policy: saved = policy, backups = [], sharedPort, connections = [], users = [] }: Setup = {}) {
   const bindings = { web: [{ service_id: "web", environment_id: "production", branch: "main", auto_deploy: true, active_deployment_id: "", desired_state: "running" as const, ...times }] }
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: [web, database], service_bindings: bindings, database_instances: { db: instances } })
@@ -56,6 +57,7 @@ function mockServer({ instances = [instance], operations = [], connected = true,
   vi.spyOn(api, "backupDestinations").mockResolvedValue({ destinations })
   vi.spyOn(api, "databaseBackupPolicy").mockResolvedValue({ policy: saved })
   vi.spyOn(api, "databaseBackups").mockResolvedValue({ backups })
+  vi.spyOn(api, "databaseUsers").mockResolvedValue({ apps: users })
   vi.spyOn(api, "databaseGateway").mockResolvedValue({ engine: "postgresql", adapter_available: true, gateway: sharedPort ? { engine: "postgresql", hostname: "postgres.db.example.com", port: sharedPort, desired_status: "active" } as DatabaseGatewayEndpointDTO : undefined, reserved_hostname: "postgres.db.example.com", expected_ipv4: "203.0.113.1" })
   vi.spyOn(api, "databaseExternalAccess").mockResolvedValue(accessWith(connections))
 }
@@ -67,7 +69,7 @@ function Address() {
 
 function open(tab = "", environment = "production") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  render(<MemoryRouter initialEntries={[`/projects/shop/${environment}/db${tab}`]}><QueryClientProvider client={client}><ThemeProvider><ToastProvider><ApplicationsApp /><Address /></ToastProvider></ThemeProvider></QueryClientProvider></MemoryRouter>)
+  render(<MemoryRouter initialEntries={[`/projects/shop/${environment}/db${tab}`]}><QueryClientProvider client={client}><ThemeProvider><ToastProvider><ApplicationsApp /><Address /></ToastProvider></ThemeProvider></QueryClientProvider></MemoryRouter>, { reactStrictMode: true })
   return userEvent.setup()
 }
 const address = () => screen.getByTestId("address").textContent
@@ -168,8 +170,13 @@ describe("overview", () => {
     const user = open("/settings")
     await user.click(await screen.findByRole("button", { name: "Restore orders-db" }))
     expect(restore).toHaveBeenCalledWith("db")
-    expect(screen.queryByRole("button", { name: "Delete for good" })).not.toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Delete database" })).not.toBeInTheDocument()
+
+    // It still uses space, so nobody has to wait for the date.
+    const remove = vi.spyOn(api, "deleteDatabase").mockResolvedValue({ status: "queued", operation: operation({}) })
+    await user.click(await screen.findByRole("button", { name: "Delete now" }))
+    await confirm(user, "Delete database", "orders-db")
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: false }))
   })
 })
 
@@ -348,13 +355,106 @@ describe("settings", () => {
     await confirm(user, "Change password")
     await waitFor(() => expect(rotate).toHaveBeenCalledWith("one"))
   })
+})
 
-  it("deletes the database only after you type its name", async () => {
-    const remove = vi.spyOn(api, "deleteService").mockResolvedValue(undefined as never)
+describe("delete", () => {
+  const measured = { ...instance, storage_used_bytes: 1536 * 1024 ** 2 }
+  const failedDelete = operation({ id: "gone", database_instance_id: undefined, operation_type: "delete", status: "failed", error_code: "database_last_backup_failed", error_message: "access denied", created_at: minutesAgo(1), updated_at: minutesAgo(1) })
+  const mockDelete = () => vi.spyOn(api, "deleteDatabase").mockResolvedValue({ status: "queued", operation: failedDelete })
+
+  it("makes a last backup, says what stops, and needs the name", async () => {
+    mockServer({ instances: [measured], users: [{ service_id: "web", service_name: "web", application_id: "shop", application_name: "Shop", environment_id: "production", environment_name: "Production" }, { service_id: "api", service_name: "api", application_id: "other", application_name: "Other", environment_id: "x", environment_name: "Production" }] })
+    const remove = mockDelete()
     const user = open("/settings")
     await user.click(await screen.findByRole("button", { name: "Delete database" }))
-    await confirm(user, "Delete database", "orders-db")
-    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", "orders-db"))
+    expect(await screen.findByText("web and api (Other)")).toBeInTheDocument()
+    expect(await screen.findByRole("switch", { name: "Make a last backup first" })).toBeChecked()
+    await confirm(user, "Delete and free 1.5 GB", "orders-db")
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: true }))
     await waitFor(() => expect(address()).toBe("/projects/shop/production/db"))
+  })
+
+  it("warns that nothing brings the data back without backup storage", async () => {
+    mockServer({ instances: [measured], destinations: [], policy: null })
+    const remove = mockDelete()
+    const user = open("/settings")
+    await user.click(await screen.findByRole("button", { name: "Delete database" }))
+    expect(await screen.findByText(/You have no backup storage/)).toBeInTheDocument()
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument()
+    await confirm(user, "Delete and free 1.5 GB", "orders-db")
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: false }))
+  })
+
+  it("can stop the database instead", async () => {
+    const stop = vi.spyOn(api, "databaseRuntimeAction").mockResolvedValue({ status: "queued", operation: operation({}) })
+    const remove = mockDelete()
+    const user = open("/settings")
+    await user.click(await screen.findByRole("button", { name: "Delete database" }))
+    await user.click(await screen.findByRole("button", { name: "Stop it instead" }))
+    await waitFor(() => expect(stop).toHaveBeenCalledWith("one", "stop"))
+    expect(remove).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
+  })
+
+  it("shows the steps, also while the last backup runs", async () => {
+    mockServer({
+      operations: [operation({ operation_type: "backup" }), operation({ id: "gone", database_instance_id: undefined, operation_type: "delete", status: "queued", progress_step: "waiting", progress_percent: 0 })],
+      backups: [backup({ status: "running", delete_operation_id: "gone" })],
+    })
+    open()
+    expect(await screen.findByRole("heading", { name: "Deleting the database" })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(expect.arrayContaining(["Last backup, running", "Close outside access, waiting", "Remove the database, waiting", "Free the space, waiting"])))
+  })
+
+  it("deletes nothing when the last backup fails, and lets you choose again", async () => {
+    mockServer({ operations: [operation({ status: "failed", error_message: "access denied", created_at: failedDelete.created_at }), failedDelete] })
+    const remove = mockDelete()
+    const user = open()
+    expect(await screen.findByText("The last backup failed, so orders-db is not deleted")).toBeInTheDocument()
+    expect(screen.getByText(/access denied/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Delete without a backup" }))
+    expect(await screen.findByRole("switch", { name: "Make a last backup first" })).not.toBeChecked()
+    await confirm(user, "Delete database", "orders-db")
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: false }))
+  })
+
+  it("finishes a delete that stopped halfway", async () => {
+    mockServer({ instances: [{ ...instance, desired_state: "deleted", status: "purging" }], operations: [{ ...failedDelete, error_code: "database_volume_purge_failed", error_message: "volume in use" }] })
+    const remove = mockDelete()
+    const user = open()
+    expect(await screen.findByText(/volume in use/)).toBeInTheDocument()
+    await user.click(screen.getByRole("button", { name: "Finish the delete" }))
+    await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: false }))
+  })
+
+  it("goes back to the project when the database is gone", async () => {
+    mockServer({ instances: [measured], operations: [operation({ operation_type: "delete", database_instance_id: undefined, progress_step: "free_space" })] })
+    open()
+    expect(await screen.findByRole("heading", { name: "Deleting the database" })).toBeInTheDocument()
+    vi.mocked(api.service).mockRejectedValue(new APIError(404, "service_not_found"))
+    await waitFor(() => expect(address()).toBe("/projects/shop/production"), { timeout: 5000 })
+    expect(await screen.findByText("orders-db is gone. 1.5 GB is free again.")).toBeInTheDocument()
+  })
+})
+
+describe("the Backups page", () => {
+  const left = { ...backup({ id: "last", engine: "postgresql" }), service_name: "old-orders", application_id: "shop", application_name: "Shop", environment_id: "staging", environment_name: "Staging" }
+
+  it("makes a new database from the backup of a deleted one", async () => {
+    vi.spyOn(api, "deletedDatabaseBackups").mockResolvedValue({ backups: [left] })
+    const restore = vi.spyOn(api, "restoreDatabaseBackup").mockResolvedValue({ status: "queued", operation: operation({}), target_instance: { ...instance, id: "new", service_id: "fresh", environment_id: "staging" } })
+    const user = open()
+    await user.click((await screen.findAllByRole("link", { name: "Backups" }))[0])
+    expect(await screen.findByText("old-orders")).toBeInTheDocument()
+    expect(screen.getByText("Shop, Staging")).toBeInTheDocument()
+    await user.click(await screen.findByRole("button", { name: "Make a new database" }))
+    const name = await screen.findByLabelText("Name")
+    expect(name).toHaveValue("old-orders")
+    await user.clear(name)
+    expect(screen.getByRole("button", { name: "Make the database" })).toBeDisabled()
+    await user.type(name, "orders-again")
+    await user.click(screen.getByRole("button", { name: "Make the database" }))
+    await waitFor(() => expect(restore).toHaveBeenCalledWith("last", { mode: "new_service", name: "orders-again", application_id: "shop", environment_id: "staging" }))
+    await waitFor(() => expect(address()).toBe("/projects/shop/staging/fresh"))
   })
 })

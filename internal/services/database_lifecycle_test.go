@@ -2,84 +2,131 @@ package services
 
 import (
 	"context"
-	"io"
-	"log/slog"
-	"path/filepath"
 	"testing"
-	"time"
 
-	"github.com/furious-fury/HostForge/internal/database"
 	"github.com/furious-fury/HostForge/internal/repository"
+	"github.com/furious-fury/HostForge/internal/workers"
 )
 
-func TestDeleteDatabaseServiceRetainsVolumeMetadata(t *testing.T) {
+func deletableDatabase(t *testing.T) (*repository.Store, repository.CreatedDatabaseService) {
+	t.Helper()
 	ctx := context.Background()
-	db, err := database.OpenSQLite(ctx, filepath.Join(t.TempDir(), "hostforge.sqlite"))
-	if err != nil {
+	store, created := newHandlerTestFixture(t, "orders-production-ab12cd34")
+	if _, err := store.CreateBackupDestination(ctx, repository.CreateBackupDestinationInput{Name: "R2", Provider: "r2", Endpoint: "https://r2.example.com", Region: "auto", Bucket: "backups", AccessKeyCT: []byte("a"), SecretKeyCT: []byte("s")}); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	store := repository.New(db)
-	app, err := store.CreateApplication(ctx, "Database app", "")
-	if err != nil {
+	if _, err := store.UpdateDatabaseOperation(ctx, created.Operations[0].ID, "success", "ready", 100, "", ""); err != nil {
 		t.Fatal(err)
 	}
-	environments, _ := store.ListApplicationEnvironments(ctx, app.ID)
-	created, err := store.CreateDatabaseService(ctx, repository.CreateDatabaseServiceInput{
-		ApplicationID: app.ID, Name: "postgres", Engine: "postgresql", DefaultVersion: "18",
-		Instances: []repository.CreateDatabaseInstanceInput{{
-			EnvironmentID: environments[0].ID, EngineVersion: "18", ImageRef: "postgres@sha256:test",
-			NetworkAlias: "postgres", InternalPort: 5432, VolumeName: "hostforge-db-safe",
-			ResourcePreset: "development", CPULimitMillis: 500, MemoryLimitBytes: 512 * 1024 * 1024,
-			DatabaseName: "app", Username: "app", PasswordCT: []byte{1},
-		}},
-	})
-	if err != nil {
+	if _, err := store.UpdateDatabaseInstanceState(ctx, created.Instances[0].ID, repository.UpdateDatabaseInstanceStateInput{DockerContainerID: "container", DesiredState: "running", Status: "healthy"}); err != nil {
 		t.Fatal(err)
 	}
-	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	result, err := DeleteDatabaseServiceAndRuntime(ctx, log, nil, store, nil, nil, created.Service.ID, "operator", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(result.Instances) != 1 || result.Instances[0].VolumeName != "hostforge-db-safe" {
-		t.Fatalf("volume metadata lost: %+v", result)
-	}
-	if result.PurgeAfter.Before(time.Now().UTC().Add(6 * 24 * time.Hour)) {
-		t.Fatalf("retention shorter than expected: %s", result.PurgeAfter)
-	}
-	if _, err := store.GetService(ctx, created.Service.ID); err != nil {
-		t.Fatalf("shared service identity must remain recoverable: %v", err)
-	}
-	operation, err := store.GetDatabaseOperation(ctx, created.Operations[0].ID)
-	if err != nil || operation.Status != "cancelled" || operation.ProgressStep != "cancelled_by_delete" {
-		t.Fatalf("queued provisioning operation survived deletion: %+v err=%v", operation, err)
+	return store, created
+}
+
+// Nothing may be touched until the last backup is safe, and a backup that
+// failed must stop the delete.
+func TestDeleteWaitsForTheLastBackup(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	for outcome, wantCode := range map[string]string{"success": "", "failed": "database_last_backup_failed"} {
+		t.Run(outcome, func(t *testing.T) {
+			store, created := deletableDatabase(t)
+			queued, err := store.QueueDatabaseDeletion(ctx, created.Service.ID, "operator", true, 60)
+			if err != nil {
+				t.Fatal(err)
+			}
+			operation, err := store.GetOperation(ctx, queued.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			handler := &databaseDeleteHandler{databaseOperationHandler{store: store}}
+			if wait, err := handler.Ready(ctx, operation); err != nil || wait == 0 {
+				t.Fatalf("the delete did not wait: wait=%s err=%v", wait, err)
+			}
+
+			backups, err := store.ListLastDatabaseBackups(ctx, queued.ID)
+			if err != nil || len(backups) != 1 {
+				t.Fatalf("last backups=%d err=%v", len(backups), err)
+			}
+			if err := store.MarkDatabaseBackupRunning(ctx, backups[0].ID); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.CompleteDatabaseBackup(ctx, backups[0].ID, repository.CompleteDatabaseBackupInput{Status: outcome, ObjectKey: "key", ArchiveFormat: "custom", Checksum: "sum", CompressedSize: 1, EncryptionAlgorithm: "aead", EncryptedDataKey: []byte("key"), ErrorCode: "x", ErrorMessage: "no space"}); err != nil {
+				t.Fatal(err)
+			}
+			wait, err := handler.Ready(ctx, operation)
+			code := ""
+			if handlerErr, ok := err.(*workers.HandlerError); ok {
+				code = handlerErr.Code
+			}
+			if wait != 0 || code != wantCode {
+				t.Fatalf("wait=%s code=%q err=%v, want code %q", wait, code, err, wantCode)
+			}
+			instance, err := store.GetDatabaseInstance(ctx, created.Instances[0].ID)
+			if err != nil || instance.Status != "healthy" || instance.DesiredState != "running" {
+				t.Fatalf("the database changed before its delete: %+v err=%v", instance, err)
+			}
+		})
 	}
 }
 
-func TestDeleteDatabaseServiceRejectsRunningOperation(t *testing.T) {
+func TestAppsThatUseDatabaseFindsItsAddressInAnyProject(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
-	db, err := database.OpenSQLite(ctx, filepath.Join(t.TempDir(), "hostforge.sqlite"))
+	store, created := deletableDatabase(t)
+	sealer := newWorkerTestSealer(t)
+	project, err := store.CreateApplication(ctx, "Shop", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = db.Close() })
-	store := repository.New(db)
-	app, _ := store.CreateApplication(ctx, "Busy database", "")
-	environments, _ := store.ListApplicationEnvironments(ctx, app.ID)
-	created, err := store.CreateDatabaseService(ctx, repository.CreateDatabaseServiceInput{ApplicationID: app.ID, Name: "postgres", Engine: "postgresql", DefaultVersion: "18", Instances: []repository.CreateDatabaseInstanceInput{{EnvironmentID: environments[0].ID, EngineVersion: "18", ImageRef: "postgres@sha256:test", NetworkAlias: "postgres", InternalPort: 5432, VolumeName: "hostforge-db-busy", ResourcePreset: "development", CPULimitMillis: 500, MemoryLimitBytes: 512 * 1024 * 1024, DatabaseName: "app", Username: "app", PasswordCT: []byte{1}}}})
+	environments, err := store.ListApplicationEnvironments(ctx, project.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.UpdateDatabaseOperation(ctx, created.Operations[0].ID, "running", "image_pull", 40, "", ""); err != nil {
-		t.Fatal(err)
+	set := func(name, serviceID, value string) string {
+		t.Helper()
+		if name != "" {
+			app, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: name, RepoURL: "https://github.com/acme/" + name + ".git", InternalPort: 3000, HealthCheckPath: "/"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			serviceID = app.ID
+		}
+		sealed, err := sealer.Seal([]byte(value))
+		if err != nil {
+			t.Fatal(err)
+		}
+		key := "DATABASE_URL"
+		if serviceID == "" {
+			key = "SHARED_URL"
+		}
+		if _, err := store.UpsertEnvironmentVariable(ctx, project.ID, environments[0].ID, serviceID, key, sealed, "last"); err != nil {
+			t.Fatal(err)
+		}
+		return serviceID
 	}
-	_, err = DeleteDatabaseServiceAndRuntime(ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), nil, store, nil, nil, created.Service.ID, "operator", nil)
-	if err == nil || PublicCode(err) != "database_operation_in_progress" {
-		t.Fatalf("running database operation was not protected: %v", err)
+	const address = "postgresql://user:secret@orders-production-ab12cd34:5432/app"
+	api := set("api", "", address)
+	set("web", "", "postgresql://user:secret@other-production-ffffffff:5432/app")
+
+	names := func() (out []string) {
+		t.Helper()
+		users, err := AppsThatUseDatabase(ctx, store, sealer, created.Service.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, user := range users {
+			out = append(out, user.ApplicationName+"/"+user.ServiceName+"/"+user.EnvironmentName)
+		}
+		return out
 	}
-	instance, _ := store.GetDatabaseInstance(ctx, created.Instances[0].ID)
-	if instance.Status == "deleted" || !instance.DeletedAt.IsZero() {
-		t.Fatalf("busy database was partially deleted: %+v", instance)
+	if got := names(); len(got) != 1 || got[0] != "Shop/api/"+environments[0].Name {
+		t.Fatalf("users = %v (api is %s)", got, api)
+	}
+	// A variable for the whole environment reaches every app in it, once each.
+	set("", "", address)
+	if got := names(); len(got) != 2 {
+		t.Fatalf("users with a shared variable = %v", got)
 	}
 }

@@ -7,10 +7,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/database"
 	"github.com/furious-fury/HostForge/internal/databases"
 	"github.com/furious-fury/HostForge/internal/repository"
 )
@@ -131,6 +133,12 @@ func TestDatabaseCreationReportsDuplicateServiceName(t *testing.T) {
 
 func TestRestoreDeletedDatabaseQueuesRetainedInstances(t *testing.T) {
 	s := newAPITestServer(t)
+	db, err := database.OpenSQLite(context.Background(), filepath.Join(t.TempDir(), "retained.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	s.store = repository.New(db)
 	app, _ := s.store.CreateApplication(context.Background(), "Restore API", "")
 	environments, _ := s.store.ListApplicationEnvironments(context.Background(), app.ID)
 	body := `{"name":"primary","engine":"postgresql","version":"18","environment_ids":["` + environments[0].ID + `"],"resource_preset":"development","connections":[]}`
@@ -146,13 +154,9 @@ func TestRestoreDeletedDatabaseQueuesRetainedInstances(t *testing.T) {
 	if detailRecorder.Code != http.StatusOK || decodeResponse(t, detailRecorder)["database"].(map[string]any)["engine"] != "postgresql" {
 		t.Fatalf("database-specific detail endpoint failed: status=%d body=%s", detailRecorder.Code, detailRecorder.Body.String())
 	}
-	if _, err := s.store.MarkDatabaseServiceDeleted(context.Background(), serviceID, 7*24*time.Hour, "operator"); err != nil {
+	stamp := time.Now().UTC()
+	if _, err := db.Exec(`UPDATE database_instances SET desired_state='deleted',status='deleted',deleted_at=?,purge_after=?`, stamp.Format(time.RFC3339), stamp.Add(24*time.Hour).Format(time.RFC3339)); err != nil {
 		t.Fatal(err)
-	}
-	purgeRecorder := httptest.NewRecorder()
-	s.handleDatabaseServices(purgeRecorder, httptest.NewRequest(http.MethodDelete, "/api/database-services/"+serviceID+"/purge", strings.NewReader(`{"confirmation":"primary"}`)))
-	if purgeRecorder.Code != http.StatusConflict {
-		t.Fatalf("retained database purged before deadline: status=%d body=%s", purgeRecorder.Code, purgeRecorder.Body.String())
 	}
 
 	restoreRecorder := httptest.NewRecorder()
@@ -393,4 +397,33 @@ func TestDatabasePatchUpgradeRequiresAndUsesRecentBackup(t *testing.T) {
 	if queueRecorder.Code != http.StatusAccepted || decodeResponse(t, queueRecorder)["operation"].(map[string]any)["operation_type"] != "upgrade" {
 		t.Fatalf("upgrade was not queued: status=%d body=%s", queueRecorder.Code, queueRecorder.Body.String())
 	}
+}
+
+func TestDeleteDatabaseAsksForTheNameAndQueuesOnce(t *testing.T) {
+	s := newAPITestServer(t)
+	app, _ := s.store.CreateApplication(context.Background(), "Delete API", "")
+	environments, _ := s.store.ListApplicationEnvironments(context.Background(), app.ID)
+	created := httptest.NewRecorder()
+	s.handleApplications(created, httptest.NewRequest(http.MethodPost, "/api/applications/"+app.ID+"/database-services",
+		strings.NewReader(`{"name":"primary","engine":"postgresql","version":"18","environment_ids":["`+environments[0].ID+`"],"resource_preset":"development","connections":[]}`)))
+	serviceID := decodeResponse(t, created)["service"].(map[string]any)["id"].(string)
+	instanceID := decodeResponse(t, created)["instances"].([]any)[0].(map[string]any)["id"].(string)
+	request := func(body string) *httptest.ResponseRecorder {
+		recorder := httptest.NewRecorder()
+		s.handleServices(recorder, httptest.NewRequest(http.MethodDelete, "/api/services/"+serviceID, strings.NewReader(body)))
+		return recorder
+	}
+	assertAPIError(t, request(`{"confirmation":"wrong"}`), http.StatusUnprocessableEntity, "database_delete_confirmation_mismatch")
+
+	// It has data, but there is no backup storage to keep a copy in.
+	if _, err := s.store.UpdateDatabaseInstanceState(context.Background(), instanceID, repository.UpdateDatabaseInstanceStateInput{DockerContainerID: "container", DesiredState: "running", Status: "healthy"}); err != nil {
+		t.Fatal(err)
+	}
+	assertAPIError(t, request(`{"confirmation":"primary","last_backup":true}`), http.StatusConflict, "database_last_backup_unavailable")
+
+	accepted := request(`{"confirmation":"primary"}`)
+	if accepted.Code != http.StatusAccepted || decodeResponse(t, accepted)["operation"].(map[string]any)["operation_type"] != "delete" {
+		t.Fatalf("delete status=%d body=%s", accepted.Code, accepted.Body.String())
+	}
+	assertAPIError(t, request(`{"confirmation":"primary"}`), http.StatusConflict, "database_delete_in_progress")
 }
