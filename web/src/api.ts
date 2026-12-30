@@ -504,7 +504,7 @@ export type HostSampleDTO = {
   per_core_pct?: number[]
   mem: { used_bytes: number; total_bytes: number; available_bytes?: number; used_pct: number }
   net: Array<{ iface: string; rx_bps: number; tx_bps: number }>
-  disks: Array<{ mount: string; used_bytes: number; total_bytes: number; used_pct: number }>
+  disks: Array<{ mount: string; used_bytes: number; total_bytes: number; avail_bytes?: number; used_pct: number }>
   uptime_seconds: number
   rates_ready: boolean
   err?: string

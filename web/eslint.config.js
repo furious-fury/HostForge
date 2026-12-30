@@ -12,7 +12,6 @@ const oldScreens = [
   "src/applications-app.tsx",
   "src/auth-screens.tsx",
   "src/observability-screen.tsx",
-  "src/platform-screens.tsx",
   "src/protected-route.tsx",
   "src/settings-screens.tsx",
 ]

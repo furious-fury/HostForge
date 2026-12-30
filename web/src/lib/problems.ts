@@ -25,18 +25,23 @@ export function rootDisk(sample: HostSampleDTO) {
   return sample.disks.find((disk) => disk.mount === "/") ?? sample.disks[0]
 }
 
+/** Linux keeps a part of the disk for itself, so this can be less than total minus used. */
+export function freeSpace({ total_bytes, used_bytes, avail_bytes }: HostSampleDTO["disks"][number]) {
+  return avail_bytes ?? total_bytes - used_bytes
+}
+
 /** SKIPPED means that this server does not use the check. */
 export function failedChecks(checks: SystemStatusDTO["checks"]) {
   return checks.filter((check) => !["RUNNING", "READY", "SKIPPED"].includes(check.status))
 }
 
 // The server's own default. A deploy with less free space does not start.
-const freeSpaceForBuilds = 10 * gibibyte
+export const freeSpaceForBuilds = 10 * gibibyte
 
 /** Everything that is broken now, in the order of docs/ui-revamp-plan.md, screen 3. */
 export function findProblems({ rows, backups, sample, checks = [] }: Facts): Problem[] {
   const disk = sample && rootDisk(sample)
-  const freeSpace = disk ? disk.total_bytes - disk.used_bytes : Infinity
+  const free = disk ? freeSpace(disk) : Infinity
 
   return [
     ...rows.filter((row) => row.lastDeployment?.status === "FAILED").map((row): Problem => {
@@ -74,11 +79,11 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
         action: { label: "See backups", href: databaseTabPath(row, "backups") },
       }]
     }),
-    ...(disk && freeSpace < freeSpaceForBuilds ? [{
+    ...(disk && free < freeSpaceForBuilds ? [{
       id: "disk",
       tone: "warning" as const,
       title: "The disk is almost full",
-      detail: `${formatGigabytes(freeSpace)} of ${formatGigabytes(disk.total_bytes)} is free. HostForge needs ${formatGigabytes(freeSpaceForBuilds)} for a build, unless you changed that limit.`,
+      detail: `${formatGigabytes(free)} of ${formatGigabytes(disk.total_bytes)} is free. HostForge needs ${formatGigabytes(freeSpaceForBuilds)} for a build, unless you changed that limit.`,
       action: { label: "See storage", href: "/health" },
     }] : []),
     ...failedChecks(checks).map((check): Problem => ({

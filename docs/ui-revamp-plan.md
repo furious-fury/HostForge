@@ -86,10 +86,10 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/domains` | 25 All domains | new |
 | `/deployments` | 26 All deployments | same |
 | `/backups`, `/backups/storage/new`, `/backups/storage/:id` | 27 Backups, and adding or editing its storage | new |
-| `/health` | 28 Health | `/status` (redirects now) |
+| `/health` | 28 Health | `/status` |
 
 Old addresses redirect to the new ones. Today's screens already use `/projects`, and `/applications` redirects there. `/projects/:project` goes to its production environment.
-Screens 4 to 20 and 24 to 27 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
+Screens 4 to 20 and 24 to 28 are at their new addresses. The tabs of a database are `/backups` and `/settings`.
 `/settings` opens Address. `/docs` is gone and opens Settings, which links to the documentation.
 
 ## Rules for every screen
@@ -548,7 +548,9 @@ Three pages, each with its own menu item.
 - Free disk space, and what uses it as far as the server knows.
 - Copy a short report to paste into a bug report. It never has secrets in it.
 
-**Phone:** works. **Server:** ready.
+Health owns these. Settings only links here.
+
+**Phone:** works. **Server:** ready, but it does not measure app images and builds. The page names the Docker command that does.
 
 ### Everywhere: menu, search and theme
 
@@ -597,7 +599,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
-8. **Activity, Observability and Health** (21, 22, 28).
+8. ▶️ **Activity, Observability and Health** (21, 22, 28). Health is done.
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 

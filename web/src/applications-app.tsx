@@ -27,7 +27,7 @@ const loadProjectDomains = () => import("@/project-domains-screen")
 const loadProjectVariables = () => import("@/project-variables-screen")
 const loadProjectSettings = () => import("@/project-settings-screen")
 const loadObservability = () => import("@/observability-screen")
-const loadPlatform = () => import("@/platform-screens")
+const loadHealth = () => import("@/health-screen")
 const loadDatabase = () => import("@/database-screen")
 const loadAddDatabase = () => import("@/add-database")
 const loadDatabases = () => import("@/databases-screen")
@@ -38,7 +38,7 @@ const loadDatabaseBackups = () => import("@/database-backups-screen")
 const loadDatabaseSettings = () => import("@/database-settings-screen")
 const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadPlatform, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
+const routeModuleLoaders = [loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadApplicationActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
 const AddServiceScreen = lazy(() => loadAddService().then((module) => ({ default: module.AddServiceScreen })))
@@ -59,7 +59,7 @@ const ProjectDomainsScreen = lazy(() => loadProjectDomains().then((module) => ({
 const ProjectVariablesScreen = lazy(() => loadProjectVariables().then((module) => ({ default: module.ProjectVariablesScreen })))
 const ProjectSettingsScreen = lazy(() => loadProjectSettings().then((module) => ({ default: module.ProjectSettingsScreen })))
 const ObservabilityScreen = lazy(() => loadObservability().then((module) => ({ default: module.ObservabilityScreen })))
-const SystemStatusScreen = lazy(() => loadPlatform().then((module) => ({ default: module.SystemStatusScreen })))
+const HealthScreen = lazy(() => loadHealth().then((module) => ({ default: module.HealthScreen })))
 const DatabaseScreen = lazy(() => loadDatabase().then((module) => ({ default: module.DatabaseScreen })))
 const AddDatabaseScreen = lazy(() => loadAddDatabase().then((module) => ({ default: module.AddDatabaseScreen })))
 const DatabasesScreen = lazy(() => loadDatabases().then((module) => ({ default: module.DatabasesScreen })))
@@ -98,6 +98,7 @@ function newScreen(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
   if (path === "/databases/new") return <AddDatabaseScreen />
+  if (path === "/health") return <HealthScreen />
   if (path === "/domains") return <DomainsScreen />
   if (path === "/backups") return <BackupsScreen />
   if (path.startsWith("/backups/storage/")) {
@@ -154,15 +155,13 @@ export default function ApplicationsApp() {
   }, [])
   const observability = path === "/observability"
   const globalSettings = path === "/settings"
-  const systemStatus = path === "/health"
   const applicationMatch = path.match(/^\/projects\/([^/]+)/)
   const applicationID = applicationMatch?.[1]
   const applicationBase = applicationID ? "/projects/" + applicationID : ""
   const applicationActivity = path === applicationBase + "/activity"
 
   // Screens from before docs/design-system.md. A route leaves this list when its screen is rebuilt.
-  const oldScreen = systemStatus ? <SystemStatusScreen />
-    : globalSettings ? <GlobalSettings />
+  const oldScreen = globalSettings ? <GlobalSettings />
     : observability ? <ObservabilityScreen />
     : applicationActivity ? <ApplicationActivity applicationID={applicationID!} />
     : undefined
