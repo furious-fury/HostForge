@@ -223,6 +223,7 @@ func runServer(log *slog.Logger, args []string) int {
 	hostReader := hostmetrics.DefaultReader(hostmetrics.ParseReaderOptionsFromEnv())
 	hostSampler := hostmetrics.NewSampler(hostmetrics.IntervalFromEnv(5000), hostmetrics.CapacityFromEnv(360), hostReader)
 	hostSampler.Start(shutdownCtx)
+	startHostHistory(shutdownCtx, log, store, hostSampler)
 
 	// HOSTFORGE_ENV_ENCRYPTION_KEY presence was already checked above; construct
 	// the sealer and confirm it's the same key that sealed this database's
@@ -766,6 +767,14 @@ func (s *server) withRequestContext(next http.HandlerFunc) http.HandlerFunc {
 		dur := time.Since(start).Milliseconds()
 		applicationID, serviceID, environmentID := s.requestResourceScope(r.Context(), r.URL.Path)
 		s.log.Info("http_request", "request_id", rid, "method", r.Method, "path", r.URL.Path, "status", rw.status, "duration_ms", dur)
+		if r.Method == http.MethodGet && r.URL.Path == s.cfg.WebhookBasePath {
+			// The health check of HostForge. Its expected answer is an error.
+			return
+		}
+		if rw.status >= http.StatusInternalServerError && errors.Is(r.Context().Err(), context.Canceled) {
+			// The browser left before the answer, which stops the work. Nothing failed.
+			return
+		}
 		obs.RecordHTTPRequest(r.Context(), s.log, models.HTTPRequestRecord{
 			RequestID: rid, ApplicationID: applicationID, ServiceID: serviceID, EnvironmentID: environmentID,
 			Method: r.Method, Path: r.URL.Path, Status: rw.status, DurationMS: dur, StartedAt: start.UTC(),
