@@ -91,7 +91,7 @@ const backupOperation = "(e.event_type='database_operation' AND (e.message LIKE 
 
 var eventGroups = map[string]string{
 	"projects":  "e.event_type IN ('application','service','runtime')",
-	"settings":  "e.event_type IN ('configuration','integration')",
+	"settings":  "e.event_type IN ('configuration','integration','access')",
 	"domains":   "e.event_type='domain'",
 	"databases": "(e.event_type IN ('database','database_binding','database_external_access') OR (e.event_type='database_operation' AND NOT " + backupOperation + "))",
 	"backups":   "(e.event_type IN ('database_backup','database_backup_policy','database_backup_storage','database_restore') OR " + backupOperation + ")",

@@ -1,12 +1,18 @@
 # HostForge Management API v2
 
-All management endpoints require the existing session cookie. Errors use `{"status":"error","error":"code","message":"optional","fields":{}}`.
+All management endpoints require a session cookie, or `Authorization: Bearer <HOSTFORGE_API_TOKEN>` for scripts. Errors use `{"status":"error","error":"code","message":"optional","fields":{}}`.
 
 Collection fields are always JSON arrays. Empty applications, services, deployments, metrics, events, GitHub resources, domains, variables, and observability results return `[]`, never `null`. The frontend API adapter also normalizes nullable collection fields for safe upgrades from older server builds.
 
 ## Authentication and bootstrap
 
-- `GET|POST|DELETE /auth/session`
+- `GET /auth/methods?address=<origin>` (public: `github` or `secret` signs in, `github_knows_address` when GitHub is known to send people back to this address, and `setup_finished`)
+- `GET|POST|DELETE /auth/session` (`POST` with the `code` of a sign-in link signs in once and ends every other session; a used or old code returns `login_code_invalid`. `POST` with the bearer token signs in while no GitHub account is linked, and returns `github_sign_in_required` after that. `DELETE` ends the session on the server)
+- `POST /auth/github` (`link: true` links the account and needs a session; `choose_account: true` lets GitHub ask which account. The answer has the `url` on GitHub)
+- `POST /auth/github/callback` (`code` and `state` from the address that GitHub sent the browser back to. Another account returns `github_account_refused` with its name in `message`)
+- `GET /api/access` (the linked GitHub `account` or null, and the `sessions` that still count)
+- `POST /api/access/link` (the `code` of a new sign-in link, for a browser that moves to another address of this server)
+- `DELETE /api/access/sessions` (every session except this one) and `DELETE /api/access/sessions/:sessionID`
 - `GET|PATCH /api/onboarding` (a change has one of `platform_domain`, `free_address: true` for the sslip.io address of the dashboard, or `finished: true` to end the setup. The first live app also ends it)
 - `GET /api/github/webhook` (`state` is `reached`, `failed` with the reason of GitHub, `unknown`, or `local` for a computer that GitHub cannot reach)
 - `GET /api/system/status`

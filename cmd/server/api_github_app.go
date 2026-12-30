@@ -214,7 +214,7 @@ func (s *server) handleGitHubAppManifest(w http.ResponseWriter, r *http.Request)
 		"name":                name,
 		"url":                 baseURL,
 		"redirect_url":        callback,
-		"callback_urls":       []string{callback},
+		"callback_urls":       []string{baseURL + signInPath},
 		"setup_url":           setupURL,
 		"setup_on_update":     true,
 		"public":              false,
@@ -318,6 +318,12 @@ func (s *server) handleGitHubAppExchange(w http.ResponseWriter, r *http.Request)
 	}
 	s.invalidateAppClient()
 	_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{EventType: "integration", Status: "configured", Actor: "operator", Message: "GitHub App configured", Detail: meta.Slug})
+	// The manifest gave GitHub this address for sign-ins.
+	if origin := requestOrigin(r); origin != "" {
+		if err := s.store.AddGitHubSignInAddress(r.Context(), origin+signInPath); err != nil {
+			s.requestLog(r).Warn("remember the sign-in address failed", "error", err)
+		}
+	}
 
 	if synced, err := s.syncInstallationsFromAPI(r.Context()); err != nil {
 		s.requestLog(r).Warn("installations sync after manifest exchange failed", "error", err)

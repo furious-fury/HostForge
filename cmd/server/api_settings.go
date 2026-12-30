@@ -12,7 +12,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/furious-fury/HostForge/internal/auth"
 	"github.com/furious-fury/HostForge/internal/caddy"
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/dnsops"
@@ -121,21 +120,9 @@ func buildVersionInfo() map[string]any {
 
 func (s *server) buildSettingsPayload(r *http.Request) map[string]any {
 	cfg := s.cfg
-	now := time.Now().UTC()
 
 	scheme, _ := s.authenticateRequest(r)
-	authBlock := map[string]any{
-		"scheme": scheme,
-	}
-	if scheme == "session" {
-		cookie, err := r.Cookie(cfg.SessionCookieName)
-		if err == nil && strings.TrimSpace(cookie.Value) != "" {
-			if claims, err := auth.VerifySignedSession(cfg.SessionSecret, cookie.Value, now); err == nil {
-				authBlock["expires_at"] = time.Unix(claims.Expires, 0).UTC().Format(time.RFC3339)
-				authBlock["subject"] = claims.Subject
-			}
-		}
-	}
+	authBlock := map[string]any{"scheme": scheme}
 
 	dctx, cancel := context.WithTimeout(r.Context(), 8*time.Second)
 	defer cancel()

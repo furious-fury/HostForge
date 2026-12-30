@@ -36,6 +36,9 @@ func (s *Store) UpsertGitHubApp(ctx context.Context, in UpsertGitHubAppInput) (m
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	if _, err := tx.ExecContext(ctx, `DELETE FROM github_sign_in_addresses`); err != nil {
+		return models.GitHubAppMeta{}, fmt.Errorf("reset sign-in addresses: %w", err)
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`); err != nil {
 		return models.GitHubAppMeta{}, fmt.Errorf("reset github_app: %w", err)
 	}
@@ -102,6 +105,13 @@ func (s *Store) DeleteGitHubApp(ctx context.Context) error {
 	defer func() { _ = tx.Rollback() }()
 	if _, err := tx.ExecContext(ctx, `DELETE FROM github_app_installations`); err != nil {
 		return fmt.Errorf("delete installations: %w", err)
+	}
+	// Without the App nobody can sign in with GitHub, so the admin secret must
+	// work in a browser again.
+	for _, table := range []string{"owner_account", "github_sign_in_addresses"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table); err != nil {
+			return fmt.Errorf("delete %s: %w", table, err)
+		}
 	}
 	res, err := tx.ExecContext(ctx, `DELETE FROM github_app WHERE id = 1`)
 	if err != nil {

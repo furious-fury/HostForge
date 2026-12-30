@@ -13,7 +13,7 @@ The **`hostforge-server`** process reads configuration from the environment (and
 | Variable | Purpose |
 |----------|---------|
 | `HOSTFORGE_LISTEN` | Listen address for API, UI, auth, webhooks (default `:8080`). |
-| `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for management APIs and UI login password material. |
+| `HOSTFORGE_API_TOKEN` | **Required.** Bearer token for scripts that call the management API. It also signs in a browser while no GitHub account is linked. |
 | `HOSTFORGE_SESSION_SECRET` | **Required.** HMAC key for signed cookies (≥ **16** chars). |
 | `HOSTFORGE_SESSION_COOKIE_NAME` | Cookie name (default `hostforge_session`). |
 | `HOSTFORGE_SESSION_TTL_MINUTES` | Session lifetime (default `720`). A value saved in Settings > General wins. |

@@ -29,6 +29,17 @@ changes, since the API has not yet reached 1.0 stability.
 - **A new setup.** Three steps take you from a new server to a live app: address,
   GitHub, first app. It shows the first deploy live, and after a failure it says
   why and lets you add variables and try again. It opens where you stopped.
+- **Sign in with GitHub.** Link your GitHub account once, and that account signs
+  in from then on. Another account is refused. The admin secret then works only
+  for scripts that call the API. Existing servers keep the secret until you link
+  an account.
+- **`sudo hostforge login`.** It prints a link that signs you in once, for 15
+  minutes, such as when you cannot reach GitHub. The link signs out every other
+  browser. The installer prints one too, so it no longer asks you to make up an
+  admin secret.
+- **Sessions that really end.** Signing out ends the session on the server, not
+  only in the browser, and you can end the session of another device. Everyone
+  signs in once more after this update.
 - **A new sign-in page.** It says if the admin secret is wrong, if there were too
   many tries, or if the server does not answer. A link to another site can no
   longer send you there after the sign-in.

@@ -23,13 +23,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/furious-fury/HostForge/internal/auth"
 	"github.com/furious-fury/HostForge/internal/bootstrap"
 
 	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/crypto/envcrypt"
 	"github.com/furious-fury/HostForge/internal/database"
 	"github.com/furious-fury/HostForge/internal/docker"
+	githubapp "github.com/furious-fury/HostForge/internal/github/app"
 	"github.com/furious-fury/HostForge/internal/hostmetrics"
 	"github.com/furious-fury/HostForge/internal/logging"
 	logsapi "github.com/furious-fury/HostForge/internal/logs"
@@ -49,6 +49,9 @@ import (
 var serverStartedAt = time.Now().UTC()
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "login" {
+		os.Exit(runLogin(os.Args[2:], os.Stdout, os.Stderr))
+	}
 	log := logging.New()
 	code := runServer(log, os.Args[1:])
 	os.Exit(code)
@@ -351,6 +354,11 @@ func runServer(log *slog.Logger, args []string) int {
 	mux := http.NewServeMux()
 	mux.HandleFunc(cfg.WebhookBasePath, handler.withRequestContext(handler.handleGitHubWebhook))
 	mux.HandleFunc("/auth/session", handler.withRequestContext(handler.handleSessionRoutes))
+	mux.HandleFunc("/auth/methods", handler.withRequestContext(handler.handleSignInMethods))
+	mux.HandleFunc("/auth/github", handler.withRequestContext(handler.handleGitHubSignInStart))
+	mux.HandleFunc("/auth/github/callback", handler.withRequestContext(handler.handleGitHubSignInCallback))
+	mux.HandleFunc("/api/access", handler.withRequestContext(handler.requireManagementAuth(handler.handleAccess)))
+	mux.HandleFunc("/api/access/", handler.withRequestContext(handler.requireManagementAuth(handler.handleAccess)))
 	mux.HandleFunc("/api/version", handler.withRequestContext(handler.handleVersionGet))
 	mux.HandleFunc("/api/system/status", handler.withRequestContext(handler.requireManagementAuth(handler.handleSystemStatus)))
 	mux.HandleFunc("/api/onboarding", handler.withRequestContext(handler.requireManagementAuth(handler.handleOnboardingRoutes)))
@@ -488,6 +496,8 @@ type server struct {
 	caddyReconciler *reconcilecaddy.Reconciler
 	// deployRuntime takes a new number of simultaneous deploys from Settings.
 	deployRuntime *workers.Runtime
+	// githubSignIn holds other addresses for GitHub in tests. Empty means GitHub.
+	githubSignIn githubapp.SignIn
 }
 
 type githubPushPayload struct {
@@ -686,59 +696,6 @@ func (s *server) handleGitHubWebhook(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *server) handleSessionRoutes(w http.ResponseWriter, r *http.Request) {
-	switch r.Method {
-	case http.MethodPost:
-		s.handleSessionCreate(w, r)
-	case http.MethodGet:
-		s.handleSessionStatus(w, r)
-	case http.MethodDelete:
-		s.handleSessionDelete(w, r)
-	default:
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"status": "error", "error": "method_not_allowed"})
-	}
-}
-
-func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
-	remoteIP := requestIP(r)
-	if !s.loginLimiter.Allow(remoteIP, time.Now().UTC()) {
-		s.requestLog(r).Warn("login rejected", "reason", "rate_limited", "remote_ip", remoteIP)
-		writeJSON(w, http.StatusTooManyRequests, map[string]string{"status": "error", "error": "rate_limited"})
-		return
-	}
-	if !auth.BearerMatches(r.Header.Get("Authorization"), s.cfg.APIToken) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "invalid_api_token"})
-		return
-	}
-	settings, err := services.ServerSettings(r.Context(), s.store, s.cfg)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})
-		return
-	}
-	ttl := time.Duration(settings.SessionTTLMinutes) * time.Minute
-	sessionValue, _, err := auth.NewSignedSession(s.cfg.SessionSecret, ttl)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "session_create_failed"})
-		return
-	}
-	s.setSessionCookie(w, sessionValue, ttl)
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "authenticated": true})
-}
-
-func (s *server) handleSessionStatus(w http.ResponseWriter, r *http.Request) {
-	_, ok := s.authenticateRequest(r)
-	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{"status": "error", "authenticated": false, "error": "unauthorized"})
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "authenticated": true})
-}
-
-func (s *server) handleSessionDelete(w http.ResponseWriter, _ *http.Request) {
-	s.clearSessionCookie(w)
-	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "authenticated": false})
-}
-
 func (s *server) requireManagementAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		_, ok := s.authenticateRequest(r)
@@ -853,45 +810,6 @@ func publicAPIError(err error, fallback string) string {
 		return fallback
 	}
 	return code
-}
-
-func (s *server) authenticateRequest(r *http.Request) (string, bool) {
-	if auth.BearerMatches(r.Header.Get("Authorization"), s.cfg.APIToken) {
-		return "bearer", true
-	}
-	cookie, err := r.Cookie(s.cfg.SessionCookieName)
-	if err == nil {
-		if _, verifyErr := auth.VerifySignedSession(s.cfg.SessionSecret, cookie.Value, time.Now().UTC()); verifyErr == nil {
-			return "session", true
-		}
-	}
-	return "", false
-}
-
-func (s *server) setSessionCookie(w http.ResponseWriter, value string, ttl time.Duration) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     s.cfg.SessionCookieName,
-		Value:    value,
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   s.cfg.SessionCookieSecure,
-		MaxAge:   int(ttl.Seconds()),
-		Expires:  time.Now().UTC().Add(ttl),
-	})
-}
-
-func (s *server) clearSessionCookie(w http.ResponseWriter) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     s.cfg.SessionCookieName,
-		Value:    "",
-		Path:     "/",
-		HttpOnly: true,
-		SameSite: http.SameSiteStrictMode,
-		Secure:   s.cfg.SessionCookieSecure,
-		MaxAge:   -1,
-		Expires:  time.Unix(0, 0).UTC(),
-	})
 }
 
 type fixedWindowLimiter struct {

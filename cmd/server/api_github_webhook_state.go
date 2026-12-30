@@ -28,7 +28,7 @@ func (s *server) handleGitHubWebhookState(w http.ResponseWriter, r *http.Request
 		return
 	}
 	// The App of a developer's computer has no webhook at all.
-	host, _ := s.dashboardAddress(state)
+	host, _ := dashboardAddress(s.cfg, state)
 	if host == "" && !isPublicWebhookURL(inferBaseURL(r)) {
 		answer("local", "")
 		return
