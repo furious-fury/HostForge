@@ -23,6 +23,7 @@ At the end it prints the address of the dashboard and a password. Update later w
 ## Read more
 
 - [Changelog](./CHANGELOG.md)
+- [Roadmap](./docs/roadmap.md)
 - [Local development](./docs/development.md)
 - [Management API v2](./docs/api-v2.md)
 - [Operator guide](./docs/operator-guide.md)
