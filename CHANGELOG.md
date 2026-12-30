@@ -33,8 +33,9 @@ changes, since the API has not yet reached 1.0 stability.
 
 - **"Add a database" is shorter.** It starts with one environment and a name,
   and no longer asks which apps to connect: the database page has a URL that
-  works in every app. A custom size has sliders that stop at what the server
-  has left. Daily backups start on when there is backup storage.
+  works in every app. It always shows the project, and can make a new one. A
+  custom size has sliders that stop at what the server has left. Daily
+  backups start on when there is backup storage.
 - **The pages that add a project or a service sit in the middle** of a wide
   screen.
 - **Deleting a database frees its space at once.** Before, the data stayed for

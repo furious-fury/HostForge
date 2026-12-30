@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ReactNode } from "react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
+import { AddDatabaseScreen } from "@/add-database"
 import { AddServiceScreen } from "@/add-service-screen"
 import { api, APIError, type BackupDestinationDTO, type DatabaseEngineDTO, type ServiceDTO } from "@/api"
 import { ToastProvider } from "@/toast-provider"
@@ -11,6 +13,7 @@ import { ToastProvider } from "@/toast-provider"
 const GB = 1024 ** 3
 const times = { created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z" }
 const application = { id: "shop", name: "Shop", description: "", archived: false, ...times }
+const project = (id: string, name: string, archived = false) => ({ ...application, id, name, archived })
 const environments = (["Production", "Staging"] as const).map((name) => ({ id: name.toLowerCase(), application_id: "shop", name, slug: name.toLowerCase(), kind: name.toLowerCase() as "production" | "staging", ...times }))
 const engine = (id: DatabaseEngineDTO["id"], name: string, versions: string[], minimum = GB / 2): DatabaseEngineDTO => ({ id, name, description: `About ${name}.`, category: "Relational", versions: versions.map((version, index) => ({ version, default: index === 0, provisioning_available: true })), internal_port: 5432, connection_variable: "DATABASE_URL", minimum_memory_bytes: minimum })
 const presets = [
@@ -25,6 +28,7 @@ type Setup = { services?: string[]; places?: BackupDestinationDTO[]; room?: [num
 
 function mockServer({ services = [], places = [], room = [3600, 3 * GB] }: Setup = {}) {
   vi.spyOn(api, "application").mockResolvedValue({ application, environments, services: services.map((name) => ({ id: name, name, service_type: "database", ...times }) as ServiceDTO), service_bindings: {} })
+  vi.spyOn(api, "applications").mockResolvedValue({ applications: [application] })
   vi.spyOn(api, "databaseEngines").mockResolvedValue({ engines: [engine("postgresql", "PostgreSQL", ["18", "17"]), engine("mysql", "MySQL", ["8.4"], GB)], resource_presets: presets, resource_capacity: capacity(...room) })
   vi.spyOn(api, "backupDestinations").mockResolvedValue({ destinations: places })
   return vi.spyOn(api, "createDatabaseService").mockResolvedValue({ service: { id: "new" } } as Awaited<ReturnType<typeof api.createDatabaseService>>)
@@ -35,15 +39,20 @@ function Address() {
 }
 
 function open(environment = "production") {
+  return show(`/projects/shop/services/new?environment=${environment}&type=database`, <AddServiceScreen projectID="shop" />)
+}
+
+function show(address: string, screen: ReactNode) {
   render(
-    <MemoryRouter initialEntries={[`/projects/shop/services/new?environment=${environment}&type=database`]}>
+    <MemoryRouter initialEntries={[address]}>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <ToastProvider><AddServiceScreen projectID="shop" /><Address /></ToastProvider>
+        <ToastProvider>{screen}<Address /></ToastProvider>
       </QueryClientProvider>
     </MemoryRouter>,
   )
   return userEvent.setup()
 }
+
 const submit = () => screen.getByRole("button", { name: "Create database" })
 
 afterEach(() => vi.restoreAllMocks())
@@ -53,6 +62,7 @@ describe("add a database", () => {
     const create = mockServer()
     const user = open("staging")
     expect(await screen.findByLabelText("Name")).toHaveValue("postgresql")
+    expect(screen.getByRole("combobox", { name: "Project" })).toHaveTextContent("Shop")
     expect(screen.getByRole("switch", { name: "Staging" })).toBeChecked()
     expect(screen.getByRole("switch", { name: "Production" })).not.toBeChecked()
     expect(await screen.findByText(/You have no backup storage/)).toBeInTheDocument()
@@ -130,5 +140,75 @@ describe("add a database", () => {
     await user.click(submit())
     expect(await screen.findByText("The database was not created")).toBeInTheDocument()
     expect(screen.getByText(/Choose another name/)).toBeInTheDocument()
+  })
+})
+
+describe("the project of a new database", () => {
+  const openAlone = () => show("/databases/new", <AddDatabaseScreen />)
+  const picker = () => screen.findByRole("combobox", { name: "Project" })
+  const pick = async (user: ReturnType<typeof openAlone>, name: string) => {
+    await user.click(await picker())
+    await user.click(await screen.findByRole("option", { name }))
+  }
+
+  it("shows the only project", async () => {
+    mockServer()
+    openAlone()
+    expect(await picker()).toHaveTextContent("Shop")
+    await waitFor(() => expect(submit()).toBeEnabled())
+  })
+
+  it("never picks one of many", async () => {
+    const create = mockServer()
+    vi.mocked(api.applications).mockResolvedValue({ applications: [application, project("blog", "Blog"), project("old", "Old", true)] })
+    const user = openAlone()
+    expect(await picker()).toHaveTextContent("Pick a project")
+    await screen.findByText(/You have no backup storage/)
+    expect(submit()).toBeDisabled()
+    await user.click(await picker())
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Shop", "Blog", "New project"])
+    // The plus tells it apart from a project with that name.
+    expect(screen.getByRole("option", { name: "New project" }).querySelector("svg")).toBeInTheDocument()
+    expect(screen.getByRole("option", { name: "Blog" }).querySelector("svg")).not.toBeInTheDocument()
+    await user.click(screen.getByRole("option", { name: "Blog" }))
+    await waitFor(() => expect(submit()).toBeEnabled())
+    await user.click(submit())
+    await waitFor(() => expect(create).toHaveBeenCalledWith("blog", expect.objectContaining({ environment_ids: ["production"] })))
+  })
+
+  it("makes a new project once, also when the database fails at first", async () => {
+    const create = mockServer()
+    const makeProject = vi.spyOn(api, "createApplication").mockImplementation(async () => {
+      vi.mocked(api.applications).mockResolvedValue({ applications: [application, project("shared", "Shared")] })
+      return { application: project("shared", "Shared") }
+    })
+    create.mockRejectedValueOnce(new APIError(409, "database_resource_capacity_exceeded"))
+    const user = openAlone()
+    await pick(user, "New project")
+    expect(submit()).toBeDisabled()
+    const name = screen.getByLabelText("Name of the project")
+    await user.type(name, "shop")
+    expect(name).toHaveAccessibleDescription("You already have a project with this name.")
+    expect(submit()).toBeDisabled()
+    await user.clear(name)
+    await user.type(name, "Shared")
+    await user.click(screen.getByRole("switch", { name: "Staging" }))
+    await waitFor(() => expect(submit()).toBeEnabled())
+    await user.click(submit())
+
+    expect(await screen.findByText(/Your new project Shared is there/)).toBeInTheDocument()
+    expect(await picker()).toHaveTextContent("Shared")
+    await user.click(submit())
+    await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent("/projects/shared/production/new"))
+    expect(create).toHaveBeenLastCalledWith("shared", expect.objectContaining({ environment_ids: ["production", "staging"] }))
+    expect(makeProject).toHaveBeenCalledTimes(1)
+  })
+
+  it("starts with a new project when there is none", async () => {
+    mockServer()
+    vi.mocked(api.applications).mockResolvedValue({ applications: [] })
+    openAlone()
+    expect(await picker()).toHaveTextContent("New project")
+    expect(screen.getByLabelText("Name of the project")).toBeInTheDocument()
   })
 })

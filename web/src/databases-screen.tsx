@@ -1,13 +1,11 @@
 import { useQuery } from "@tanstack/react-query"
 import { useState } from "react"
-import { Link, useNavigate } from "react-router-dom"
+import { Link } from "react-router-dom"
 
 import { api, type ListedDatabaseDTO, queryKeys } from "@/api"
 import { AppSelect } from "@/components/app-select"
-import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { DatabaseIdentity } from "@/components/database-identity"
-import { Field } from "@/components/field"
 import { PlusIcon } from "@/components/icons"
 import { Page } from "@/components/page"
 import { PageHeader } from "@/components/page-header"
@@ -23,6 +21,8 @@ import { formatSize } from "@/lib/format"
 import { databaseTabPath, projectPath, servicePath, textLink } from "@/lib/links"
 
 const everyEngine = "all"
+
+const addDatabase = <Button asChild><Link to="/databases/new"><PlusIcon />Add database</Link></Button>
 
 /** docs/ui-revamp-plan.md, screen 24. */
 export function DatabasesScreen() {
@@ -42,7 +42,7 @@ export function DatabasesScreen() {
 
   return (
     <Page>
-      <PageHeader title="Databases" actions={all.length > 0 && <AddDatabaseButton />} />
+      <PageHeader title="Databases" actions={all.length > 0 && addDatabase} />
       <Tray title="All databases" aside={all.length > 0 && (shown.length === all.length ? all.length : `${shown.length} of ${all.length}`)}>
         {all.length > 0 && (
           <div className="flex gap-2 border-b p-2">
@@ -58,7 +58,7 @@ export function DatabasesScreen() {
               ? <DataTable label="Databases" columns={columns} rows={shown} rowKey={({ instance_id }) => instance_id} />
               : all.length
                 ? <EmptyState action={<Button variant="outline" onClick={() => { setText(""); setEngine(everyEngine) }}>Show all databases</Button>}>No database matches.</EmptyState>
-                : <EmptyState action={<AddDatabaseButton />}>No databases yet. A database belongs to a project, and every app on this server can use it.</EmptyState>}
+                : <EmptyState action={addDatabase}>No databases yet. A database belongs to a project, and every app on this server can use it.</EmptyState>}
       </Tray>
     </Page>
   )
@@ -104,31 +104,5 @@ function Backups({ last_backup, backup_schedule, ...database }: ListedDatabaseDT
         ? <span className="text-small">{scheduleText(backup_schedule)}</span>
         : <Link to={href} aria-label={`Set a backup schedule for ${database.service_name}, ${database.environment_name}`} className="focus-ring inline-flex rounded-control"><Status tone="warning">No schedule</Status></Link>}
     </span>
-  )
-}
-
-/** A database needs a project, so this asks which one when there is a choice. */
-function AddDatabaseButton() {
-  const navigate = useNavigate()
-  const { data } = useQuery({ queryKey: queryKeys.applications, queryFn: ({ signal }) => api.applications(signal) })
-  const projects = (data?.applications ?? []).filter(({ archived }) => !archived)
-  const [choice, setChoice] = useState("")
-  const projectID = choice || projects[0]?.id
-  const formPath = `/projects/${projectID}/services/new?type=database`
-
-  if (!data) return <Button disabled><PlusIcon />Add database</Button>
-  if (!projects.length) return <Button asChild><Link to="/projects/new"><PlusIcon />New project</Link></Button>
-  if (projects.length === 1) return <Button asChild><Link to={formPath}><PlusIcon />Add database</Link></Button>
-  return (
-    <ConfirmationAction
-      trigger={<Button><PlusIcon />Add database</Button>}
-      title="Add a database"
-      description="Pick the project it belongs to. Apps in other projects can use it too."
-      confirmLabel="Continue"
-      onOpen={() => setChoice("")}
-      onConfirm={() => navigate(formPath)}
-    >
-      <Field label="Project">{() => <AppSelect aria-label="Project" searchable={projects.length > 8} value={projectID} onValueChange={setChoice} options={projects.map(({ id, name }) => ({ value: id, label: name }))} className="w-full" />}</Field>
-    </ConfirmationAction>
   )
 }
