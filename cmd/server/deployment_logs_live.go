@@ -475,26 +475,38 @@ func (s *server) emitBuildLogCatchUp(ctx context.Context, sink *wsLogSink, path 
 	return nil
 }
 
-// containerJSONWriter buffers docker log bytes into framed JSON chunks.
+// containerLogFlushDelay is how long app output can wait for more output.
+const containerLogFlushDelay = 200 * time.Millisecond
+
+// containerJSONWriter groups docker log bytes into framed JSON chunks. A chunk
+// goes out when it is large enough, or after a short delay: an app that prints
+// one line a minute must still show that line now.
 type containerJSONWriter struct {
-	sink *wsLogSink
-	buf  bytes.Buffer
-	seq  uint64
-	mu   sync.Mutex
+	send  func(any) error
+	buf   bytes.Buffer
+	seq   uint64
+	timer *time.Timer
+	err   error
+	mu    sync.Mutex
 }
 
 func (w *containerJSONWriter) flush() error {
-	if w.buf.Len() == 0 {
-		return nil
+	if w.timer != nil {
+		w.timer.Stop()
+		w.timer = nil
+	}
+	if w.err != nil || w.buf.Len() == 0 {
+		return w.err
 	}
 	w.seq++
 	data := append([]byte(nil), w.buf.Bytes()...)
 	w.buf.Reset()
-	return w.sink.writeJSON(map[string]any{
+	w.err = w.send(map[string]any{
 		"t":   deploylogs.TypeChunk,
 		"seq": w.seq,
 		"d":   string(data),
 	})
+	return w.err
 }
 
 func (w *containerJSONWriter) Write(p []byte) (int, error) {
@@ -503,11 +515,21 @@ func (w *containerJSONWriter) Write(p []byte) (int, error) {
 	}
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	if w.err != nil {
+		return 0, w.err
+	}
 	_, _ = w.buf.Write(p)
-	for w.buf.Len() >= 8192 {
+	if w.buf.Len() >= 8192 {
 		if err := w.flush(); err != nil {
 			return 0, err
 		}
+	} else if w.timer == nil {
+		w.timer = time.AfterFunc(containerLogFlushDelay, func() {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			// The next Write returns the error and ends the stream.
+			_ = w.flush()
+		})
 	}
 	return len(p), nil
 }
@@ -538,7 +560,7 @@ func (s *server) streamContainerLogJSON(ctx context.Context, log *slog.Logger, s
 		"container_id":   containerRec.DockerContainerID,
 	})
 
-	out := &containerJSONWriter{sink: sink}
+	out := &containerJSONWriter{send: sink.writeJSON}
 	streamErr := docker.StreamContainerLogs(ctx, cli, containerRec.DockerContainerID, docker.LogStreamOptions{
 		Follow:     true,
 		Tail:       "200",
