@@ -1,11 +1,14 @@
 import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router-dom"
 import { expect, it, vi } from "vitest"
 
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { Field } from "@/components/field"
+import { FolderIcon } from "@/components/icons"
 import { LogView } from "@/components/log-view"
+import { SideMenu } from "@/components/side-menu"
 import { Steps } from "@/components/steps"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -83,4 +86,10 @@ it("asks for a second tap before it deletes on a phone", async () => {
   expect(onConfirm).not.toHaveBeenCalled()
   await user.click(screen.getByRole("button", { name: "Yes, I am sure" }))
   expect(onConfirm).toHaveBeenCalledOnce()
+})
+
+it("draws menu icons in duotone, and solid only for the open page", () => {
+  render(<MemoryRouter><SideMenu active="/b" groups={[{ label: "Group", items: [{ label: "A", href: "/a", icon: FolderIcon }, { label: "B", href: "/b", icon: FolderIcon }] }]} /></MemoryRouter>)
+  expect(screen.getByRole("link", { name: "A" }).querySelector("[opacity]")).toBeInTheDocument()
+  expect(screen.getByRole("link", { name: "B" }).querySelector("[opacity]")).not.toBeInTheDocument()
 })

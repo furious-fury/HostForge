@@ -1,6 +1,15 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
-import { ArrowsClockwiseIcon, CpuIcon, HardDrivesIcon, MagnifyingGlassIcon, MemoryIcon, PulseIcon, WarningCircleIcon, WifiHighIcon } from "@phosphor-icons/react"
+import {
+  ActivityIcon,
+  ArrowClockwiseIcon,
+  CpuIcon,
+  HardDrivesIcon,
+  MagnifyingGlassIcon,
+  MemoryIcon,
+  WarningCircleIcon,
+  WifiHighIcon,
+} from "@/components/icons"
 
 import { api, queryKeys, type DeploymentStepDTO, type HostSampleDTO, type HTTPRequestDTO, type PlatformEventDTO } from "@/api"
 import { AppSelect } from "@/components/app-select"
@@ -19,7 +28,7 @@ export function ObservabilityScreen() {
   const [tab, setTab] = useState<Tab>("Overview")
   const summary = useQuery({ queryKey: queryKeys.observabilitySummary, queryFn: ({ signal }) => api.observabilitySummary(signal), refetchInterval: 15000 })
   return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">Observability</h1><p className="mt-2 text-sm text-muted-foreground">Persisted request, deployment, event, and host telemetry.</p></div><Button className="sm:ml-auto" variant="outline" onClick={() => summary.refetch()}><ArrowsClockwiseIcon />Refresh</Button></div>
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><h1 className="text-3xl font-semibold tracking-[-0.035em]">Observability</h1><p className="mt-2 text-sm text-muted-foreground">Persisted request, deployment, event, and host telemetry.</p></div><Button className="sm:ml-auto" variant="outline" onClick={() => summary.refetch()}><ArrowClockwiseIcon />Refresh</Button></div>
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="mb-5 overflow-x-auto rounded-xl border bg-card p-1"><TabsList className="h-auto min-w-max justify-start bg-transparent p-0">{(["Overview", "Requests", "Deploy steps", "Host", "Events"] as Tab[]).map((item) => <TabsTrigger key={item} value={item} className="px-3.5 py-2 text-xs data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{item}</TabsTrigger>)}</TabsList></Tabs>
     {tab === "Overview" && <Overview summary={summary} onOpen={setTab} />}
     {tab === "Requests" && <Requests />}
@@ -165,5 +174,5 @@ function PaginationFooter({ count, noun, cursor, history, nextCursor, fetching, 
 
 function Loading() { return <div className="animate-pulse rounded-xl border bg-card p-6"><div className="h-72 rounded bg-muted" /></div> }
 function ErrorState({ title, retry }: { title: string; retry: () => unknown }) { return <div className="rounded-xl border bg-card p-10 text-center"><WarningCircleIcon className="mx-auto text-muted-foreground" size={24} /><p className="mt-3 text-sm font-semibold">{title}</p><Button className="mt-4" variant="outline" onClick={retry}>Retry</Button></div> }
-function Empty({ text }: { text: string }) { return <div className="p-10 text-center text-xs text-muted-foreground"><PulseIcon className="mx-auto mb-3" size={22} />{text}</div> }
+function Empty({ text }: { text: string }) { return <div className="p-10 text-center text-xs text-muted-foreground"><ActivityIcon className="mx-auto mb-3" size={22} />{text}</div> }
 function Panel({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) { return <section className="overflow-hidden rounded-xl border bg-card"><header className="border-b bg-muted/75 px-5 py-3"><h2 className="text-sm font-semibold">{title}</h2>{subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}</header>{children}</section> }

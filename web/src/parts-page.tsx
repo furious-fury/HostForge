@@ -1,5 +1,17 @@
 import { type ReactNode, useState } from "react"
-import { ArchiveIcon, ArrowUpIcon, ChartBarIcon, ClockIcon, DatabaseIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, HouseIcon, PlusIcon, RocketLaunchIcon, SquaresFourIcon } from "@phosphor-icons/react"
+import {
+  ArchiveIcon,
+  ChartBarIcon,
+  ClockIcon,
+  DatabaseIcon,
+  DeployIcon,
+  FolderIcon,
+  GearSixIcon,
+  GlobeIcon,
+  HeartbeatIcon,
+  PlusIcon,
+  SquaresFourIcon,
+} from "@/components/icons"
 import { useSearchParams } from "react-router-dom"
 
 import { Alert } from "@/components/alert"
@@ -22,6 +34,7 @@ import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
+import * as icons from "@/components/icons"
 import { cn } from "@/lib/utils"
 import { ThemeSwitcher } from "@/theme-switcher"
 
@@ -32,13 +45,13 @@ const swatches = ["bg-background", "bg-sidebar", "bg-tray", "bg-card", "bg-muted
 
 const menu: MenuGroup[] = [
   { label: "Workspace", items: [
-    { label: "Overview", href: "#overview", icon: HouseIcon },
-    { label: "Projects", href: "#projects", icon: SquaresFourIcon },
+    { label: "Overview", href: "#overview", icon: SquaresFourIcon },
+    { label: "Projects", href: "#projects", icon: FolderIcon },
     { label: "Databases", href: "#databases", icon: DatabaseIcon },
     { label: "Domains", href: "#domains", icon: GlobeIcon },
   ] },
   { label: "History", items: [
-    { label: "Deployments", href: "#deployments", icon: ArrowUpIcon, count: 1 },
+    { label: "Deployments", href: "#deployments", icon: DeployIcon, count: 1 },
     { label: "Activity", href: "#activity", icon: ClockIcon },
   ] },
   { label: "Server", items: [
@@ -93,12 +106,18 @@ export function PartsPage() {
       <PageHeader
         title="Shared parts"
         context={<EnvironmentSwitch active={environment} environments={[{ label: "Production", href: "?env=production" }, { label: "Staging", href: "?env=staging" }]} />}
-        actions={<><ThemeSwitcher /><Button><RocketLaunchIcon />Deploy</Button></>}
+        actions={<><ThemeSwitcher /><Button><DeployIcon />Deploy</Button></>}
       />
       <RouteTabs className="mb-0" label="Example tabs" active={tab} tabs={["Overview", "Deployments", "Logs", "Settings"].map((label) => ({ label, href: `?tab=${label}` }))} />
 
       <Alert title="api: last deploy failed" action={<Button variant="outline">See what failed</Button>}>Health check got no answer. The previous version is still running.</Alert>
       <Alert tone="warning" title="No backup yet" action={<Button variant="outline">Set up backups</Button>}>If this database is lost, its data cannot come back.</Alert>
+
+      <Tray title="Icons" aside="outline everywhere, duotone and solid in the menu only">
+        <Body className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-4">
+          {Object.entries(icons).map(([name, IconPart]) => <div key={name} className="flex min-w-0 flex-col items-center gap-1.5 text-small text-muted-foreground"><span className="text-foreground"><IconPart size={20} /></span><span className="max-w-full truncate">{name.replace(/Icon$/, "")}</span></div>)}
+        </Body>
+      </Tray>
 
       <Tray running title="Deploying shop / web" aside="step 2 of 5"><Body><Steps steps={runningSteps} /></Body></Tray>
       <Tray title="Failed deploy" aside="3m ago"><Body><Steps steps={failedSteps} /></Body></Tray>

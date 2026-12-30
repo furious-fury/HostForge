@@ -1,12 +1,13 @@
-import type { ComponentType, ReactNode } from "react"
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
+import type { Icon } from "@/components/icons"
 import { cn } from "@/lib/utils"
 
 export type MenuItem = {
   label: string
   href: string
-  icon: ComponentType<{ size?: number; className?: string }>
+  icon: Icon
   /** Work that is running now. */
   count?: number
 }
@@ -36,7 +37,7 @@ export function SideMenu({ groups, active, collapsed = false, footer }: SideMenu
                 aria-current={href === active ? "page" : undefined}
                 className={cn("focus-ring relative flex min-h-11 items-center gap-2.5 rounded-control border border-transparent px-3 text-body font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-border aria-[current=page]:bg-card aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:shadow-raised", collapsed && "justify-center px-0")}
               >
-                <ItemIcon size={18} className="shrink-0" />
+                <ItemIcon size={18} menu={href === active ? "open" : "closed"} className="shrink-0" />
                 <span className={collapsed ? "sr-only" : "min-w-0 flex-1 truncate"}>{label}</span>
                 {count ? <span className={cn("min-w-5 rounded-full bg-accent px-1.5 text-center font-mono text-small text-accent-foreground", collapsed && "absolute top-0.5 right-0")}>{count}<span className="sr-only"> running</span></span> : null}
               </Link>

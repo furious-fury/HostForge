@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { WarningIcon, XCircleIcon } from "@phosphor-icons/react"
+import { WarningIcon, XCircleIcon } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
 

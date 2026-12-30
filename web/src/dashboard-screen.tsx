@@ -2,17 +2,16 @@ import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
 import {
   ActivityIcon,
-  AppWindowIcon,
   ArrowClockwiseIcon,
   CaretRightIcon,
   CheckCircleIcon,
-  CloudArrowUpIcon,
   CubeIcon,
+  DeployIcon,
+  FolderIcon,
   HardDrivesIcon,
-  RocketLaunchIcon,
   StackIcon,
   WarningCircleIcon,
-} from "@phosphor-icons/react"
+} from "@/components/icons"
 
 import { api, queryKeys, type HostSampleDTO } from "@/api"
 import { StatusBadge } from "@/components/status-badge"
@@ -104,15 +103,15 @@ export function DashboardScreen() {
   const setupSteps = setup ? [true, setup.github_app_complete, setup.permanent_ingress_complete, bootstrapDisabled].filter(Boolean).length : 0
 
   const metrics = [
-    { label: "Projects", value: applications.length, detail: applications.length ? "Managed products" : "Create your first", icon: AppWindowIcon },
+    { label: "Projects", value: applications.length, detail: applications.length ? "Managed products" : "Create your first", icon: FolderIcon },
     { label: "Services", value: serviceCount, detail: serviceCount ? "Deployable components" : "None configured", icon: StackIcon },
-    { label: "Deployments", value: deployments.length, detail: `${successful} successful`, icon: RocketLaunchIcon },
-    { label: "Active", value: active, detail: active ? "Queued or building" : "Queue is clear", icon: CloudArrowUpIcon },
+    { label: "Deployments", value: deployments.length, detail: `${successful} successful`, icon: DeployIcon },
+    { label: "Active", value: active, detail: active ? "Queued or building" : "Queue is clear", icon: ActivityIcon },
     { label: "Failed", value: failed, detail: failed ? "Needs review" : "No failures", icon: WarningCircleIcon },
   ]
 
   return <main className="mx-auto w-full max-w-[1600px] px-4 py-7 sm:px-6 lg:px-8 lg:py-9">
-    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${allHealthy ? "bg-emerald-500" : "bg-amber-500"}`} />{allHealthy ? "All platform checks responding" : "A platform check needs attention"}</p><h1 className="text-3xl font-semibold tracking-[-0.035em]">Overview</h1><p className="mt-2 text-sm text-muted-foreground">Monitor projects, deployments, and host resources.</p></div><div className="flex gap-2 sm:ml-auto"><Button variant="outline" onClick={() => { hostQuery.refetch(); hostHistoryQuery.refetch(); statusQuery.refetch(); deploymentsQuery.refetch() }}><ArrowClockwiseIcon />Refresh</Button><Button asChild><Link to="/projects/new"><AppWindowIcon />Create project</Link></Button></div></div>
+    <div className="mb-7 flex flex-col gap-4 sm:flex-row sm:items-end"><div><p className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground"><span className={`size-1.5 rounded-full ${allHealthy ? "bg-emerald-500" : "bg-amber-500"}`} />{allHealthy ? "All platform checks responding" : "A platform check needs attention"}</p><h1 className="text-3xl font-semibold tracking-[-0.035em]">Overview</h1><p className="mt-2 text-sm text-muted-foreground">Monitor projects, deployments, and host resources.</p></div><div className="flex gap-2 sm:ml-auto"><Button variant="outline" onClick={() => { hostQuery.refetch(); hostHistoryQuery.refetch(); statusQuery.refetch(); deploymentsQuery.refetch() }}><ArrowClockwiseIcon />Refresh</Button><Button asChild><Link to="/projects/new"><FolderIcon />Create project</Link></Button></div></div>
     <section className="mb-5 grid grid-cols-2 overflow-hidden rounded-xl border bg-card sm:grid-cols-3 xl:grid-cols-5">{metrics.map((metric) => { const Icon = metric.icon; return <article key={metric.label} className="border-b border-r p-5 last:border-r-0 xl:border-b-0"><div className="flex items-center justify-between"><span className="text-xs font-medium text-muted-foreground">{metric.label}</span><Icon size={16} className="text-muted-foreground" /></div><p className="mt-5 text-3xl font-semibold tabular-nums">{metric.value}</p><p className="mt-1 text-[11px] text-muted-foreground">{metric.detail}</p></article> })}</section>
     <div className="grid gap-5 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,.8fr)]">
       <Panel title="Host resources" subtitle={hostQuery.data?.supported ? "Live utilization from the host sampler" : "Host sampling is unavailable"} action={<span className="text-[11px] text-muted-foreground">{sample ? relativeTime(sample.at) : "Unsupported"}</span>}>
@@ -127,7 +126,7 @@ export function DashboardScreen() {
         ["GitHub App", setup.github_app_complete],
         ["Permanent ingress", setup.permanent_ingress_complete],
         ["Bootstrap disabled", bootstrapDisabled],
-      ].map(([label, complete]) => <div key={String(label)} className="flex items-center gap-2 text-xs"><CheckCircleIcon size={15} weight="fill" className={complete ? "text-emerald-600" : "text-muted-foreground/40"} /><span>{String(label)}</span></div>)}</div>{!setup.bootstrap_complete && <Button asChild className="mt-5 w-full" variant="outline"><Link to="/onboarding">Continue setup <CaretRightIcon /></Link></Button>}</div> : <div className="p-8 text-center text-xs text-muted-foreground">Setup state unavailable.</div>}</Panel>
+      ].map(([label, complete]) => <div key={String(label)} className="flex items-center gap-2 text-xs"><CheckCircleIcon size={15} className={complete ? "text-emerald-600" : "text-muted-foreground/40"} /><span>{String(label)}</span></div>)}</div>{!setup.bootstrap_complete && <Button asChild className="mt-5 w-full" variant="outline"><Link to="/onboarding">Continue setup <CaretRightIcon /></Link></Button>}</div> : <div className="p-8 text-center text-xs text-muted-foreground">Setup state unavailable.</div>}</Panel>
     </div>
   </main>
 }

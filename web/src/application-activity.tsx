@@ -1,7 +1,14 @@
 import { useState } from "react"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "react-router-dom"
-import { ActivityIcon, CloudArrowUpIcon, FunnelSimpleIcon, GlobeIcon, MagnifyingGlassIcon, SlidersHorizontalIcon } from "@phosphor-icons/react"
+import {
+  ActivityIcon,
+  DeployIcon,
+  FunnelSimpleIcon,
+  GlobeIcon,
+  MagnifyingGlassIcon,
+  SlidersHorizontalIcon,
+} from "@/components/icons"
 
 import { api, queryKeys } from "@/api"
 import { AppSelect } from "@/components/app-select"
@@ -14,7 +21,7 @@ import { eventTypeLabel } from "@/lib/event-type"
 const eventTypes = ["All activity", "deployment", "configuration", "domain", "runtime", "application", "service"]
 
 function EventIcon({ type }: { type: string }) {
-  if (type === "deployment") return <CloudArrowUpIcon size={14} />
+  if (type === "deployment") return <DeployIcon size={14} />
   if (type === "domain") return <GlobeIcon size={14} />
   if (type === "configuration") return <SlidersHorizontalIcon size={14} />
   return <ActivityIcon size={14} />

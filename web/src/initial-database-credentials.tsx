@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useQueries } from "@tanstack/react-query"
-import { ClipboardIcon, KeyIcon, WarningCircleIcon } from "@phosphor-icons/react"
+import { ClipboardIcon, KeyIcon, WarningCircleIcon } from "@/components/icons"
 
 import {
   api,

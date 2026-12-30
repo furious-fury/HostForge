@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from "react"
 import { useQueries, useQuery } from "@tanstack/react-query"
 import { useNavigate } from "react-router-dom"
 import {
-  ActivityIcon,
-  AppWindowIcon,
   BookOpenIcon,
-  CloudArrowUpIcon,
-  GearSixIcon,
-  MagnifyingGlassIcon,
-  PulseIcon,
-  SquaresFourIcon,
+  ChartBarIcon,
   CubeIcon,
-} from "@phosphor-icons/react"
+  DeployIcon,
+  FolderIcon,
+  GearSixIcon,
+  HeartbeatIcon,
+  MagnifyingGlassIcon,
+  SquaresFourIcon,
+} from "@/components/icons"
 import { Command as CommandPrimitive } from "cmdk"
 
 import {
@@ -30,9 +30,9 @@ const destinationGroups = [
     label: "Workspace",
     items: [
       { label: "Overview", detail: "Host resources and system health", href: "/", icon: SquaresFourIcon },
-      { label: "Projects", detail: "Browse projects and services", href: "/projects", icon: AppWindowIcon },
-      { label: "Deployments", detail: "Build and release activity", href: "/deployments", icon: CloudArrowUpIcon },
-      { label: "Observability", detail: "Metrics, logs, and runtime health", href: "/observability", icon: PulseIcon },
+      { label: "Projects", detail: "Browse projects and services", href: "/projects", icon: FolderIcon },
+      { label: "Deployments", detail: "Build and release activity", href: "/deployments", icon: DeployIcon },
+      { label: "Observability", detail: "Metrics, logs, and runtime health", href: "/observability", icon: ChartBarIcon },
     ],
   },
   {
@@ -40,7 +40,7 @@ const destinationGroups = [
     items: [
       { label: "Settings", detail: "Platform and deployment configuration", href: "/settings", icon: GearSixIcon },
       { label: "Documentation", detail: "Guides and operator references", href: "/docs", icon: BookOpenIcon },
-      { label: "System status", detail: "Services and integration health", href: "/status", icon: ActivityIcon },
+      { label: "System status", detail: "Services and integration health", href: "/status", icon: HeartbeatIcon },
     ],
   },
 ]
@@ -51,7 +51,7 @@ function applicationResourceItems(detail: { application: ApplicationDTO; service
   const application = detail.application
   const services = Array.isArray(detail.services) ? detail.services : []
   return [
-    { label: application.name, detail: application.description || "Project overview", href: "/projects/" + application.id, icon: AppWindowIcon },
+    { label: application.name, detail: application.description || "Project overview", href: "/projects/" + application.id, icon: FolderIcon },
     ...services.map((service) => ({ label: service.name, detail: application.name + " service", href: "/projects/" + application.id + "/services/" + service.id, icon: CubeIcon })),
   ]
 }

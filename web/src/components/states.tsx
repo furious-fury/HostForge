@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { ArrowClockwiseIcon } from "@phosphor-icons/react"
+import { ArrowClockwiseIcon } from "@/components/icons"
 
 import { Button } from "@/components/ui/button"
 

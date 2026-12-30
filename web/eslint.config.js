@@ -57,6 +57,14 @@ export default tseslint.config(
     },
   },
   {
+    // One file decides the icon library and style. docs/design-system.md, section 5.
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/components/icons.tsx"],
+    rules: {
+      "no-restricted-imports": ["error", { paths: [{ name: "iconsax-reactjs", message: "Import icons from @/components/icons." }, { name: "@phosphor-icons/react", message: "Import icons from @/components/icons." }] }],
+    },
+  },
+  {
     // docs/design-system.md, section 11.
     files: ["src/**/*.tsx"],
     ignores: ["**/*.test.tsx", ...oldScreens],

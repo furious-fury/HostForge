@@ -6,23 +6,24 @@ import { ApplicationTabs } from "@/components/application-tabs"
 import { DatabaseIdentity } from "@/components/database-identity"
 import { StackIdentity } from "@/components/stack-identity"
 import {
-  ActivityIcon,
-  AppWindowIcon,
   BookOpenIcon,
   CaretDownIcon,
   CaretRightIcon,
-  CloudArrowUpIcon,
+  ChartBarIcon,
   CubeIcon,
+  DeployIcon,
+  FolderIcon,
   GearSixIcon,
   GlobeIcon,
+  HeartbeatIcon,
   ListIcon,
   MagnifyingGlassIcon,
   PlusIcon,
-  PulseIcon,
   SignOutIcon,
   SquaresFourIcon,
   XIcon,
-} from "@phosphor-icons/react"
+} from "@/components/icons"
+import type { Icon } from "@/components/icons"
 
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
@@ -57,24 +58,22 @@ const ServicesRouter = lazy(() => loadServices().then((module) => ({ default: mo
 const ApplicationSettings = lazy(() => loadSettings().then((module) => ({ default: module.ApplicationSettings })))
 const GlobalSettings = lazy(() => loadSettings().then((module) => ({ default: module.GlobalSettings })))
 
-type Icon = React.ComponentType<{ className?: string; size?: number; weight?: "regular" | "bold" | "fill" }>
-
- const navItems: Array<{ label: string; icon: Icon; href: string }> = [
+const navItems: Array<{ label: string; icon: Icon; href: string }> = [
   { label: "Overview", icon: SquaresFourIcon, href: "/" },
-  { label: "Projects", icon: AppWindowIcon, href: "/projects" },
-  { label: "Deployments", icon: CloudArrowUpIcon, href: "/deployments" },
-  { label: "Observability", icon: PulseIcon, href: "/observability" },
+  { label: "Projects", icon: FolderIcon, href: "/projects" },
+  { label: "Deployments", icon: DeployIcon, href: "/deployments" },
+  { label: "Observability", icon: ChartBarIcon, href: "/observability" },
 ]
 
 function Brand() {
   return (
     <Link to="/" className="flex h-16 items-center gap-3 border-b px-4">
-      <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground"><CubeIcon size={18} weight="fill" /></span>
+      <span className="grid size-8 place-items-center rounded-lg bg-accent text-accent-foreground"><CubeIcon size={18} /></span>
       <span className="min-w-0">
         <span className="block truncate text-sm font-semibold tracking-tight">HostForge</span>
         <span className="block truncate text-[11px] text-muted-foreground">Control plane</span>
       </span>
-      <CaretDownIcon className="ml-auto text-muted-foreground" size={14} weight="bold" />
+      <CaretDownIcon className="ml-auto text-muted-foreground" size={14} />
     </Link>
   )
 }
@@ -102,14 +101,14 @@ function Sidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
             {navItems.map((item) => {
               const ItemIcon = item.icon
               const active = pathname === "/" ? item.label === "Overview" : pathname === "/observability" ? item.label === "Observability" : pathname.startsWith("/deployments") ? item.label === "Deployments" : pathname.startsWith("/projects") ? item.label === "Projects" : false
-              return <Link key={item.label} to={item.href} onClick={onClose} className={`hf-nav-item ${active ? "hf-nav-item-active" : ""}`}><ItemIcon size={17} weight={active ? "fill" : "regular"} />{item.label}</Link>
+              return <Link key={item.label} to={item.href} onClick={onClose} className={`hf-nav-item ${active ? "hf-nav-item-active" : ""}`}><ItemIcon size={18} menu={active ? "open" : "closed"} />{item.label}</Link>
             })}
           </div>
           <p className="mb-2 mt-7 px-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Platform</p>
           <div className="space-y-1">
-            <Link to="/settings" className={pathname === "/settings" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><GearSixIcon size={17} />Settings</Link>
-            <Link to="/docs" className={pathname === "/docs" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><BookOpenIcon size={17} />Documentation</Link>
-            <Link to="/status" className={pathname === "/status" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><ActivityIcon size={17} />System status<span className={"ml-auto size-1.5 rounded-full " + (healthy ? "bg-emerald-500" : "bg-amber-500")} /></Link>
+            <Link to="/settings" className={pathname === "/settings" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><GearSixIcon size={18} menu={pathname === "/settings" ? "open" : "closed"} />Settings</Link>
+            <Link to="/docs" className={pathname === "/docs" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><BookOpenIcon size={18} menu={pathname === "/docs" ? "open" : "closed"} />Documentation</Link>
+            <Link to="/status" className={pathname === "/status" ? "hf-nav-item hf-nav-item-active" : "hf-nav-item"}><HeartbeatIcon size={18} menu={pathname === "/status" ? "open" : "closed"} />System status<span className={"ml-auto size-1.5 rounded-full " + (healthy ? "bg-emerald-500" : "bg-amber-500")} /></Link>
           </div>
         </nav>
         <div className="border-t p-3">

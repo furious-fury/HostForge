@@ -154,7 +154,21 @@ They are in `web/src/components`.
 | **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
 | **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every project, service and setting. |
 
-Icons come from Phosphor. Do not mix icon sets. Do not use emoji.
+### Icons
+
+Icons are Iconsax, from the `iconsax-reactjs` package. Import them from `web/src/components/icons.tsx`, the only file that touches the package.
+
+| Place | Style |
+|---|---|
+| Main menu | Duotone |
+| Main menu, open page | Solid |
+| Everywhere else | Outline |
+
+- One meaning, one icon. A deploy is always `DeployIcon`. A project is always `FolderIcon`.
+- No two menu items share an icon.
+- Status shows with colour and a word, not with a solid icon.
+- If Iconsax has no fitting shape, draw it in `icons.tsx` with the same 1.5 line. The GitHub logo is the one exception.
+- Do not mix icon sets. Do not use emoji. Do not add loose Iconsax files to the repository: its terms do not allow that.
 
 ## 6. Showing state
 

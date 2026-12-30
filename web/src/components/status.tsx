@@ -1,5 +1,5 @@
 import type { ReactNode } from "react"
-import { CheckCircleIcon, CircleNotchIcon, MinusCircleIcon, WarningIcon, XCircleIcon } from "@phosphor-icons/react"
+import { CheckCircleIcon, MinusCircleIcon, SpinnerIcon, WarningIcon, XCircleIcon } from "@/components/icons"
 
 import { cn } from "@/lib/utils"
 
@@ -7,7 +7,7 @@ const tones = {
   good: { icon: CheckCircleIcon, className: "text-good" },
   warning: { icon: WarningIcon, className: "text-warning" },
   bad: { icon: XCircleIcon, className: "text-bad" },
-  running: { icon: CircleNotchIcon, className: "text-foreground [&_svg]:animate-spin [&_svg]:text-accent-mark motion-reduce:[&_svg]:animate-none" },
+  running: { icon: SpinnerIcon, className: "text-foreground [&_svg]:animate-spin [&_svg]:text-accent-mark motion-reduce:[&_svg]:animate-none" },
   off: { icon: MinusCircleIcon, className: "text-muted-foreground" },
 }
 
