@@ -80,7 +80,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/:svc/domains` | 18 Domains | `.../domains` |
 | `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
-| `/observability` | 22 Observability | same |
+| `/observability`, `/observability/deploys`, `/observability/requests` | 22 Observability | same |
 | `/settings/address`, `/settings/github`, `/settings/general` | 23 Settings | `/settings` |
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
@@ -471,7 +471,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - **Requests:** requests to HostForge itself. Call them "HostForge requests", so nobody reads them as visits to their apps.
 - Time range and filters in the page address.
 
-**Phone:** works. **Server:** ready. Visits to apps need G4.
+**Phone:** works. **Server:** ready. It saves the use of the server once a minute and keeps it for 30 days. Of the requests it keeps the last 5,000. Visits to apps need G4.
 
 ### 23. Settings
 
@@ -599,7 +599,7 @@ Each step is one pull request or a few small ones. The app works after every ste
 5. **Setup and sign in** (1, 2), with G1 and G7.
 6. **Projects (done).** The list, New project and the project page (4 to 10).
 7. **Databases, Backups and Domains (done)** (11, 20, 24, 25, 27), with G12. The database page (20), the form (11), All databases (24) and All domains (25) are done. Backups (27) is done too.
-8. ▶️ **Activity, Observability and Health** (21, 22, 28). Activity and Health are done.
+8. ✅ **Activity, Observability and Health** (21, 22, 28).
 9. **Settings** (23), with G13.
 10. **Clean up.** Delete old screens, old styles and the lint exception list. Change "application" to "project" on the website and in the README when the release with the new names goes out.
 

@@ -1,10 +1,10 @@
 import type { ComponentType, ReactNode, SVGProps } from "react"
 import {
   Activity, Add, ArrowDown, ArrowDown2, ArrowLeft, ArrowRight, ArrowRight2, ArrowUp2, Book1, Box, Box1,
-  Calendar1, Chart2, ClipboardText, Clock, CloseCircle, Code, Code1, CodeCircle, Coin1, ColorSwatch, Copy, Cpu, Danger,
-  Designtools, DocumentCode, DocumentDownload, DocumentUpload, Driver, Edit2, Element3, ExportSquare, Eye, Filter,
-  Folder2, Global, Health, InfoCircle, Key, Layer, Lock1, Logout, MinusCirlce, Monitor, Moon, Pause, Play, Ram2,
-  Refresh, SearchNormal1, Send2, Setting2, Setting4, ShieldTick, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash, Wifi,
+  Calendar1, Chart2, ClipboardText, Clock, CloseCircle, Code, Code1, CodeCircle, Coin1, ColorSwatch, Copy, Danger,
+  Designtools, DocumentCode, DocumentDownload, DocumentUpload, Edit2, Element3, ExportSquare, Eye, Filter,
+  Folder2, Global, Health, InfoCircle, Key, Layer, Lock1, Logout, MinusCirlce, Monitor, Moon, Pause, Play,
+  Refresh, SearchNormal1, Send2, Setting2, Setting4, ShieldTick, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
 } from "iconsax-reactjs"
 import type { Icon as IconsaxIcon } from "iconsax-reactjs"
 
@@ -56,7 +56,6 @@ export const ClipboardIcon = iconsax(ClipboardText)
 export const ClockIcon = iconsax(Clock)
 export const CodeIcon = iconsax(Code1)
 export const CopyIcon = iconsax(Copy)
-export const CpuIcon = iconsax(Cpu)
 export const CubeIcon = iconsax(Box1)
 /** The menu versions of Iconsax's cylinder are coins with a money sign, so these two are drawn. */
 export const DatabaseIcon: Icon = ({ menu, ...props }) => {
@@ -79,12 +78,10 @@ export const FolderIcon = iconsax(Folder2)
 export const FunnelSimpleIcon = iconsax(Filter)
 export const GearSixIcon = iconsax(Setting2)
 export const GlobeIcon = iconsax(Global)
-export const HardDrivesIcon = iconsax(Driver)
 export const HeartbeatIcon = iconsax(Health)
 export const KeyIcon = iconsax(Key)
 export const LockKeyIcon = iconsax(Lock1)
 export const MagnifyingGlassIcon = iconsax(SearchNormal1)
-export const MemoryIcon = iconsax(Ram2)
 export const MinusCircleIcon = iconsax(MinusCirlce)
 export const MoonIcon = iconsax(Moon)
 export const PaletteIcon = iconsax(ColorSwatch)
@@ -106,7 +103,6 @@ export const TrashIcon = iconsax(Trash)
 export const UploadSimpleIcon = iconsax(DocumentUpload)
 export const WarningCircleIcon = iconsax(InfoCircle)
 export const WarningIcon = iconsax(Danger)
-export const WifiHighIcon = iconsax(Wifi)
 export const WrenchIcon = iconsax(Designtools)
 export const XCircleIcon = iconsax(CloseCircle)
 

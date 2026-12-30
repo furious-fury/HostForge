@@ -41,7 +41,7 @@ const pageWords: Record<string, { detail: string; words?: string }> = {
   "/deployments": { detail: "What shipped, and if it worked", words: "deploys history" },
   "/activity": { detail: "What changed, and when", words: "events history log changes" },
   "/backups": { detail: "If your data is safe, and where it goes", words: "restore schedule storage bucket r2 s3" },
-  "/observability": { detail: "Requests and server use over time", words: "metrics cpu memory" },
+  "/observability": { detail: "Server use, deploys and requests over time", words: "monitoring metrics cpu memory disk network history" },
   "/health": { detail: "If HostForge itself is fine", words: "system status docker caddy webhooks disk storage" },
   "/settings": { detail: "Address and GitHub", words: "platform domain dns ip repositories version" },
 }

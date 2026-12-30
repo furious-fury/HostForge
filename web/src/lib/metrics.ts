@@ -20,7 +20,7 @@ export function history(measures: readonly Measure[], end: number, length: numbe
     if (column >= 0 && column < historyColumns) highest[column] = Math.max(highest[column] ?? 0, value)
   }
   return highest.map((value, column) => ({
-    label: new Date(start + (column + 1) * width).toLocaleTimeString(),
+    label: length > 12 * 3_600_000 ? new Date(start + (column + 1) * width).toLocaleString() : new Date(start + (column + 1) * width).toLocaleTimeString(),
     value: value === undefined ? undefined : Number(value.toFixed(digits)),
   }))
 }

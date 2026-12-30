@@ -10,7 +10,6 @@ const oldScreens = [
   "src/app-error-boundary.tsx",
   "src/applications-app.tsx",
   "src/auth-screens.tsx",
-  "src/observability-screen.tsx",
   "src/protected-route.tsx",
   "src/settings-screens.tsx",
 ]

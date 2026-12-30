@@ -91,7 +91,6 @@ describe("apiRequest", () => {
       "/api/services/service": { service: { id: "service" }, bindings: null, environment_states: null },
       "/api/services/service/environments/environment/metrics?points=120": { supported: true, samples: null },
       "/api/observability/requests": { requests: null, next_cursor: "" },
-      "/api/observability/deploy-steps": { deploy_steps: null, next_cursor: "" },
       "/api/system/host/history?points=120": { supported: true, samples: null },
       "/api/events": { events: null, next_cursor: "" },
       "/api/github/installations": { installations: null },
@@ -111,7 +110,6 @@ describe("apiRequest", () => {
       service,
       metrics,
       requests,
-      deploySteps,
       history,
       events,
       installations,
@@ -126,7 +124,6 @@ describe("apiRequest", () => {
       api.service("service"),
       api.serviceMetrics("service", "environment"),
       api.observabilityRequests(),
-      api.observabilityDeploySteps(),
       api.hostHistory(),
       api.events(),
       api.githubInstallations(),
@@ -142,7 +139,6 @@ describe("apiRequest", () => {
     expect(service).toMatchObject({ bindings: [], environment_states: [] })
     expect(metrics.samples).toEqual([])
     expect(requests.requests).toEqual([])
-    expect(deploySteps.deploy_steps).toEqual([])
     expect(history.samples).toEqual([])
     expect(events.events).toEqual([])
     expect(installations.installations).toEqual([])

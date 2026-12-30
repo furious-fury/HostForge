@@ -156,6 +156,7 @@ They are in `web/src/components`.
 | **Web address** | One line in mono that opens a new tab. Copy sits next to it where the browser allows it: over HTTPS or on `localhost`. |
 | **Steps** | A row of blocks for each step, with its name and time below. A step that never ran, because the work ended before it, looks like a waiting one and is read out as "not started". |
 | **Blocks** | Meter or history chart. One series only. Highlight at most one point. A time without data is a gap, not a zero. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
+| **HistoryChart** | A tray with one number over time: the number now, the highest and a history of blocks. For the metrics of an app and for Observability. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
 | **Option cards** | One choice out of two to six, when each needs a logo or a second line, such as the database engine. The chosen card has a `foreground` line. A card that cannot be chosen says why. For a longer list, use a picker. |
