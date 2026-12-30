@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { DeploymentDTO } from "@/api"
+import { StatusDot, type Tone } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { overviewTotals } from "@/lib/overview-totals"
 import type { ProjectDetail, ServiceRow } from "@/lib/services"
@@ -24,9 +25,9 @@ export function OverviewTotals({ projects, rows, deployments, ready }: TotalsPro
       <Total title="Deploys / 7d" value={number(totals.deploysAreMore ? `${totals.deploys}+` : totals.deploys)} detail={ready && (totals.failedDeploys ? `${totals.failedDeploys} failed` : totals.deploys ? "None failed" : "None this week")} />
       <Tray title="Status">
         <ul className="flex h-full flex-col justify-center gap-1 p-3.5 text-body">
-          <State dot="bg-good" value={totals.running} ready={ready}>running</State>
-          <State dot="bg-bad" value={totals.failed} ready={ready}>failed</State>
-          <State dot="bg-muted-foreground" value={totals.idle} ready={ready}>idle</State>
+          <State tone="good" value={totals.running} ready={ready}>running</State>
+          <State tone="bad" value={totals.failed} ready={ready}>failed</State>
+          <State tone="off" value={totals.idle} ready={ready}>idle</State>
         </ul>
       </Tray>
     </div>
@@ -46,10 +47,10 @@ function Total({ title, value, detail }: { title: string; value: ReactNode; deta
   )
 }
 
-function State({ dot, value, ready, children }: { dot: string; value: number; ready: boolean; children: string }) {
+function State({ tone, value, ready, children }: { tone: Tone; value: number; ready: boolean; children: string }) {
   return (
     <li className={cn("flex items-center gap-2", !value && "text-muted-foreground")}>
-      <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", dot)} />
+      <StatusDot tone={tone} />
       <span className="min-w-4 font-mono font-semibold">{ready ? value : "–"}</span>
       {" "}{children}
     </li>
