@@ -12,7 +12,7 @@ import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
 
 const settings = {
-  build: { version_display: "v1.2.3", commit: "abcdef1234567890", go_version: "go1.25", os: "linux", arch: "amd64", started_at: "2026-12-01T10:00:00Z" },
+  build: { version_display: "v1.2.3", commit: "abcdef1234567890", go_version: "go1.25", os: "linux", arch: "amd64", started_at: "2026-12-01T10:00:00Z", uptime_seconds: 273_600 },
   server: { app_memory_bytes: gibibyte / 2, app_cpu_millis: 1000, deploy_concurrency: 2, session_ttl_minutes: 720 },
   webhooks: { base_path: "/hooks/github" },
   dns: { server_ipv4: "203.0.113.9", server_ipv4_env: "HOSTFORGE_DNS_SERVER_IPV4" },
@@ -176,6 +176,7 @@ it("keeps your change when the server refuses it", async () => {
 it("shows no paths or ports", async () => {
   show(<SettingsScreen tab="General" />)
   expect(await screen.findByText("v1.2.3")).toBeInTheDocument()
+  expect(screen.getByText("3 days, 4 hours")).toHaveAttribute("title", expect.stringContaining("Running since"))
   expect(screen.queryByText(/hostforge\.env|HOSTFORGE_|\/var\/lib/)).not.toBeInTheDocument()
   expect(screen.getByRole("button", { name: "Dark" })).toBeInTheDocument()
   expect(screen.getByRole("link", { name: "Documentation" })).toHaveAttribute("href", expect.stringContaining("github.com"))

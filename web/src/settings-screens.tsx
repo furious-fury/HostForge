@@ -24,6 +24,7 @@ import { useAccess } from "@/github-account"
 import { appLimitSteps, coresText, type Room, sizeText } from "@/lib/database-size"
 import { errorText, formatSize, knownTime } from "@/lib/format"
 import { appSettings, callbackURL, movedURL } from "@/lib/github-sign-in"
+import { uptimeText } from "@/lib/health"
 import { docsURL, textLink } from "@/lib/links"
 import { Notifications } from "@/notification-settings"
 import { DomainForm, recordRows, usePlatformDNS } from "@/platform-domain"
@@ -374,7 +375,7 @@ function Version({ build }: { build: SettingsDTO["build"] }) {
         { label: "HostForge", value: build.version_display, mono: true },
         ...(build.commit ? [{ label: "Commit", value: build.commit.slice(0, 12), mono: true }] : []),
         { label: "System", value: `${build.os} ${build.arch}`, mono: true },
-        { label: "Running since", value: started ? new Date(started).toLocaleString() : "Not known", mono: true },
+        { label: "Uptime", value: <span title={started && `Running since ${new Date(started).toLocaleString()}`}>{uptimeText(build.uptime_seconds)}</span>, mono: true },
       ]} />
     </Tray>
   )

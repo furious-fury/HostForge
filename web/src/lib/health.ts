@@ -40,13 +40,13 @@ export function explainCheck(check: Check): { tone: Tone; label: string; name: s
   return { ...about, note: known.broken, command: known.command }
 }
 
-/** "3d 4h" */
+/** "3 days, 4 hours" */
 export function uptimeText(seconds: number) {
-  const days = Math.floor(seconds / 86_400)
-  const hours = Math.floor(seconds % 86_400 / 3600)
-  const minutes = Math.floor(seconds % 3600 / 60)
-  if (days) return `${days}d ${hours}h`
-  return hours ? `${hours}h ${minutes}m` : `${minutes}m`
+  const parts = [["day", seconds / 86_400], ["hour", seconds % 86_400 / 3600], ["minute", seconds % 3600 / 60]] as const
+  const counts = parts.map(([unit, value]) => ({ unit, count: Math.floor(value) }))
+  const first = counts.findIndex(({ count }) => count > 0)
+  if (first < 0) return "Less than a minute"
+  return counts.slice(first, first + 2).filter(({ count }) => count > 0).map(({ unit, count }) => `${count} ${unit}${count === 1 ? "" : "s"}`).join(", ")
 }
 
 type Facts = { status?: SystemStatusDTO; settings?: SettingsDTO; sample?: HostSampleDTO }

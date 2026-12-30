@@ -87,6 +87,6 @@ it("warns before a full disk stops a build", async () => {
 it("makes a report without names, addresses or folders", async () => {
   show()
   const report = (await screen.findByText(/HostForge v1.2.3 \(abc1234\)/)).textContent!
-  for (const line of ["System: linux/amd64, go1.25", "HostForge up: 3d 4h", "Check caddy: READY", "CPU: 12% of 2 cores", "Disk: 18 GB free of 50 GB"]) expect(report).toContain(line)
+  for (const line of ["System: linux/amd64, go1.25", "HostForge up: 3 days, 4 hours", "Check caddy: READY", "CPU: 12% of 2 cores", "Disk: 18 GB free of 50 GB"]) expect(report).toContain(line)
   expect(report).not.toMatch(/ada|caddyfile|203\.0|secret-shop/i)
 })
