@@ -59,6 +59,12 @@ describe("All domains", () => {
     expect(waits.getByRole("link", { name: "site" })).toHaveAttribute("href", "/projects/blog/staging/web/domains")
   })
 
+  it("does not wait for a certificate on a local name", async () => {
+    open([free, domain("web-shop.localhost", { url: "http://web-shop.localhost", ssl_status: "PENDING" })])
+    expect((await row("web-shop.localhost")).getByText("Not needed")).toBeInTheDocument()
+    expect(await addresses()).toEqual([free.url, "http://web-shop.localhost"])
+  })
+
   it("filters by kind and by words", async () => {
     const user = open()
     await user.click(await screen.findByRole("combobox", { name: "Kind of address" }))

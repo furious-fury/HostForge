@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { When } from "@/components/when"
 import { Change, DeploymentStatus, ReleaseAction, RunningDeployment } from "@/deployment-parts"
 import { isRunning } from "@/lib/deployments"
+import { isLocalName } from "@/lib/domains"
 import { formatMemory, percentText, relativeTime } from "@/lib/format"
 import { type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { findProblems } from "@/lib/problems"
@@ -72,7 +73,7 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
   const domains = serviceTabPath(row, "domains")
 
   if (status === "route_sync_failed") return <Alert tone="warning" title="The address does not work yet" action={button("Open Health", "/health")}>The web server did not accept it. Health says why.</Alert>
-  if (row.url?.startsWith("http://")) {
+  if (row.url?.startsWith("http://") && !isLocalName(new URL(row.url).hostname)) {
     return (
       <Alert tone="warning" title="The address has no HTTPS yet" action={button("Use your own domain", "/settings")}>
         It opens over HTTP for now. HTTPS starts when Caddy gets a certificate, and Caddy keeps trying. sslip.io shares its certificate limit with everyone who uses it, so this can take a while. Your own domain does not have that wait.

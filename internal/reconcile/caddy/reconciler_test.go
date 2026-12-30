@@ -298,3 +298,26 @@ func TestReconcileServesSslipDomainOverHTTPWithoutACertificate(t *testing.T) {
 		}
 	}
 }
+
+func TestReconcileServesLocalNamesOverHTTP(t *testing.T) {
+	r, store, _ := newTestReconciler(t, 0)
+	ctx := context.Background()
+	applicationID, environmentID, domainID := seedDomain(t, store, 4100)
+	domain, err := store.UpdateServiceDomainName(ctx, applicationID, environmentID, domainID, "web-shop.localhost")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if domain.URL != "http://web-shop.localhost" {
+		t.Errorf("URL = %q, but browsers warn about HTTPS here", domain.URL)
+	}
+	if _, err := r.Reconcile(ctx); err != nil {
+		t.Fatal(err)
+	}
+	rendered, err := os.ReadFile(r.cfg.CaddyGeneratedPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rendered), "http://web-shop.localhost") {
+		t.Errorf("not served over HTTP:\n%s", rendered)
+	}
+}

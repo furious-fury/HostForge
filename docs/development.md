@@ -39,7 +39,9 @@ sudo systemctl restart caddy
 
 The `2` in `2775` gives new files the `caddy` group. Without it, Caddy cannot read the routes and does not start.
 
-Then add a domain that ends in `.localhost` to an app, such as `shop.localhost`. Browsers send these names to your own computer. Caddy signs the certificate itself, so the browser shows a warning.
+Then every deployed app gets a free address, such as `http://web-shop.localhost`. Browsers send names that end in `.localhost` to your own computer. You can also add your own, such as `shop.localhost`. These addresses use HTTP, because no public service gives them a certificate.
+
+The script turns this on with `HOSTFORGE_LOCAL_APP_ADDRESSES=true`. Do not set it on a server: nobody else can open these addresses.
 
 ## UI work
 
