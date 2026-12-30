@@ -262,6 +262,38 @@ describe("service overview", () => {
     // The running operation's progress, not the queued one's 0%.
     expect(await screen.findByText("65%")).toBeInTheDocument()
     expect(screen.queryByText("0%")).not.toBeInTheDocument()
+    // The database keeps working during a backup, and only the backup runs.
+    expect(screen.getByText("Making a backup")).toBeInTheDocument()
+    expect(screen.getAllByText("Healthy")).toHaveLength(2)
+    expect(screen.queryByText("Running")).not.toBeInTheDocument()
+  })
+
+  it("does not call a database running while its image is downloaded", async () => {
+    const databaseService: ServiceDTO = { ...service, service_type: "database", name: "New database", repo_url: "", stack_kind: "postgresql", stack_label: "PostgreSQL" }
+    vi.spyOn(api, "application").mockResolvedValue({ application, environments: [environment], services: [databaseService], service_bindings: {} })
+    vi.spyOn(api, "service").mockResolvedValue({
+      service: databaseService,
+      database: { service_id: databaseService.id, engine: "postgresql", default_version: "18" },
+      database_instances: [{
+        id: "db-instance-new", service_id: databaseService.id, environment_id: environment.id,
+        engine_version: "18", network_alias: "new-production",
+        internal_port: 5432, volume_name: "hostforge-db-new", resource_preset: "development",
+        cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024, desired_state: "running",
+        status: "provisioning", health_message: "", created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
+      }],
+      database_operations: [{
+        id: "operation-new", service_id: databaseService.id, database_instance_id: "db-instance-new",
+        operation_type: "provision", status: "running", progress_step: "image_pull", progress_percent: 40,
+        created_at: "2026-07-01T00:00:00Z", updated_at: "2026-07-01T00:00:00Z",
+      }],
+      database_bindings: {}, database_credentials: {}, bindings: [], environment_states: [],
+    })
+
+    renderOverview()
+
+    expect(await screen.findByText("Downloading the database image")).toBeInTheDocument()
+    expect(screen.getAllByText("Setting up")).toHaveLength(2)
+    expect(screen.queryByText(/^(Running|Ready|Healthy)$/)).not.toBeInTheDocument()
   })
 
   it("shows the retained operation error when an older failed provision has no container logs", async () => {
