@@ -25,6 +25,10 @@ go run ./cmd/server -data-dir ./.hostforge -listen 127.0.0.1:8080
 
 Vite proxies `/api`, `/auth`, and `/hooks` to the Go server.
 
+## UI work
+
+Read [design-system.md](design-system.md) and [ui-revamp-plan.md](ui-revamp-plan.md) before you create or change a screen.
+
 ## Verify
 
 ```bash

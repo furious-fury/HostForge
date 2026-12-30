@@ -1,5 +1,7 @@
 # HostForge Screen Architecture
 
+> **Replaced.** Do not use this file for new UI. The screens are in [ui-revamp-plan.md](ui-revamp-plan.md).
+
 ## Product hierarchy
 
 The new product model should be:

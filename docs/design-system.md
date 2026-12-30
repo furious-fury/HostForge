@@ -1,0 +1,206 @@
+# HostForge design system
+
+This file is the rulebook for every screen in `web/`. Read it before you create or change UI.
+If a screen needs something that is not here, add it here first, then use it.
+
+The screens themselves are listed in [ui-revamp-plan.md](ui-revamp-plan.md).
+
+Status: the look is agreed. The code does not use it yet. Step 1 of the revamp plan adds it to `web/`.
+
+## 1. The look in five rules
+
+1. **Neutral first.** Screens are white, grey and black. One accent colour adds life.
+2. **Trays hold cards.** A tinted tray has a title row. A raised card inside it holds the content.
+3. **Code-style type for facts.** Titles of trays, numbers, addresses, times and commits use Geist Mono. Sentences use Geist.
+4. **Small blocks show progress and amounts.** Deploy steps, server use and history charts are rows of small blocks.
+5. **Problems come first.** The thing that is broken, and the button that fixes it, sit above everything else.
+
+Clean does not mean flat. If a screen looks lifeless, check that it uses trays, raised cards and blocks before you add colour.
+
+## 2. Colour
+
+Screens use token names only. A screen never contains a hex value, an `oklch()` value or a Tailwind palette class such as `text-amber-600`.
+
+### Base tokens
+
+| Token | Use | Light | Dark |
+|---|---|---|---|
+| `background` | Page | `#ffffff` | `#131313` |
+| `sidebar` | Side menu | `#f5f4f1` | `#0e0e0e` |
+| `tray` | Tray around a card | `#f1f0ec` | `#1c1c1b` |
+| `card` | Raised card, field, menu | `#ffffff` | `#262625` |
+| `muted` | Empty blocks | `#e6e4df` | `#3a3937` |
+| `foreground` | Main text, filled blocks | `#17181a` | `#f3f2ef` |
+| `muted-foreground` | Soft text | `#64625d` | `#aba8a1` |
+| `border` | Lines | `#e2e0da` | `#363533` |
+| `primary` | Main button | `#222325` | `#f0eeea` |
+| `primary-foreground` | Text on the main button | `#ffffff` | `#17181a` |
+
+### Status tokens
+
+Status colours never change with the theme. Always show an icon and a word with them.
+
+| Token | Means | Light | Dark |
+|---|---|---|---|
+| `good` | Running, live, healthy | `#12734a` | `#56d398` |
+| `warning` | Works, but needs attention | `#8a5a00` | `#f0b54a` |
+| `bad` | Failed, down, deletes data | `#b3261e` | `#ff8f85` |
+
+"Stopped" and "never deployed" use `muted-foreground`. "In progress" uses the accent.
+
+### Accents
+
+The operator picks an accent in the theme switcher. The set is fixed. Each accent has three tokens:
+
+- `accent`: a filled area behind text.
+- `accent-foreground`: text on that area.
+- `accent-mark`: small shapes on a card, such as blocks, an icon or a tab line. Never text.
+
+| Accent | Light: accent / text / mark | Dark: accent / text / mark |
+|---|---|---|
+| Lime (default) | `#cdf24a` / `#171c05` / `#6d8c00` | `#cdf24a` / `#171c05` / `#cdf24a` |
+| Sky | `#4cc7f7` / `#04161f` / `#0a7db0` | `#4cc7f7` / `#04161f` / `#4cc7f7` |
+| Cobalt | `#2b5ce6` / `#ffffff` / `#2b5ce6` | `#2f62ec` / `#ffffff` / `#86adff` |
+| Violet | `#7443e8` / `#ffffff` / `#7443e8` | `#7b4cf0` / `#ffffff` / `#b79dff` |
+| Pink | `#f884dd` / `#280622` / `#bf2fa3` | `#f884dd` / `#280622` / `#f884dd` |
+| Graphite (no colour) | `#222325` / `#ffffff` / `#73757a` | `#f0eeea` / `#17181a` / `#a3a5aa` |
+
+The accent appears in these places only:
+
+- the logo
+- the tray around work that is running now
+- the current step, and the highlighted point in a chart
+- count badges in the menu
+- the line under the open tab
+
+It is not used for the main button, links, body text or a finished state.
+
+**Adding an accent.** It must pass all four checks in both modes, or it does not go in:
+
+1. `accent-foreground` on `accent` has a contrast of 4.5:1 or more.
+2. `accent-mark` on `card` has a contrast of 3:1 or more.
+3. `accent-mark` is at least 12 away from `good`, `warning` and `bad` (OKLab distance × 100).
+4. Someone looked at it on the parts page, in light and dark.
+
+Orange, amber, red and green are out, because they look like a status. Orange in dark mode is only 6 away from `bad`.
+
+### Theme switcher
+
+It keeps today's form: a small menu with Light, Dark and System, then the accents.
+The choice stays in the browser. Old saved choices move over like this:
+
+| Saved today | Becomes |
+|---|---|
+| `ocean`, `indigo` | Cobalt |
+| `cyan` | Sky |
+| `violet` | Violet |
+| `rose` | Pink |
+| `forest`, `amber`, `neutral` | Lime |
+
+`neutral` becomes Lime because the app saves it on the first visit, so it does not show a real choice.
+
+## 3. Type
+
+Geist and Geist Mono, served by HostForge itself. No request goes to a font service.
+
+There are five sizes. Nothing is smaller than 13 px.
+
+| Size | Weight | Font | Use |
+|---|---|---|---|
+| 28 px | 600 | Geist | Page title, one per page |
+| 20 px | 600 | Geist Mono | Big number |
+| 16 px | 600 | Geist | Title inside a card or dialog |
+| 14 px | 400, 600 | Geist, or Geist Mono for tray titles | Normal text, buttons, fields |
+| 13 px | 400, 600 | Both | Table headers, addresses, times, hints, logs |
+
+Use sentence case everywhere. No text in capitals.
+
+## 4. Space and shape
+
+- **Spacing steps:** 4, 8, 12, 16, 24 and 32 px.
+- **Corners:** tray 16, card 12, button and field 10, block 1.
+- **Tray:** 4 px of tray shows around the card. The title row is 44 px high.
+- **Gap between trays:** 16 px.
+- **Shadow:** one soft shadow, on raised things only: cards, buttons, menus and dialogs. Never on a tray.
+- **Touch size:** every control is at least 44 px high, on desktop too.
+
+## 5. Parts
+
+Build screens from these parts. If a part does not fit, change the part, not the screen.
+"New" means it does not exist in `web/src/components` yet.
+
+| Part | Rules |
+|---|---|
+| **Page header** (new) | Title, then the environment switch if the page has one, then actions on the right. One main button at most. |
+| **Menu** (new) | Groups with a 13 px label, then items with an icon and one or two words. The open item is a raised card. It folds down to icons. It fits 900 px of height without scrolling. |
+| **Tray** (new) | Title on the left, one fact or action on the right, one card inside. Trays never sit inside trays. |
+| **Running tray** (new) | A tray filled with `accent`. Only for work that is running now. It goes away when the work ends. |
+| **Button** | Main, normal, quiet, danger, busy. The label says what happens: "Deploy", not "Submit". |
+| **Status** | White pill with icon and word. One pill shows one fact. |
+| **Alert** (new) | Border in the status colour, an icon, what happened, what it means, and one button that helps. |
+| **Table** | Header in 13 px mono. The first column names the row and links to it. It scrolls sideways inside its card. On a phone it becomes a list. |
+| **Steps** (new) | A row of blocks for each step, with its name and time below. |
+| **Blocks** (new) | Meter or history chart. One series only. Highlight at most one point. Always print the number too. |
+| **Log** (new) | Mono 13 px, search, wrap, copy, download, jump to newest. Error lines use `bad`. |
+| **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
+| **Environment switch** (new) | Production and Staging side by side. The choice is part of the page address. |
+| **Tabs** | One row at most on a page. |
+| **Empty state** (new) | One sentence on what goes here, and the button that adds the first one. |
+| **Loading** (new) | Grey shapes in the final layout, so nothing jumps. |
+| **Load error** (new) | What could not load, a Retry button, and the request ID to copy when there is one. |
+| **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
+| **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every app, service and setting. |
+
+Icons come from Phosphor. Do not mix icon sets. Do not use emoji.
+
+## 6. Showing state
+
+- **Never squeeze two facts into one badge.** A service shows what it is doing now, and how the last deploy ended. A domain shows whether it is routed, and whether it has a certificate.
+- **Say what still works.** After a failed deploy, say that the previous version is still running, if it is.
+- **Every failure names the next step**, in the same place.
+- **"Cancelling" is a real state.** Show it until the server confirms.
+- **Never invent data.** If the server cannot supply a value, leave it out or say so. No sample numbers in real screens.
+- **Four kinds of "nothing here"** need different words: none yet, none match the filter, not supported on this server, and could not load.
+
+## 7. Words
+
+- Short, plain sentences. The words a developer would use out loud.
+- Buttons start with a verb. Menu items are nouns.
+- Relative time in lists ("3m ago"). Exact time on hover and on detail pages.
+- Error text is "what happened, then what to do". Do not show an error code alone.
+- Secrets are never shown again after they are saved. Offer "Replace". The one exception that exists today is the password for outside database access.
+
+## 8. Phone
+
+Every screen must work at 390 px with no sideways page scroll. Sideways scroll inside a table, log or tab row is fine.
+
+- **Made for the phone:** Overview, watching a deploy, a service, logs, activity, the applications list.
+- **Works on the phone:** everything else.
+- The bottom bar has four items: Overview, Apps, Activity and More. More opens the full menu.
+
+## 9. Access
+
+- Text contrast is 4.5:1 or more. Shapes and icons that carry meaning are 3:1 or more.
+- Everything works with the keyboard. Focus is a 2 px `foreground` ring with a 2 px gap.
+- Colour is never the only sign.
+- With reduced motion on, nothing moves by itself.
+- Live logs and deploy steps are announced without taking focus.
+
+## 10. Do not
+
+- Use a colour, text size or corner that is not listed here.
+- Build a one-off card, badge, header or empty state inside a screen file.
+- Add a gradient, a coloured side stripe on a card, or a decorative chart.
+- Put two main buttons on one screen.
+- Add a page whose only job is to link to other pages.
+
+## 11. How the rules are kept
+
+Step 1 of the revamp plan adds these to `web/`:
+
+- **One file for all tokens:** `web/src/index.css`.
+- **A parts page** at `/dev/parts`, in development only, that shows every part in every state.
+- **A lint rule** that fails on palette classes, raw colours, and text sizes outside the five. Old screen files are on an exception list. A file leaves the list when its screen is rebuilt, and no new file may join it.
+- **A test** that runs the four accent checks on every accent.
+
+A screen is ready when the checklist at the end of [ui-revamp-plan.md](ui-revamp-plan.md#ready-checklist) passes.

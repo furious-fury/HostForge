@@ -1,5 +1,7 @@
 # Dashboard Design Reference
 
+> **Replaced.** Do not use this file for new UI. The rules are in [docs/design-system.md](docs/design-system.md).
+
 ## Design Summary
 
 The UI is a clean analytics dashboard with a soft light-gray canvas, white cards, thin neutral borders, rounded corners, and a single strong accent used for high-attention actions and data emphasis.
