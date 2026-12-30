@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -35,8 +36,6 @@ func TestCreatePostgreSQLServiceQueuesIsolatedProvisioning(t *testing.T) {
 	}
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodPost, "/api/applications/"+app.ID+"/database-services", strings.NewReader(string(body)))
-	request.RemoteAddr = "127.0.0.1:49152"
-	request.Header.Set("X-Forwarded-For", "198.51.100.42")
 	s.handleApplications(recorder, request)
 	if recorder.Code != http.StatusAccepted {
 		t.Fatalf("status=%d body=%s", recorder.Code, recorder.Body.String())
@@ -51,28 +50,8 @@ func TestCreatePostgreSQLServiceQueuesIsolatedProvisioning(t *testing.T) {
 	if len(instances) != 2 || len(operations) != 2 {
 		t.Fatalf("instances=%d operations=%d", len(instances), len(operations))
 	}
-	initialConnections := payload["initial_external_connections"].([]any)
-	if len(initialConnections) != 2 {
-		t.Fatalf("initial public connections=%d payload=%+v", len(initialConnections), payload)
-	}
-	endpoint, err := s.store.GetDatabaseGatewayEndpoint(context.Background(), "postgresql")
-	if err != nil || endpoint.Hostname != "postgres.apps.example.test" {
-		t.Fatalf("fresh database creation did not lazily create the gateway endpoint: endpoint=%+v err=%v", endpoint, err)
-	}
-	for _, raw := range initialConnections {
-		initial := raw.(map[string]any)
-		connection := initial["connection"].(map[string]any)
-		if connection["permission_profile"] != "read_write" || connection["status"] != "pending" {
-			t.Fatalf("unexpected initial public connection: %+v", connection)
-		}
-		cidrs := connection["cidrs"].([]any)
-		if len(cidrs) != 1 || cidrs[0] != "198.51.100.42/32" {
-			t.Fatalf("initial public connection was not source restricted: %+v", connection)
-		}
-		gatewayOperation := initial["operation"].(map[string]any)
-		if gatewayOperation["operation_type"] != "create_connection" || gatewayOperation["status"] != "queued" {
-			t.Fatalf("unexpected initial gateway operation: %+v", gatewayOperation)
-		}
+	if _, err := s.store.GetDatabaseGatewayEndpoint(context.Background(), "postgresql"); !errors.Is(err, repository.ErrDatabaseGatewayNotFound) {
+		t.Fatalf("a new database must stay private: err=%v", err)
 	}
 	operationID := operations[0].(map[string]any)["id"].(string)
 	operationRecorder := httptest.NewRecorder()
@@ -107,31 +86,6 @@ func TestCreatePostgreSQLServiceQueuesIsolatedProvisioning(t *testing.T) {
 		if strings.Contains(detailBody, forbidden) {
 			t.Fatalf("database service detail exposed %q: %s", forbidden, detailBody)
 		}
-	}
-}
-
-func TestCreatePostgreSQLServiceRequiresTrustedPublicSourceBeforeCreatingDatabase(t *testing.T) {
-	s := newAPITestServer(t)
-	configureGatewayAPIServer(t, s)
-	app, _ := s.store.CreateApplication(context.Background(), "Gateway source preflight", "")
-	environments, _ := s.store.ListApplicationEnvironments(context.Background(), app.ID)
-	body := `{"name":"primary","engine":"postgresql","version":"18","environment_ids":["` + environments[0].ID + `"],"resource_preset":"development","connections":[]}`
-
-	missingSource := httptest.NewRequest(http.MethodPost, "/api/applications/"+app.ID+"/database-services", strings.NewReader(body))
-	missingSource.RemoteAddr = "127.0.0.1:49152"
-	recorder := httptest.NewRecorder()
-	s.handleApplications(recorder, missingSource)
-	assertAPIError(t, recorder, http.StatusUnprocessableEntity, "initial_public_access_source_ip_unavailable")
-
-	// The same name remains available, proving preflight failed before database
-	// desired state was committed.
-	retry := httptest.NewRequest(http.MethodPost, "/api/applications/"+app.ID+"/database-services", strings.NewReader(body))
-	retry.RemoteAddr = "127.0.0.1:49153"
-	retry.Header.Set("X-Forwarded-For", "198.51.100.42")
-	retryRecorder := httptest.NewRecorder()
-	s.handleApplications(retryRecorder, retry)
-	if retryRecorder.Code != http.StatusAccepted {
-		t.Fatalf("trusted retry status=%d body=%s", retryRecorder.Code, retryRecorder.Body.String())
 	}
 }
 

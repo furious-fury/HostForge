@@ -11,17 +11,16 @@ type Version struct {
 }
 
 type Engine struct {
-	ID                    string    `json:"id"`
-	Name                  string    `json:"name"`
-	Description           string    `json:"description"`
-	Category              string    `json:"category"`
-	Versions              []Version `json:"versions"`
-	InternalPort          int       `json:"internal_port"`
-	ConnectionVariable    string    `json:"connection_variable"`
-	VolumeTarget          string    `json:"-"`
-	MinimumMemoryBytes    int64     `json:"minimum_memory_bytes"`
-	StopTimeoutSeconds    int       `json:"-"`
-	PublicAccessAvailable bool      `json:"public_access_available"`
+	ID                 string    `json:"id"`
+	Name               string    `json:"name"`
+	Description        string    `json:"description"`
+	Category           string    `json:"category"`
+	Versions           []Version `json:"versions"`
+	InternalPort       int       `json:"internal_port"`
+	ConnectionVariable string    `json:"connection_variable"`
+	VolumeTarget       string    `json:"-"`
+	MinimumMemoryBytes int64     `json:"minimum_memory_bytes"`
+	StopTimeoutSeconds int       `json:"-"`
 }
 
 type ResourcePreset struct {

@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -27,7 +28,7 @@ import (
 func StartDatabaseGatewayOperationLoop(stopCtx context.Context, log *slog.Logger, cfg *config.Config, store *repository.Store, sealer *envcrypt.Sealer, dockerClient *mobyclient.Client, routeNotifier RouteNotifier) *sync.WaitGroup {
 	var wg sync.WaitGroup
 	ctx := stopCtx
-	if cfg == nil || !cfg.DatabaseGatewaysEnabled {
+	if cfg == nil {
 		return &wg
 	}
 	if sealer == nil {
@@ -104,6 +105,11 @@ func runDatabaseGatewayClaims(ctx context.Context, log *slog.Logger, cfg *config
 		}
 		if _, err := store.QueueDueDatabaseExternalCredentialRetirements(ctx, now, 50); err != nil && log != nil {
 			log.Warn("claim expired database external credential grace periods failed", "error", err)
+		}
+		// Usually the last "turn off" already closed it. This tries again after
+		// a failure or a restart in the middle.
+		if err := closeUnusedPostgreSQLGateway(ctx, cfg, store, dockerClient); err != nil && log != nil {
+			log.Warn("close unused database gateway failed", "error", safeDatabaseOperationError(err))
 		}
 		if err := reconcileDatabaseGatewayCertificate(ctx, cfg, store, now); err != nil {
 			if log != nil {
@@ -257,13 +263,23 @@ func processDatabaseGatewayOperation(ctx context.Context, log *slog.Logger, cfg 
 	}
 	switch operation.OperationType {
 	case "provision_gateway":
+		// The last database can be turned off while this job waits. Do not open
+		// the port again for nobody.
+		if open, err := store.CountActiveDatabaseGatewayConnections(ctx); err == nil && open == 0 {
+			if err := closeUnusedPostgreSQLGateway(ctx, cfg, store, client); err != nil {
+				fail("database_gateway_teardown_failed", err)
+				return
+			}
+			complete()
+			return
+		}
 		if err := ensurePostgreSQLGatewayDataPlane(ctx, log, cfg, store, sealer, client, routeNotifier, nil, nil); err != nil {
 			fail(FirstPublicCode(err), err)
 			return
 		}
 		complete()
 	case "teardown_gateway":
-		if err := teardownPostgreSQLGateway(ctx, store, client, operation.Engine); err != nil {
+		if err := teardownPostgreSQLGateway(ctx, cfg, store, client, operation.Engine); err != nil {
 			fail("database_gateway_teardown_failed", err)
 			return
 		}
@@ -312,6 +328,12 @@ func ensurePostgreSQLGatewayDataPlane(ctx context.Context, log *slog.Logger, cfg
 	}
 	if err := ValidatePgBouncerImage(endpoint.ImageRef, endpoint.ImageVersion); err != nil {
 		return ErrCode("database_gateway_image_unavailable", err)
+	}
+	// First, because it is the quickest to check and to fix.
+	if endpoint.DockerContainerID == "" {
+		if err := requireDatabaseGatewayAddressAvailable(net.JoinHostPort("", strconv.Itoa(endpoint.Port))); err != nil {
+			return ErrCode("database_gateway_port_occupied", err)
+		}
 	}
 	expectedIPv4, _, _ := dnsops.ResolveExpectedIPv4(ctx, cfg)
 	if expectedIPv4 == "" {
@@ -362,7 +384,7 @@ func ensurePostgreSQLGatewayDataPlane(ctx context.Context, log *slog.Logger, cfg
 	if err := adapter.Validate(ctx, generation); err != nil {
 		return ErrCode("database_gateway_config_validation_failed", err)
 	}
-	gatewayRoot := filepath.Join(cfg.DataDir, "database-gateways", "postgresql")
+	gatewayRoot := postgreSQLGatewayRoot(cfg)
 	if _, err := WriteInactiveDatabaseGatewayGeneration(gatewayRoot, generation, tlsMaterial.CertificatePEM, tlsMaterial.PrivateKeyPEM); err != nil {
 		return ErrCode("database_gateway_config_activation_failed", err)
 	}
@@ -394,10 +416,8 @@ func ensurePostgreSQLGatewayDataPlane(ctx context.Context, log *slog.Logger, cfg
 		if err := docker.PullImage(ctx, client, endpoint.ImageRef); err != nil {
 			return ErrCode("database_gateway_image_pull_failed", err)
 		}
-		if err := requireDatabaseGatewayPortAvailable(); err != nil {
-			return ErrCode("database_gateway_port_occupied", err)
-		}
-		containerID, err = docker.RunManagedDatabaseGateway(ctx, client, docker.ManagedDatabaseGatewayOptions{Engine: endpoint.Engine, ImageRef: endpoint.ImageRef, ContainerName: endpoint.ContainerName, IngressNetwork: endpoint.IngressNetworkName, ConfigDir: gatewayRoot, HostPort: endpoint.Port})
+		userID, groupID := databaseGatewayOwner()
+		containerID, err = docker.RunManagedDatabaseGateway(ctx, client, docker.ManagedDatabaseGatewayOptions{Engine: endpoint.Engine, ImageRef: endpoint.ImageRef, ContainerName: endpoint.ContainerName, IngressNetwork: endpoint.IngressNetworkName, ConfigDir: gatewayRoot, HostPort: endpoint.Port, UserID: userID, GroupID: groupID})
 		if err != nil {
 			return ErrCode("database_gateway_container_failed", err)
 		}
@@ -596,7 +616,7 @@ func processPostgreSQLExternalConnectionOperation(ctx context.Context, log *slog
 		endpoint, _ := store.GetDatabaseGatewayEndpoint(ctx, "postgresql")
 		runtime.GatewayContainerID = endpoint.DockerContainerID
 		adapter = NewPostgreSQLGatewayAdapter(runtime)
-		if err := adapter.Probe(ctx, GatewayProbeRequest{Hostname: endpoint.Hostname, Port: endpoint.Port, Alias: route.RouteAlias, Username: credential.RoleName, Password: password}); err != nil {
+		if err := adapter.Probe(ctx, GatewayProbeRequest{Hostname: endpoint.Hostname, Port: repository.DefaultGatewayPort, Alias: route.RouteAlias, Username: credential.RoleName, Password: password}); err != nil {
 			return ErrCode("database_gateway_probe_failed", err)
 		}
 		previousID := ""
@@ -675,7 +695,7 @@ func processPostgreSQLExternalConnectionOperation(ctx context.Context, log *slog
 		}
 		runtime.GatewayContainerID = endpoint.DockerContainerID
 		adapter = NewPostgreSQLGatewayAdapter(runtime)
-		if err := adapter.Probe(ctx, GatewayProbeRequest{Hostname: endpoint.Hostname, Port: endpoint.Port, Alias: route.RouteAlias, Username: currentCredential.RoleName, Password: string(password)}); err != nil {
+		if err := adapter.Probe(ctx, GatewayProbeRequest{Hostname: endpoint.Hostname, Port: repository.DefaultGatewayPort, Alias: route.RouteAlias, Username: currentCredential.RoleName, Password: string(password)}); err != nil {
 			return ErrCode("database_gateway_probe_failed", err)
 		}
 		return store.SetDatabaseExternalConnectionStatus(ctx, connection.ID, "active", "", "")
@@ -699,11 +719,20 @@ func processPostgreSQLExternalConnectionOperation(ctx context.Context, log *slog
 		if err := disablePostgreSQLRoles(ctx, runtime, instance, internalCredential, adminPassword, roles); err != nil {
 			return err
 		}
-		if err := ensurePostgreSQLGatewayDataPlane(ctx, log, cfg, store, sealer, client, routeNotifier, nil, nil); err != nil {
+		open, err := store.CountActiveDatabaseGatewayConnections(ctx)
+		if err != nil {
 			return err
 		}
-		if err := adapter.Terminate(ctx, GatewayTerminationRequest{RoleNames: roles}); err != nil {
-			return err
+		// The last one takes the whole gateway with it, below. It must not need
+		// a working name or certificate for that: their absence is often why a
+		// person turns this off.
+		if open > 1 {
+			if err := ensurePostgreSQLGatewayDataPlane(ctx, log, cfg, store, sealer, client, routeNotifier, nil, nil); err != nil {
+				return err
+			}
+			if err := adapter.Terminate(ctx, GatewayTerminationRequest{RoleNames: roles}); err != nil {
+				return err
+			}
 		}
 		for _, credential := range credentials {
 			if credential.State == "revoked" {
@@ -716,7 +745,10 @@ func processPostgreSQLExternalConnectionOperation(ctx context.Context, log *slog
 		if err := store.FinalizeDatabaseExternalConnectionRevocation(ctx, connection.ID); err != nil {
 			return err
 		}
-		return cleanupUnusedPostgreSQLGatewayRoute(ctx, store, client, route)
+		if err := cleanupUnusedPostgreSQLGatewayRoute(ctx, store, client, route); err != nil {
+			return err
+		}
+		return closeUnusedPostgreSQLGateway(ctx, cfg, store, client)
 	case "retire_credential":
 		credential, err := store.GetDatabaseExternalCredentialSealed(ctx, operation.CredentialID)
 		if err != nil {
@@ -879,12 +911,19 @@ func revokePostgreSQLGatewayRouteForDeletion(ctx context.Context, log *slog.Logg
 			return err
 		}
 	}
-	if endpointErr == nil {
+	open, err := store.CountActiveDatabaseGatewayConnections(ctx)
+	if err != nil {
+		return err
+	}
+	if endpointErr == nil && open > 0 {
 		if err := ensurePostgreSQLGatewayDataPlane(ctx, log, cfg, store, sealer, client, routeNotifier, nil, nil); err != nil && log != nil {
 			log.Warn("gateway config reconciliation deferred after fail-closed database deletion revocation", "instance_id", instance.ID, "error", err)
 		}
 	}
-	return cleanupUnusedPostgreSQLGatewayRoute(ctx, store, client, route)
+	if err := cleanupUnusedPostgreSQLGatewayRoute(ctx, store, client, route); err != nil {
+		return err
+	}
+	return closeUnusedPostgreSQLGateway(ctx, cfg, store, client)
 }
 
 func pausePostgreSQLGatewayRoute(ctx context.Context, log *slog.Logger, cfg *config.Config, store *repository.Store, sealer *envcrypt.Sealer, client *mobyclient.Client, instance repository.DatabaseInstance, routeNotifier RouteNotifier) error {
@@ -973,7 +1012,16 @@ func resumePostgreSQLGatewayRoute(ctx context.Context, log *slog.Logger, cfg *co
 	return nil
 }
 
-func teardownPostgreSQLGateway(ctx context.Context, store *repository.Store, client *mobyclient.Client, engine string) error {
+// closeUnusedPostgreSQLGateway closes the public port when no database is open.
+func closeUnusedPostgreSQLGateway(ctx context.Context, cfg *config.Config, store *repository.Store, client *mobyclient.Client) error {
+	unused, err := store.BeginUnusedDatabaseGatewayTeardown(ctx, "postgresql")
+	if err != nil || !unused {
+		return err
+	}
+	return teardownPostgreSQLGateway(ctx, cfg, store, client, "postgresql")
+}
+
+func teardownPostgreSQLGateway(ctx context.Context, cfg *config.Config, store *repository.Store, client *mobyclient.Client, engine string) error {
 	endpoint, err := store.GetDatabaseGatewayEndpoint(ctx, engine)
 	if err != nil {
 		return err
@@ -986,11 +1034,16 @@ func teardownPostgreSQLGateway(ctx context.Context, store *repository.Store, cli
 	if _, err := docker.RemoveDatabaseGatewayIngressNetworkIfEmpty(ctx, client, endpoint.IngressNetworkName, engine); err != nil {
 		return err
 	}
+	// The next gateway counts its generations from one again, so old ones would
+	// be in its way. They also hold a private key that nothing needs any more.
+	if err := os.RemoveAll(postgreSQLGatewayRoot(cfg)); err != nil {
+		return err
+	}
 	return store.ClearDatabaseGatewayEndpointRuntime(ctx, engine)
 }
 
-func requireDatabaseGatewayPortAvailable() error {
-	return requireDatabaseGatewayAddressAvailable(":5432")
+func postgreSQLGatewayRoot(cfg *config.Config) string {
+	return filepath.Join(cfg.DataDir, "database-gateways", "postgresql")
 }
 
 func requireDatabaseGatewayAddressAvailable(address string) error {

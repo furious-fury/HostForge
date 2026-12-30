@@ -254,22 +254,25 @@ func GatewayPoolBudget(preset string, memoryBytes int64) (route, credential int)
 	}
 }
 
-func (s *Store) EnsureDatabaseGatewayEndpoint(ctx context.Context, engine, hostname, imageRef, imageVersion string) (DatabaseGatewayEndpoint, error) {
-	return s.ensureDatabaseGatewayEndpoint(ctx, engine, hostname, imageRef, imageVersion, "")
+// EnsureDatabaseGatewayEndpoint records where the gateway of an engine will
+// listen. The gateway serves every open database, so its address and port are
+// fixed while one of them is open.
+func (s *Store) EnsureDatabaseGatewayEndpoint(ctx context.Context, engine, hostname string, port int, imageRef, imageVersion string) (DatabaseGatewayEndpoint, error) {
+	return s.ensureDatabaseGatewayEndpoint(ctx, engine, hostname, port, imageRef, imageVersion, "")
 }
 
 // EnsureDatabaseGatewayEndpointForPlatformDomain atomically rejects a stale
 // endpoint request if the platform domain changed after endpoint discovery.
 // This closes the race between the API's onboarding read and endpoint write.
-func (s *Store) EnsureDatabaseGatewayEndpointForPlatformDomain(ctx context.Context, engine, hostname, imageRef, imageVersion, platformDomain string) (DatabaseGatewayEndpoint, error) {
+func (s *Store) EnsureDatabaseGatewayEndpointForPlatformDomain(ctx context.Context, engine, hostname string, port int, imageRef, imageVersion, platformDomain string) (DatabaseGatewayEndpoint, error) {
 	platformDomain = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(platformDomain), "."))
 	if platformDomain == "" {
 		return DatabaseGatewayEndpoint{}, fmt.Errorf("platform domain required")
 	}
-	return s.ensureDatabaseGatewayEndpoint(ctx, engine, hostname, imageRef, imageVersion, platformDomain)
+	return s.ensureDatabaseGatewayEndpoint(ctx, engine, hostname, port, imageRef, imageVersion, platformDomain)
 }
 
-func (s *Store) ensureDatabaseGatewayEndpoint(ctx context.Context, engine, hostname, imageRef, imageVersion, expectedPlatformDomain string) (DatabaseGatewayEndpoint, error) {
+func (s *Store) ensureDatabaseGatewayEndpoint(ctx context.Context, engine, hostname string, port int, imageRef, imageVersion, expectedPlatformDomain string) (DatabaseGatewayEndpoint, error) {
 	engine = strings.ToLower(strings.TrimSpace(engine))
 	hostname = strings.ToLower(strings.TrimSuffix(strings.TrimSpace(hostname), "."))
 	if !validDatabaseEngine(engine) || hostname == "" {
@@ -286,9 +289,9 @@ func (s *Store) ensureDatabaseGatewayEndpoint(ctx context.Context, engine, hostn
 				desired_status,observed_status,created_at,updated_at
 			) VALUES(?,?,?,?,?,?,?,'absent','absent',?,?)
 			ON CONFLICT(engine) DO UPDATE SET
-				hostname=excluded.hostname,image_ref=excluded.image_ref,image_version=excluded.image_version,updated_at=excluded.updated_at
+				hostname=excluded.hostname,port=excluded.port,image_ref=excluded.image_ref,image_version=excluded.image_version,updated_at=excluded.updated_at
 			WHERE database_gateway_endpoints.desired_status='absent'`,
-			engine, hostname, DefaultGatewayPort, strings.TrimSpace(imageRef), strings.TrimSpace(imageVersion),
+			engine, hostname, port, strings.TrimSpace(imageRef), strings.TrimSpace(imageVersion),
 			containerName, ingressNetwork, now, now)
 	} else {
 		_, err = s.db.ExecContext(ctx, `
@@ -299,9 +302,9 @@ func (s *Store) ensureDatabaseGatewayEndpoint(ctx context.Context, engine, hostn
 			SELECT ?,?,?,?,?,?,?,'absent','absent',?,?
 			FROM onboarding_state WHERE id=1 AND platform_domain=?
 			ON CONFLICT(engine) DO UPDATE SET
-				hostname=excluded.hostname,image_ref=excluded.image_ref,image_version=excluded.image_version,updated_at=excluded.updated_at
+				hostname=excluded.hostname,port=excluded.port,image_ref=excluded.image_ref,image_version=excluded.image_version,updated_at=excluded.updated_at
 			WHERE database_gateway_endpoints.desired_status='absent'`,
-			engine, hostname, DefaultGatewayPort, strings.TrimSpace(imageRef), strings.TrimSpace(imageVersion),
+			engine, hostname, port, strings.TrimSpace(imageRef), strings.TrimSpace(imageVersion),
 			containerName, ingressNetwork, now, now, expectedPlatformDomain)
 	}
 	if err != nil {
@@ -402,6 +405,23 @@ func (s *Store) QueueDatabaseGatewayTeardown(ctx context.Context, engine, actor 
 		}
 		return nil
 	})
+}
+
+// BeginUnusedDatabaseGatewayTeardown reserves the teardown of a gateway that no
+// database uses any more. It reports false when one still does, or when there
+// is no gateway. A new connection is refused until the teardown ends.
+func (s *Store) BeginUnusedDatabaseGatewayTeardown(ctx context.Context, engine string) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `
+		UPDATE database_gateway_endpoints SET desired_status='deleting',observed_status='deleting',updated_at=?
+		WHERE engine=? AND desired_status<>'absent' AND NOT EXISTS(
+			SELECT 1 FROM database_external_connections c JOIN database_gateway_routes r ON r.id=c.route_id
+			WHERE r.engine=database_gateway_endpoints.engine AND c.status<>'revoked')`,
+		time.Now().UTC().Format(time.RFC3339Nano), strings.ToLower(strings.TrimSpace(engine)))
+	if err != nil {
+		return false, err
+	}
+	changed, err := result.RowsAffected()
+	return changed == 1, err
 }
 
 func (s *Store) CreateDatabaseExternalConnection(ctx context.Context, instanceID string, in CreateExternalConnectionInput) (DatabaseExternalConnection, DatabaseGatewayOperation, error) {

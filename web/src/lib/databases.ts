@@ -11,11 +11,6 @@ export function engineName(engine = "") {
   return engineNames[engine as Engine] ?? (engine || "Database")
 }
 
-/** Where the browser keeps the public address of a new database until you have seen it. */
-export function initialAccessKey(serviceID: string) {
-  return `hostforge:initial-database-credentials:${serviceID}`
-}
-
 /** The private URL without its password. The server builds the real one. */
 export function hiddenURL(engine: string, user: string, host: string, name = "") {
   const scheme = { mariadb: "mysql", valkey: "redis" }[engine] ?? engine

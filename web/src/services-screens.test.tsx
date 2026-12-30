@@ -67,10 +67,9 @@ function mockDatabaseCatalog() {
     engines: [{
       id: "postgresql", name: "PostgreSQL", description: "Relational database", category: "Relational",
       versions: [{ version: "18", default: true, provisioning_available: true }], internal_port: 5432,
-      connection_variable: "DATABASE_URL", minimum_memory_bytes: 512 * 1024 * 1024, public_access_available: false,
+      connection_variable: "DATABASE_URL", minimum_memory_bytes: 512 * 1024 * 1024,
     }],
     resource_presets: [{ id: "development", name: "Development", description: "Low traffic", cpu_limit_millis: 500, memory_limit_bytes: 512 * 1024 * 1024 }],
-    networking: { scope: "hostforge_environment", public_access_available: false },
   })
   vi.spyOn(api, "backupDestinations").mockResolvedValue({ destinations: [] })
 }
@@ -92,7 +91,6 @@ describe("add a database", () => {
         internal_port: 5432,
         connection_variable: "DATABASE_URL",
         minimum_memory_bytes: 512 * 1024 * 1024,
-        public_access_available: false,
       }],
       resource_presets: [{
         id: "development",
@@ -118,7 +116,6 @@ describe("add a database", () => {
         memory_reserve_bytes: 1024 ** 3,
         memory_available_bytes: 3 * 1024 ** 3,
       },
-      networking: { scope: "hostforge_environment", public_access_available: false },
     })
 
     renderScreen()

@@ -278,9 +278,6 @@ HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock
 HOSTFORGE_RAILPACK_ARTIFACTS_DIR=/var/lib/hostforge/railpack
 HOSTFORGE_RAILPACK_MIN_FREE_DISK_BYTES=10737418240
 HOSTFORGE_DEPLOY_CONCURRENCY=2
-# Database gateways remain disabled for the first staging rollout. Configure a
-# digest-pinned PgBouncer >=1.25.2 image before enabling this flag.
-HOSTFORGE_DATABASE_GATEWAYS_ENABLED=false
 HOSTFORGE_DATABASE_GATEWAY_OPERATION_CONCURRENCY=1
 EOF
 fi

@@ -10,7 +10,7 @@ func TestRollbackDatabaseExternalCredentialRotationRestoresWorkingGeneration(t *
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstance(t, store)
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, CreateExternalConnectionInput{
@@ -63,7 +63,7 @@ func TestTouchDatabaseExternalCredentialUsageUpdatesCredentialAndConnection(t *t
 	store := newTestStore(t)
 	ctx := context.Background()
 	instance := createGatewayTestInstance(t, store)
-	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2"); err != nil {
+	if _, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2"); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, CreateExternalConnectionInput{

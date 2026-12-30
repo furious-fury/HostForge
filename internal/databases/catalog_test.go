@@ -28,9 +28,6 @@ func TestCatalogContainsSupportedInitialEngines(t *testing.T) {
 		if defaults != 1 {
 			t.Fatalf("engine %s has %d defaults", engine.ID, defaults)
 		}
-		if engine.PublicAccessAvailable {
-			t.Fatalf("public database access must remain disabled for %s", engine.ID)
-		}
 	}
 	for engine, present := range expected {
 		if !present {

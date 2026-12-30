@@ -98,7 +98,6 @@ export type DatabaseEngineDTO = {
   internal_port: number
   connection_variable: string
   minimum_memory_bytes: number
-  public_access_available: boolean
 }
 
 export type DatabaseResourcePresetDTO = {
@@ -216,13 +215,6 @@ export type DatabaseExternalConnectionDTO = {
   updated_at: string
 }
 
-export type InitialDatabaseExternalConnectionDTO = {
-  environment_id: string
-  environment_name: string
-  connection: DatabaseExternalConnectionDTO
-  operation: DatabaseGatewayOperationDTO
-}
-
 export type DatabaseGatewayOperationDTO = {
   id: string
   engine: string
@@ -242,7 +234,6 @@ export type DatabaseGatewayOperationDTO = {
 }
 
 export type DatabaseExternalAccessDTO = {
-  feature_enabled: boolean
   adapter_available: boolean
   engine: string
   client_ip?: string
@@ -692,7 +683,6 @@ export const api = {
         memory_reserve_bytes: number
         memory_available_bytes: number
       }
-      networking: { scope: "hostforge_environment"; public_access_available: boolean }
     }>("/api/database-engines", { signal }),
   createDatabaseService: (
     applicationID: string,
@@ -715,24 +705,18 @@ export const api = {
     instances: DatabaseInstanceDTO[]
     bindings: Array<{ id: string; database_instance_id: string; environment_id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean }>
     operations: DatabaseOperationDTO[]
-    initial_external_connections?: InitialDatabaseExternalConnectionDTO[]
-    initial_external_connection_errors?: Array<{ environment_id: string; environment_name?: string; error: string }>
   }>(`/api/applications/${encodeURIComponent(applicationID)}/database-services`, { method: "POST", body: JSON.stringify(input) }),
   databaseOperation: (operationID: string, signal?: AbortSignal) =>
     apiRequest<{ operation: DatabaseOperationDTO }>(`/api/database-operations/${encodeURIComponent(operationID)}`, { signal }),
   databasePrivateURL: (instanceID: string) =>
     apiRequest<{ url: string }>(`/api/database-instances/${encodeURIComponent(instanceID)}/credentials`, { method: "POST", cache: "no-store" }),
   databaseGateway: (engine: string, signal?: AbortSignal) =>
-    apiRequest<{ engine: string; feature_enabled: boolean; adapter_available: boolean; gateway?: DatabaseGatewayEndpointDTO; reserved_hostname?: string; unavailable_reason?: string; expected_ipv4?: string; expected_ipv6?: string }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { signal }),
-  provisionDatabaseGateway: (engine: string) =>
-    apiRequest<{ status: "queued"; operation: DatabaseGatewayOperationDTO }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { method: "POST" }),
-  teardownDatabaseGateway: (engine: string, confirmation: string) =>
-    apiRequest<{ status: "queued"; operation: DatabaseGatewayOperationDTO }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { method: "DELETE", body: JSON.stringify({ confirmation }) }),
+    apiRequest<{ engine: string; adapter_available: boolean; gateway?: DatabaseGatewayEndpointDTO; reserved_hostname?: string; unavailable_reason?: string; expected_ipv4?: string; expected_ipv6?: string }>(`/api/database-gateways/${encodeURIComponent(engine)}`, { signal }),
   databaseGatewayOperation: (operationID: string, signal?: AbortSignal) =>
     apiRequest<{ operation: DatabaseGatewayOperationDTO }>(`/api/database-gateway-operations/${encodeURIComponent(operationID)}`, { signal }),
   databaseExternalAccess: (instanceID: string, signal?: AbortSignal) =>
     apiRequest<DatabaseExternalAccessDTO>(`/api/database-instances/${encodeURIComponent(instanceID)}/external-access`, { signal }),
-  createDatabaseExternalConnection: (instanceID: string, input: { name: string; profile: DatabaseExternalConnectionDTO["permission_profile"]; cidrs: string[]; expires_at?: string; confirm_open_access: boolean }) =>
+  createDatabaseExternalConnection: (instanceID: string, input: { name: string; profile: DatabaseExternalConnectionDTO["permission_profile"]; cidrs: string[]; port?: number; expires_at?: string; confirm_open_access: boolean }) =>
     apiRequest<{ status: "queued"; connection: DatabaseExternalConnectionDTO; operation: DatabaseGatewayOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/external-connections`, { method: "POST", body: JSON.stringify(input) }),
   updateDatabaseExternalConnection: (connectionID: string, input: { name: string; profile: DatabaseExternalConnectionDTO["permission_profile"]; cidrs: string[]; expires_at?: string; confirm_open_access: boolean }) =>
     apiRequest<{ status: "queued"; connection: DatabaseExternalConnectionDTO; operation: DatabaseGatewayOperationDTO }>(`/api/database-external-connections/${encodeURIComponent(connectionID)}`, { method: "PATCH", body: JSON.stringify(input) }),

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/config"
 	"github.com/furious-fury/HostForge/internal/dnsops"
 	"github.com/furious-fury/HostForge/internal/repository"
 	platformservices "github.com/furious-fury/HostForge/internal/services"
@@ -28,9 +30,9 @@ func (s *server) handleDatabaseGateways(w http.ResponseWriter, r *http.Request) 
 		} else {
 			response["gateway"] = nil
 		}
-		if state, err := s.store.GetOnboardingState(r.Context()); err == nil && strings.TrimSpace(state.PlatformDomain) != "" && adapterAvailable {
+		if base, _, err := s.databaseGatewayBaseDomain(r.Context()); err == nil && base != "" && adapterAvailable {
 			adapter, _ := registry.Get(engine)
-			if endpoint, endpointErr := adapter.Endpoint(r.Context(), platformservices.GatewayEndpointRequest{PlatformDomain: state.PlatformDomain}); endpointErr == nil {
+			if endpoint, endpointErr := adapter.Endpoint(r.Context(), platformservices.GatewayEndpointRequest{PlatformDomain: base}); endpointErr == nil {
 				response["reserved_hostname"] = endpoint.Hostname
 			}
 		}
@@ -47,27 +49,11 @@ func (s *server) handleDatabaseGateways(w http.ResponseWriter, r *http.Request) 
 	// transition window so rollback cannot be defeated by a newly queued grant.
 	s.databaseGatewayDomainMu.RLock()
 	defer s.databaseGatewayDomainMu.RUnlock()
-	if !s.cfg.DatabaseGatewaysEnabled {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "error", "error": "database_gateways_disabled"})
-		return
-	}
 	if !adapterAvailable {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "external_access_engine_unsupported"})
 		return
 	}
 	switch r.Method {
-	case http.MethodPost:
-		endpoint, err := s.ensurePostgreSQLGatewayEndpoint(r)
-		if err != nil {
-			writeDatabaseGatewayError(w, err)
-			return
-		}
-		operation, err := s.store.QueueDatabaseGatewayProvision(r.Context(), endpoint.Engine, "operator")
-		if err != nil {
-			writeDatabaseGatewayError(w, err)
-			return
-		}
-		writeJSON(w, http.StatusAccepted, map[string]any{"status": "queued", "operation": operation})
 	case http.MethodDelete:
 		var request struct {
 			Confirmation string `json:"confirmation"`
@@ -91,28 +77,62 @@ func (s *server) handleDatabaseGateways(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-func (s *server) ensurePostgreSQLGatewayEndpoint(r *http.Request) (repository.DatabaseGatewayEndpoint, error) {
+// databaseGatewayBaseDomain is the domain the gateway's name goes under: the
+// platform domain, or the free sslip.io one that apps also get without it.
+func (s *server) databaseGatewayBaseDomain(ctx context.Context) (base string, registered bool, err error) {
+	state, err := s.store.GetOnboardingState(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	if domain := strings.TrimSpace(state.PlatformDomain); domain != "" {
+		return domain, true, nil
+	}
+	ip, _, _ := dnsops.ResolveExpectedIPv4(ctx, s.cfg)
+	return config.SslipDomainFor(ip), false, nil
+}
+
+// validateDatabaseGatewayPort keeps the public port away from system ports and
+// from the ports that HostForge gives to apps.
+func (s *server) validateDatabaseGatewayPort(port int) error {
+	if port < 1024 || port > 65535 || (port >= s.cfg.PortStart && port <= s.cfg.PortEnd) {
+		return platformservices.ErrCode("invalid_database_gateway_port", errors.New("port is reserved or out of range"))
+	}
+	return nil
+}
+
+func (s *server) ensurePostgreSQLGatewayEndpoint(r *http.Request, port int) (repository.DatabaseGatewayEndpoint, error) {
 	if err := platformservices.ValidatePgBouncerImage(s.cfg.PostgreSQLGatewayImage, s.cfg.PostgreSQLGatewayVersion); err != nil {
 		return repository.DatabaseGatewayEndpoint{}, platformservices.ErrCode("database_gateway_image_unavailable", err)
 	}
-	state, err := s.store.GetOnboardingState(r.Context())
-	if err != nil || strings.TrimSpace(state.PlatformDomain) == "" {
-		return repository.DatabaseGatewayEndpoint{}, platformservices.ErrCode("database_gateway_platform_domain_required", errors.New("platform domain is required"))
+	if err := s.validateDatabaseGatewayPort(port); err != nil {
+		return repository.DatabaseGatewayEndpoint{}, err
+	}
+	base, registered, err := s.databaseGatewayBaseDomain(r.Context())
+	if err != nil {
+		return repository.DatabaseGatewayEndpoint{}, err
 	}
 	adapter, err := platformservices.NewDatabaseGatewayAdapterRegistry().Get("postgresql")
 	if err != nil {
 		return repository.DatabaseGatewayEndpoint{}, err
 	}
-	endpointSpec, err := adapter.Endpoint(r.Context(), platformservices.GatewayEndpointRequest{PlatformDomain: state.PlatformDomain})
+	endpointSpec, err := adapter.Endpoint(r.Context(), platformservices.GatewayEndpointRequest{PlatformDomain: base})
 	if err != nil {
 		return repository.DatabaseGatewayEndpoint{}, err
 	}
-	endpoint, err := s.store.EnsureDatabaseGatewayEndpointForPlatformDomain(r.Context(), endpointSpec.Engine, endpointSpec.Hostname, s.cfg.PostgreSQLGatewayImage, s.cfg.PostgreSQLGatewayVersion, state.PlatformDomain)
+	var endpoint repository.DatabaseGatewayEndpoint
+	if registered {
+		endpoint, err = s.store.EnsureDatabaseGatewayEndpointForPlatformDomain(r.Context(), endpointSpec.Engine, endpointSpec.Hostname, port, s.cfg.PostgreSQLGatewayImage, s.cfg.PostgreSQLGatewayVersion, base)
+	} else {
+		endpoint, err = s.store.EnsureDatabaseGatewayEndpoint(r.Context(), endpointSpec.Engine, endpointSpec.Hostname, port, s.cfg.PostgreSQLGatewayImage, s.cfg.PostgreSQLGatewayVersion)
+	}
 	if errors.Is(err, repository.ErrPlatformDomainChanged) {
 		return repository.DatabaseGatewayEndpoint{}, platformservices.ErrCode("database_gateway_platform_domain_changed", err)
 	}
 	if err != nil {
 		return repository.DatabaseGatewayEndpoint{}, err
+	}
+	if endpoint.Port != port {
+		return repository.DatabaseGatewayEndpoint{}, platformservices.ErrCode("database_gateway_port_fixed", errors.New("other open databases use another port"))
 	}
 	return endpoint, nil
 }
@@ -165,10 +185,6 @@ func (s *server) handleDatabaseInstanceExternalAccess(w http.ResponseWriter, r *
 func (s *server) handleDatabaseInstanceExternalConnections(w http.ResponseWriter, r *http.Request, instanceID string) {
 	s.databaseGatewayDomainMu.RLock()
 	defer s.databaseGatewayDomainMu.RUnlock()
-	if !s.cfg.DatabaseGatewaysEnabled {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "error", "error": "database_gateways_disabled"})
-		return
-	}
 	instance, err := s.store.GetDatabaseInstance(r.Context(), instanceID)
 	if err != nil {
 		writeDatabaseGatewayError(w, err)
@@ -183,11 +199,8 @@ func (s *server) handleDatabaseInstanceExternalConnections(w http.ResponseWriter
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "external_access_engine_unsupported"})
 		return
 	}
-	if _, err := s.ensurePostgreSQLGatewayEndpoint(r); err != nil {
-		writeDatabaseGatewayError(w, err)
-		return
-	}
 	var request struct {
+		Port              int      `json:"port"`
 		Name              string   `json:"name"`
 		Profile           string   `json:"profile"`
 		CIDRs             []string `json:"cidrs"`
@@ -206,6 +219,16 @@ func (s *server) handleDatabaseInstanceExternalConnections(w http.ResponseWriter
 			return
 		}
 	}
+	if request.Port == 0 {
+		request.Port = repository.DefaultGatewayPort
+		if endpoint, err := s.store.GetDatabaseGatewayEndpoint(r.Context(), databaseService.Engine); err == nil && endpoint.DesiredStatus != "absent" {
+			request.Port = endpoint.Port
+		}
+	}
+	if _, err := s.ensurePostgreSQLGatewayEndpoint(r, request.Port); err != nil {
+		writeDatabaseGatewayError(w, err)
+		return
+	}
 	connection, operation, err := s.store.CreateDatabaseExternalConnection(r.Context(), instanceID, repository.CreateExternalConnectionInput{Name: request.Name, PermissionProfile: request.Profile, CIDRs: request.CIDRs, ExpiresAt: expiresAt, ConfirmOpenAccess: request.ConfirmOpenAccess, Actor: "operator"})
 	if err != nil {
 		writeDatabaseGatewayError(w, err)
@@ -219,10 +242,6 @@ func (s *server) handleDatabaseExternalConnections(w http.ResponseWriter, r *htt
 	parts := strings.Split(strings.Trim(strings.TrimPrefix(r.URL.Path, "/api/database-external-connections/"), "/"), "/")
 	if len(parts) < 1 || len(parts) > 2 || parts[0] == "" {
 		writeJSON(w, http.StatusNotFound, map[string]string{"status": "error", "error": "route_not_found"})
-		return
-	}
-	if !s.cfg.DatabaseGatewaysEnabled {
-		writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "error", "error": "database_gateways_disabled"})
 		return
 	}
 	s.databaseGatewayDomainMu.RLock()
@@ -394,6 +413,9 @@ func writeDatabaseGatewayError(w http.ResponseWriter, err error) {
 		if public := platformservices.FirstPublicCode(err); public != "internal_error" {
 			code = public
 			status = http.StatusConflict
+			if code == "invalid_database_gateway_port" {
+				status = http.StatusUnprocessableEntity
+			}
 		}
 	}
 	writeJSON(w, status, map[string]string{"status": "error", "error": code})

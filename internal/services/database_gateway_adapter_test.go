@@ -194,6 +194,24 @@ func TestWriteDatabaseGatewayGenerationUsesPrivateAtomicGenerations(t *testing.T
 	}
 }
 
+func TestDatabaseGatewayGenerationReplacesOneThatNeverStarted(t *testing.T) {
+	adapter := NewPostgreSQLGatewayAdapter(nil)
+	generation, err := adapter.Render(context.Background(), GatewayRenderRequest{Hostname: "postgres.example.test", Generation: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	for _, certificate := range []string{"old", "new"} {
+		path, err := WriteInactiveDatabaseGatewayGeneration(root, generation, []byte(certificate), []byte("private-key"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := os.ReadFile(filepath.Join(path, "server.crt")); string(got) != certificate {
+			t.Fatalf("certificate=%q, want %q", got, certificate)
+		}
+	}
+}
+
 func TestDatabaseGatewayGenerationCanRollbackAfterFailedReload(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("production activation uses an atomic Unix symlink")

@@ -3,7 +3,6 @@ import { type FormEvent, useState } from "react"
 import { Link } from "react-router-dom"
 
 import { api, type DatabaseExternalConnectionDTO, queryKeys } from "@/api"
-import { Alert } from "@/components/alert"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
@@ -12,8 +11,7 @@ import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { accessError, isChanging, isOpen, isOpenToAll, openPhrase, readAddresses, shortAddress } from "@/lib/database-access"
+import { accessError, everyone, isChanging, isOpen, isOpenToAll, readAddresses, shortAddress } from "@/lib/database-access"
 import { knownTime } from "@/lib/format"
 import { SecretURL } from "@/secret-url"
 import { useToast } from "@/toast-provider"
@@ -25,39 +23,31 @@ export function OutsideAccess({ instanceID, running }: { instanceID: string; run
   // The address shows by itself after you turn it on here.
   const [opened, setOpened] = useState<string>()
   const queryKey = queryKeys.databaseExternalAccess(instanceID)
-  const refresh = () => queryClient.invalidateQueries({ queryKey })
+  const refresh = () => Promise.all([queryClient.invalidateQueries({ queryKey }), queryClient.invalidateQueries({ queryKey: queryKeys.databaseGateway("postgresql") })])
   const gateway = useQuery({ queryKey: queryKeys.databaseGateway("postgresql"), queryFn: ({ signal }) => api.databaseGateway("postgresql", signal), staleTime: 60_000 })
   const access = useQuery({
     queryKey,
     queryFn: ({ signal }) => api.databaseExternalAccess(instanceID, signal),
-    enabled: gateway.data?.feature_enabled === true,
     refetchInterval: ({ state }) => state.data?.external_access.connections.some(isChanging) ? 2_000 : 30_000,
   })
 
   if (!gateway.data) return <Tray title="Outside access">{gateway.isError ? <LoadError what="the outside access" onRetry={() => void gateway.refetch()} /> : <LoadingRows label="Loading the outside access" rows={1} />}</Tray>
-  const { feature_enabled: enabled, reserved_hostname: hostname, expected_ipv4: ipv4 } = gateway.data
-  if (!enabled) {
-    return (
-      <Tray title="Outside access" aside={<Status tone="off">Off</Status>}>
-        <p className="p-3.5 text-body text-muted-foreground">Only your apps can connect. To open databases to other places, set <span className="font-mono text-small wrap-anywhere text-foreground">HOSTFORGE_DATABASE_GATEWAYS_ENABLED=true</span> on the server and restart HostForge.</p>
-      </Tray>
-    )
-  }
+  const { reserved_hostname: hostname, expected_ipv4: ipv4, gateway: shared } = gateway.data
   if (!access.data) return <Tray title="Outside access">{access.isError ? <LoadError what="the outside access" onRetry={() => void access.refetch()} /> : <LoadingRows label="Loading the outside access" rows={1} />}</Tray>
 
   const connections = access.data.external_access.connections.filter(({ status }) => status !== "revoked")
   if (connections.length) {
     return connections.map((connection) => (
-      <Connection key={connection.id} connection={connection} showAtOnce={connection.id === opened} dns={hostname && ipv4 ? `${hostname} must point to ${ipv4} in your DNS.` : undefined} mine={access.data.client_ip} onChange={refresh} />
+      <Connection key={connection.id} connection={connection} showAtOnce={connection.id === opened} dns={hostname && ipv4 && !hostname.endsWith(".sslip.io") ? `${hostname} must point to ${ipv4} in your DNS.` : undefined} mine={access.data.client_ip} onChange={refresh} />
     ))
   }
   return (
     <Tray title="Outside access" aside={<Status tone="off">Off</Status>}>
       {asking
-        ? <AddressForm instanceID={instanceID} mine={access.data.client_ip} onSaved={async (id) => { setOpened(id); await refresh(); setAsking(false) }} onClose={() => setAsking(false)} />
+        ? <AddressForm instanceID={instanceID} mine={access.data.client_ip} sharedPort={shared && shared.desired_status !== "absent" ? shared.port : undefined} onSaved={async (id) => { setOpened(id); await refresh(); setAsking(false) }} onClose={() => setAsking(false)} />
         : (
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 text-body">
-            <p className="max-w-prose min-w-0 flex-1 basis-64">{hostname ? "Only your apps can connect. Turn it on to get a URL for a tool on your computer or an app somewhere else." : "Only your apps can connect. Outside access needs your own domain for HostForge first."}</p>
+            <p className="max-w-prose min-w-0 flex-1 basis-64">{hostname ? "Only your apps can connect. Turn it on to get a URL for a tool on your computer or an app somewhere else." : "Only your apps can connect. HostForge does not know the public address of this server. Set a domain first."}</p>
             {hostname ? <Button variant="outline" disabled={!running} onClick={() => setAsking(true)}>Turn on</Button> : <Button asChild variant="outline"><Link to="/settings">Set a domain</Link></Button>}
           </div>
         )}
@@ -92,7 +82,7 @@ function Connection({ connection, showAtOnce, dns, mine, onChange }: ConnectionP
             {open && <SecretURL label="External URL" hidden="••••••••••••••••" id={`${id}/${connection.current_generation}`} load={() => api.revealDatabaseExternalCredentials(id)} explain={(error) => accessError(error.message)} showAtOnce={showAtOnce} />}
             <Facts
               items={[
-                { label: "Can connect", mono: true, value: isOpenToAll(cidrs) ? <Status tone="warning">The whole internet</Status> : cidrs.map(shortAddress).join(", ") },
+                { label: "Can connect", mono: !isOpenToAll(cidrs), value: isOpenToAll(cidrs) ? "Everyone with the URL" : cidrs.map(shortAddress).join(", ") },
                 { label: "Last used", value: knownTime(connection.last_used_at) ? new Date(connection.last_used_at!).toLocaleString() : "Not yet" },
                 ...(ends ? [{ label: "Ends", value: new Date(ends).toLocaleString() }] : []),
               ]}
@@ -111,35 +101,36 @@ function Connection({ connection, showAtOnce, dns, mine, onChange }: ConnectionP
   )
 }
 
-type AddressFormProps = { mine?: string; onSaved: (connectionID: string) => Promise<void>; onClose: () => void } & ({ instanceID: string; connection?: undefined } | { connection: DatabaseExternalConnectionDTO; instanceID?: undefined })
+type AddressFormProps = { mine?: string; onSaved: (connectionID: string) => Promise<void>; onClose: () => void } & ({ instanceID: string; connection?: undefined; sharedPort?: number } | { connection: DatabaseExternalConnectionDTO; instanceID?: undefined; sharedPort?: undefined })
 
-function AddressForm({ connection, instanceID, mine, onSaved, onClose }: AddressFormProps) {
-  const [text, setText] = useState(() => (connection?.cidrs ?? (mine ? [mine] : [])).map(shortAddress).join("\n"))
-  const [typed, setTyped] = useState("")
-  const addresses = readAddresses(text)
+function AddressForm({ connection, instanceID, mine, sharedPort, onSaved, onClose }: AddressFormProps) {
+  const [text, setText] = useState(() => connection && !isOpenToAll(connection.cidrs) ? connection.cidrs.map(shortAddress).join(", ") : "")
+  const [port, setPort] = useState(String(sharedPort ?? 5432))
+  const listed = readAddresses(text)
+  const addresses = listed.length ? listed : everyone
   const openToAll = isOpenToAll(addresses)
+  const badPort = !connection && !(Number(port) >= 1024 && Number(port) <= 65535)
   const save = useMutation({
     mutationFn: () => connection
       ? api.updateDatabaseExternalConnection(connection.id, { name: connection.name, profile: connection.permission_profile, cidrs: addresses, confirm_open_access: openToAll })
       // The same rights as your apps, so tools that change tables work too.
-      : api.createDatabaseExternalConnection(instanceID, { name: "Outside access", profile: "migration", cidrs: addresses, confirm_open_access: openToAll }),
+      : api.createDatabaseExternalConnection(instanceID, { name: "Outside access", profile: "migration", cidrs: addresses, port: Number(port), confirm_open_access: openToAll }),
     onSuccess: ({ connection: saved }) => onSaved(saved.id),
   })
   return (
     <form onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate() }}>
-      <div className="flex flex-col gap-3 p-3.5 md:max-w-xl">
-        <Field label="Who can connect" hint={connection || !mine ? "One IP address or network on each line." : "This is your address now. Add more, one on each line."}>
-          {(control) => <Textarea {...control} autoFocus rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder="203.0.113.24" autoComplete="off" spellCheck={false} className="font-mono" />}
-        </Field>
-        {openToAll && (
-          <>
-            <Alert title="This opens the database to the whole internet">Anyone can try to sign in. Only the password protects the data.</Alert>
-            <Field label={`Type ${openPhrase} to confirm`}>{(control) => <Input {...control} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" className="font-mono" />}</Field>
-          </>
+      <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
+        {!connection && (
+          <Field label="Port" error={badPort ? "Write a number from 1024 to 65535." : undefined} hint={sharedPort ? "All open databases use this port. To change it, turn off outside access for each of them first." : "If your provider has a firewall, open this port there too."}>
+            {(control) => <Input {...control} autoFocus value={port} onChange={(event) => setPort(event.target.value.trim())} disabled={sharedPort !== undefined} inputMode="numeric" autoComplete="off" className="font-mono" />}
+          </Field>
         )}
+        <Field label="Only these IP addresses (optional)" hint={listed.length ? "Put a comma between them." : `Empty lets everyone try to sign in. They always need the password in the URL, and the connection is encrypted.${mine ? ` Your address is ${mine}.` : ""}`}>
+          {(control) => <Input {...control} autoFocus={!!connection} value={text} onChange={(event) => setText(event.target.value)} placeholder="Everyone" autoComplete="off" spellCheck={false} className="font-mono" />}
+        </Field>
       </div>
       <div className="flex flex-wrap gap-2 border-t p-3.5">
-        <Button type="submit" busy={save.isPending} disabled={!addresses.length || (openToAll && typed !== openPhrase)}>{connection ? "Save" : "Turn on"}</Button>
+        <Button type="submit" busy={save.isPending} disabled={badPort}>{connection ? "Save" : "Turn on"}</Button>
         <Button type="button" variant="quiet" onClick={onClose}>Cancel</Button>
         {save.error && <p role="alert" className="w-full text-body text-bad">{accessError(save.error.message)}</p>}
       </div>

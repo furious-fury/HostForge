@@ -41,5 +41,7 @@ docker image inspect "$image" \
 ```
 
 The checks must report PgBouncer 1.25.2, PostgreSQL client 16 or newer, runtime
-user `1001:1001`, and a successful normal-entrypoint command override. Configure
-only the immutable `@sha256:` reference in `HOSTFORGE_POSTGRES_GATEWAY_IMAGE`.
+user `1001:1001`, and a successful normal-entrypoint command override. Then put
+the immutable `@sha256:` reference and the version in
+`internal/config/gateway_image.go`, the default for every server.
+`HOSTFORGE_POSTGRES_GATEWAY_IMAGE` replaces it on one server.

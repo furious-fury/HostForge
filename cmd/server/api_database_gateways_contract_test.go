@@ -10,23 +10,20 @@ import (
 	"github.com/furious-fury/HostForge/internal/repository"
 )
 
-func TestDatabaseGatewayProvisionTeardownAndOperationStatusContract(t *testing.T) {
+func TestDatabaseGatewayTeardownAndOperationStatusContract(t *testing.T) {
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
 
-	provision := httptest.NewRecorder()
-	server.handleDatabaseGateways(provision, httptest.NewRequest(http.MethodPost, "/api/database-gateways/postgresql", nil))
-	if provision.Code != http.StatusAccepted {
-		t.Fatalf("provision status=%d body=%s", provision.Code, provision.Body.String())
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
+		t.Fatal(err)
 	}
-	provisionPayload := decodeResponse(t, provision)
-	provisionOperation := provisionPayload["operation"].(map[string]any)
-	if provisionOperation["operation_type"] != "provision_gateway" || provisionOperation["status"] != "queued" {
-		t.Fatalf("provision operation=%+v", provisionOperation)
+	provision, err := server.store.QueueDatabaseGatewayProvision(context.Background(), "postgresql", "operator")
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	status := httptest.NewRecorder()
-	server.handleDatabaseGatewayOperations(status, httptest.NewRequest(http.MethodGet, "/api/database-gateway-operations/"+provisionOperation["id"].(string), nil))
+	server.handleDatabaseGatewayOperations(status, httptest.NewRequest(http.MethodGet, "/api/database-gateway-operations/"+provision.ID, nil))
 	if status.Code != http.StatusOK || !strings.Contains(status.Body.String(), `"operation_type":"provision_gateway"`) {
 		t.Fatalf("operation status=%d body=%s", status.Code, status.Body.String())
 	}
@@ -46,7 +43,7 @@ func TestDatabaseGatewayTeardownRequiresTypedConfirmationAndNoConnections(t *tes
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
 	instance := createGatewayAPIInstance(t, server, "postgresql")
-	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil)); err != nil {
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +64,7 @@ func TestDatabaseGatewayTeardownRequiresTypedConfirmationAndNoConnections(t *tes
 func TestPlatformDomainChangeRequiresCompletedGatewayTeardown(t *testing.T) {
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
-	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil)); err != nil {
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := server.store.QueueDatabaseGatewayProvision(context.Background(), "postgresql", "operator"); err != nil {
@@ -114,7 +111,7 @@ func TestDatabaseExternalConnectionUpdateRotateAndRevokeContract(t *testing.T) {
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
 	instance := createGatewayAPIInstance(t, server, "postgresql")
-	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil)); err != nil {
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := server.store.CreateDatabaseExternalConnection(context.Background(), instance.ID, repository.CreateExternalConnectionInput{
@@ -157,7 +154,7 @@ func TestDatabaseExternalCredentialRevealRejectsInactiveConnections(t *testing.T
 	server := newAPITestServer(t)
 	configureGatewayAPIServer(t, server)
 	instance := createGatewayAPIInstance(t, server, "postgresql")
-	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil)); err != nil {
+	if _, err := server.ensurePostgreSQLGatewayEndpoint(httptest.NewRequest(http.MethodPost, "/", nil), repository.DefaultGatewayPort); err != nil {
 		t.Fatal(err)
 	}
 	connection, _, err := server.store.CreateDatabaseExternalConnection(context.Background(), instance.ID, repository.CreateExternalConnectionInput{

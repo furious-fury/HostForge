@@ -111,7 +111,7 @@ func TestDatabaseGatewayCertificateReconcilerQueuesChangedMaterialOnce(t *testin
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	store := repository.New(db)
-	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2")
+	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", repository.DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestDatabaseGatewayStartupReconciliationQueuesOnceForActiveEndpoint(t *test
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	store := repository.New(db)
-	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", "pgbouncer@sha256:test", "1.25.2")
+	endpoint, err := store.EnsureDatabaseGatewayEndpoint(ctx, "postgresql", "postgres.apps.example.test", repository.DefaultGatewayPort, "pgbouncer@sha256:test", "1.25.2")
 	if err != nil {
 		t.Fatal(err)
 	}

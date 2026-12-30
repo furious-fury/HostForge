@@ -144,11 +144,13 @@ type Config struct {
 	// ControlPlaneSnapshotDestinationID optionally names a backup_destinations
 	// row scheduled snapshots are also uploaded to. Empty means local-only.
 	ControlPlaneSnapshotDestinationID string
-	// DatabaseGatewaysEnabled gates the public database gateway feature. It is
-	// intentionally false by default for the first staging rollout.
+	// DatabaseGatewaysEnabled no longer switches anything: a person turns on
+	// outside access for each database. The API still reports the value, because
+	// the update script of v0.9.8 and older fails when it differs from the
+	// environment file, and that script checks the version it just installed.
 	DatabaseGatewaysEnabled bool
-	// PostgreSQLGatewayImage is a digest-pinned PgBouncer image supplied by the
-	// operator. PostgreSQLGatewayVersion must be at least 1.25.2.
+	// PostgreSQLGatewayImage is a digest-pinned PgBouncer image. It defaults to
+	// the one HostForge builds. PostgreSQLGatewayVersion must be at least 1.25.2.
 	PostgreSQLGatewayImage   string
 	PostgreSQLGatewayVersion string
 	// DatabaseGatewayOperationConcurrency bounds the separate durable gateway queue.
@@ -303,9 +305,9 @@ const (
 	// ControlPlaneSnapshotDestinationIDEnv optionally names a
 	// backup_destinations row scheduled snapshots are uploaded to.
 	ControlPlaneSnapshotDestinationIDEnv = "HOSTFORGE_CONTROL_PLANE_SNAPSHOT_DESTINATION_ID"
-	// DatabaseGatewaysEnabledEnv gates all public database gateway mutations.
+	// DatabaseGatewaysEnabledEnv is retired; see Config.DatabaseGatewaysEnabled.
 	DatabaseGatewaysEnabledEnv = "HOSTFORGE_DATABASE_GATEWAYS_ENABLED"
-	// PostgreSQLGatewayImageEnv is the required digest-pinned PgBouncer image.
+	// PostgreSQLGatewayImageEnv replaces the built-in PgBouncer image.
 	PostgreSQLGatewayImageEnv = "HOSTFORGE_POSTGRES_GATEWAY_IMAGE"
 	// PostgreSQLGatewayVersionEnv declares the version in the pinned image.
 	PostgreSQLGatewayVersionEnv = "HOSTFORGE_POSTGRES_GATEWAY_VERSION"
@@ -597,6 +599,9 @@ func Load(dataDirFlag string) (*Config, error) {
 	}
 	postgresqlGatewayImage := strings.TrimSpace(os.Getenv(PostgreSQLGatewayImageEnv))
 	postgresqlGatewayVersion := strings.TrimSpace(os.Getenv(PostgreSQLGatewayVersionEnv))
+	if postgresqlGatewayImage == "" {
+		postgresqlGatewayImage, postgresqlGatewayVersion = defaultPostgreSQLGatewayImage, defaultPostgreSQLGatewayVersion
+	}
 	postgresqlGatewayCertificateFile := expandUserPath(strings.TrimSpace(os.Getenv(PostgreSQLGatewayCertificateFileEnv)))
 	postgresqlGatewayKeyFile := expandUserPath(strings.TrimSpace(os.Getenv(PostgreSQLGatewayKeyFileEnv)))
 	dnsServerIPv4 := strings.TrimSpace(os.Getenv(DNSServerIPv4Env))

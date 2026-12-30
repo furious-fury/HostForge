@@ -9,23 +9,12 @@ import {
 
 import { AppSelect } from "@/components/app-select"
 import { DatabaseIdentity } from "@/components/database-identity"
-import { type InitialDatabaseCredentialProgress } from "@/initial-database-credential-progress"
 import { StatusBadge } from "@/components/status-badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
-import { initialAccessKey } from "@/lib/databases"
 import { servicePath } from "@/lib/links"
-
-function toInitialCredentialProgress(entries: import("@/api").InitialDatabaseExternalConnectionDTO[]): InitialDatabaseCredentialProgress[] {
-  return entries.map((entry) => ({
-    environmentId: entry.environment_id,
-    environmentName: entry.environment_name,
-    connectionId: entry.connection.id,
-    operationId: entry.operation.id,
-  }))
-}
 
 function Panel({ title, subtitle, action, children, className = "" }: { title: string; subtitle?: string; action?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return <section className={`overflow-hidden rounded-xl border bg-card ${className}`}><header className="flex min-h-14 items-center gap-4 border-b bg-muted/75 px-5 py-3"><div className="min-w-0"><h2 className="text-sm font-semibold tracking-tight">{title}</h2>{subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}</div>{action && <div className="ml-auto">{action}</div>}</header>{children}</section>
@@ -151,9 +140,7 @@ export function DatabaseServiceWizard({ applicationID, applicationName, environm
     }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.application(applicationID) })
-      const initialExternalConnections = toInitialCredentialProgress(result.initial_external_connections || [])
-      if (initialExternalConnections.length > 0) sessionStorage.setItem(initialAccessKey(result.service.id), JSON.stringify(initialExternalConnections))
-      navigate(servicePath({ projectID: applicationID, environmentID: result.instances[0].environment_id, serviceID: result.service.id }), { state: { initialExternalConnections, initialExternalConnectionErrors: result.initial_external_connection_errors || [] } })
+      navigate(servicePath({ projectID: applicationID, environmentID: result.instances[0].environment_id, serviceID: result.service.id }))
     },
   })
   const setConnectionConflict = useCallback((serviceID: string, conflict: boolean) => {
@@ -187,7 +174,7 @@ export function DatabaseServiceWizard({ applicationID, applicationName, environm
 	  {destinations.length ? <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto]"><Field label="Backup destination"><AppSelect options={destinations.map((item) => item.name)} value={backupDestination?.name || ""} onValueChange={(name) => setBackupDestinationID(destinations.find((item) => item.name === name)?.id || "")} disabled={!backupEnabled} className="h-10 w-full bg-background text-xs" /></Field><label className="flex items-center gap-3 self-end rounded-lg border bg-background px-4 py-2.5"><span className="text-xs font-semibold">Daily at 02:00 UTC</span><Switch checked={backupEnabled} onCheckedChange={setBackupEnabled} aria-label="Enable daily database backups" /></label></div> : <div className="p-5"><p className="text-xs font-semibold">No backup destination connected</p><p className="mt-1 text-[11px] text-muted-foreground">You can create the database now, then connect Cloudflare R2 or generic S3 and enable backups from its detail page.</p><Button asChild className="mt-3" size="sm" variant="outline"><Link to="/settings">Connect backup storage</Link></Button></div>}
 	</Panel>
     <Panel title="Review" subtitle="Host allocation and persistent resources created by this request"><div className="grid grid-cols-2 gap-px bg-border sm:grid-cols-4"><RuntimeValue label="Instances" value={String(selectedEnvironmentIDs.length)} /><RuntimeValue label="Persistent volumes" value={String(selectedEnvironmentIDs.length)} /><RuntimeValue label="Total CPU limit" value={`${(effectiveCPUMillis * selectedEnvironmentIDs.length / 1000).toFixed(1)} vCPU`} /><RuntimeValue label="Total memory limit" value={formatMemory(effectiveMemoryBytes * selectedEnvironmentIDs.length)} /></div><div className="border-t px-5 py-4 text-[11px] leading-5 text-muted-foreground">{consumerServiceIDs.length ? `${consumerServiceIDs.length} app${consumerServiceIDs.length === 1 ? "" : "s"} will receive ${variableKey || engine.connection_variable} independently in each selected environment.` : "No app connection will be created yet."} {backupEnabled && backupDestination ? `Daily encrypted backups will use ${backupDestination.name}.` : "Remote backups can be configured later, but this database is not protected from VPS loss until then."}</div></Panel>
-    <section className="rounded-xl border border-dashed bg-muted/20 p-5"><div className="flex items-start gap-3"><HardDrivesIcon className="mt-0.5 text-muted-foreground" size={19} /><div><h2 className="text-xs font-semibold">{engine.public_access_available ? "Public credentials included" : "Private by default"}</h2>{engine.public_access_available ? <p className="mt-1 text-[11px] leading-5 text-muted-foreground">HostForge will provision one isolated read/write PostgreSQL URL per selected environment, restrict it to your current public IP, and show every credential when setup completes. Data volumes are retained for seven days after deletion.</p> : <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{applicationName} will receive {selectedEnvironmentIDs.length} isolated {engine.name} instance{selectedEnvironmentIDs.length === 1 ? "" : "s"}. No database port is published to the internet. Data volumes are retained for seven days after deletion.</p>}</div></div></section>
+    <section className="rounded-xl border border-dashed bg-muted/20 p-5"><div className="flex items-start gap-3"><HardDrivesIcon className="mt-0.5 text-muted-foreground" size={19} /><div><h2 className="text-xs font-semibold">Private by default</h2><p className="mt-1 text-[11px] leading-5 text-muted-foreground">{applicationName} will receive {selectedEnvironmentIDs.length} isolated {engine.name} instance{selectedEnvironmentIDs.length === 1 ? "" : "s"}. No database port is published to the internet. Data volumes are retained for seven days after deletion.</p></div></div></section>
     {createMutation.isError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-xs text-destructive">{databaseCreationError(createMutation.error, databaseName)}</div>}
     <div className="flex justify-end gap-2"><Button type="button" variant="quiet" onClick={onBack}>Change service type</Button><Button type="button" onClick={() => createMutation.mutate()} disabled={!databaseName.trim() || nameConflict || !selectedVersion || !selectedEnvironmentIDs.length || !preset || !customResourcesValid || backupEnabled && !backupDestination || conflictingServiceIDs.some((id) => consumerServiceIDs.includes(id) && !replacementServiceIDs.includes(id)) || createMutation.isPending}><DatabaseIcon />{createMutation.isPending ? "Queuing database..." : "Create database"}</Button></div>
   </div>

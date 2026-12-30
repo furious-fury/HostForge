@@ -159,24 +159,6 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 				ReplaceExisting: connection.ReplaceExisting,
 			})
 		}
-		automaticPublicAccess := strings.EqualFold(strings.TrimSpace(req.Engine), "postgresql") && s.cfg.DatabaseGatewaysEnabled
-		clientCIDR := ""
-		if automaticPublicAccess {
-			// Keep endpoint creation and the initial grants on the same side of a
-			// platform-domain transition. A later data-plane failure still retains
-			// the healthy private database for an explicit retry.
-			s.databaseGatewayDomainMu.RLock()
-			defer s.databaseGatewayDomainMu.RUnlock()
-			clientCIDR = requestCIDR(r)
-			if clientCIDR == "" {
-				writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "initial_public_access_source_ip_unavailable"})
-				return
-			}
-			if _, err := s.ensurePostgreSQLGatewayEndpoint(r); err != nil {
-				writeDatabaseGatewayError(w, err)
-				return
-			}
-		}
 		created, err := platformservices.PrepareManagedDatabase(r.Context(), s.store, s.envSealer, platformservices.CreateManagedDatabaseInput{
 			ApplicationID: app.ID, Name: req.Name, Engine: req.Engine, Version: req.Version,
 			EnvironmentIDs: req.EnvironmentIDs, ResourcePreset: req.ResourcePreset,
@@ -208,23 +190,6 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 		}
-		initialPublicAccess := []map[string]any{}
-		initialPublicAccessErrors := []map[string]string{}
-		if automaticPublicAccess {
-			for _, instance := range created.Instances {
-				environment, environmentErr := s.store.GetEnvironment(r.Context(), instance.EnvironmentID)
-				if environmentErr != nil {
-					initialPublicAccessErrors = append(initialPublicAccessErrors, map[string]string{"environment_id": instance.EnvironmentID, "error": "initial_public_access_source_ip_unavailable"})
-					continue
-				}
-				connection, operation, connectionErr := s.store.CreateDatabaseExternalConnection(r.Context(), instance.ID, repository.CreateExternalConnectionInput{Name: environment.Name + " public access", PermissionProfile: "read_write", CIDRs: []string{clientCIDR}, Actor: "operator:database-create"})
-				if connectionErr != nil {
-					initialPublicAccessErrors = append(initialPublicAccessErrors, map[string]string{"environment_id": instance.EnvironmentID, "environment_name": environment.Name, "error": publicAPIError(connectionErr, "initial_public_access_queue_failed")})
-					continue
-				}
-				initialPublicAccess = append(initialPublicAccess, map[string]any{"environment_id": instance.EnvironmentID, "environment_name": environment.Name, "connection": connection, "operation": operation})
-			}
-		}
 		_ = s.store.RecordPlatformEvent(r.Context(), repository.PlatformEventInput{
 			ApplicationID: app.ID, ServiceID: created.Service.ID, EventType: "database",
 			Status: "queued", Actor: "operator", Message: "Database provisioning queued",
@@ -233,12 +198,6 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 		payload := map[string]any{
 			"status": "queued", "service": created.Service, "database": created.Database,
 			"instances": created.Instances, "bindings": created.Bindings, "operations": created.Operations,
-		}
-		if len(initialPublicAccess) > 0 {
-			payload["initial_external_connections"] = initialPublicAccess
-		}
-		if len(initialPublicAccessErrors) > 0 {
-			payload["initial_external_connection_errors"] = initialPublicAccessErrors
 		}
 		writeJSON(w, http.StatusAccepted, payload)
 		return
