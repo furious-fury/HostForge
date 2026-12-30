@@ -24,6 +24,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 - A new logo in the app and on the website: an H made of blocks. The browser tab
   of the dashboard has an icon now.
+- Settings shows the uptime of HostForge as "3 days, 4 hours". Before, it showed the
+  date and time of the start.
 - The website has the look of the dashboard: a new landing page and docs that match.
   On a phone, the docs have a menu now, so every page is within reach.
 
