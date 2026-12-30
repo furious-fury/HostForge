@@ -28,6 +28,8 @@ The page shows the log while it runs. You can close the page: the deploy goes on
 
 Nothing. The old version keeps running until Caddy has switched and open requests had a few seconds to finish. If any step fails, the new version is thrown away and the old one stays.
 
+An app with a [storage folder](/docs/apps-and-variables#files-that-your-app-saves) is the exception. Its old version stops when the new one starts, so visitors see an error until the health check passes.
+
 ## States
 
 | State | Meaning |

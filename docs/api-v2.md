@@ -31,6 +31,8 @@ The dashboard calls an application a **project**, and a service of type `applica
 - `GET|POST /api/applications/:applicationID/services`
 - `GET|PATCH|DELETE /api/services/:serviceID`
 - `GET|PATCH /api/services/:serviceID/environments/:environmentID`
+- `GET|POST /api/services/:serviceID/storage` (`folders`, each with `path` and `volumes`: the environments that have it, with `size_bytes` when Docker knows it; POST takes `path`, and can return `invalid_storage_path` or `duplicate_storage_path`. A new folder works from the next deploy.)
+- `DELETE /api/services/:serviceID/storage/:folderID` (the files are deleted for good as soon as no container has them, which is after the next deploy)
 - `GET /api/repositories/branches?repo_url=...&installation_id=...`
 
 Every application is created with production and staging. Creating an additional environment also creates a binding for every existing service in one transaction. A migrated staging binding intentionally has no branch.
@@ -116,7 +118,7 @@ Database operations are claimed with renewable database-backed leases and expose
 - `POST /api/deployments/:deploymentID/redeploy`
 - `POST /api/deployments/:deploymentID/cancel`
 - `POST /api/deployments/:deploymentID/rollback`
-- `POST /api/services/:serviceID/environments/:environmentID/restart`
+- `POST /api/services/:serviceID/environments/:environmentID/restart` (returns `service_deploying` for an app with storage while a deploy runs, because two versions must not write to the same files)
 - `POST /api/services/:serviceID/environments/:environmentID/stop`
 - `GET /api/deployments/:deploymentID/logs`
 - `GET /api/deployments/:deploymentID/logs/live`

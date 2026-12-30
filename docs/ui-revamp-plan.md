@@ -342,6 +342,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 | `railpack_build_failed` | The build stopped. The error is below. | Open the log |
 | `health_check_failed` | The app started but did not answer on its health path. | Check the health path |
 | `run_container_failed` | The app did not start. | Open the log |
+| `app_storage_failed` | The server could not prepare the storage of the app. | Open the log |
 | `database_binding_variable_conflict` | A database and a variable use the same name. | Edit variables |
 | `deploy_cancelled` | You cancelled this deploy. | Deploy again |
 | `low_disk_space` | There is not enough free space to build. | See server storage |
@@ -408,6 +409,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 - Name.
 - Build and run: root folder, runtime, port, commands, health check path. Empty means "work it out".
 - For each environment: branch, and automatic deploy.
+- Storage: the folders that keep their files after a deploy, with their size in each environment. Say that a deploy then makes the app go offline for a moment, and that these files have no backup. Removing a folder with files asks for its name.
 - Connected databases, and the variable each one fills.
 - The repository, which cannot be changed. Say so.
 - Delete, with what goes with it.

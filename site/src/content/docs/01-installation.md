@@ -61,7 +61,7 @@ cd /opt/hostforge
 sudo ./scripts/uninstall.sh --yes
 ```
 
-This removes HostForge, its data, and the containers of every app and database. The volumes with the data of your databases stay, and the script prints their names. Add `--keep-data` to install again later and carry on where you stopped.
+This removes HostForge, its data, and the containers of every app and database. The volumes with the data of your databases and the stored files of your apps stay, and the script prints their names. Add `--keep-data` to install again later and carry on where you stopped.
 
 ## Install unreleased code
 

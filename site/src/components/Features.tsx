@@ -112,7 +112,7 @@ export function Features() {
           title="Databases"
           aside="with backups"
           name="A database in one form"
-          text="Copy one address into your app and it is connected. Backups are encrypted before they go to Cloudflare R2 or other S3 storage."
+          text="Copy one address into your app and it is connected. Backups are encrypted before they go to Cloudflare R2 or other S3 storage. Uploads and SQLite files of an app can stay after a deploy too."
           picture={
             <dl className="grid auto-rows-fr font-mono text-[13px] sm:grid-cols-2">
               {databases.map(([name, versions, logo]) => (
