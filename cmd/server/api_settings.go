@@ -447,7 +447,7 @@ func (s *server) handleSettingsActionCaddySync(w http.ResponseWriter, r *http.Re
 		return
 	}
 	t0 := time.Now()
-	result, err := s.caddyReconciler.Reconcile(r.Context())
+	result, err := s.caddyReconciler.ForceReconcile(r.Context())
 	if err != nil {
 		publicCode := publicAPIError(err, "caddy_sync_failed")
 		s.requestLog(r).Warn("settings caddy sync failed", "error", err, "duration_ms", time.Since(t0).Milliseconds())

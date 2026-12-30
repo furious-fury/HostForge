@@ -29,7 +29,8 @@ type Result struct {
 // the database says should be routed. Call Notify after any write that
 // changes desired state (a domain created/updated/deleted, a deploy cutover);
 // the periodic tick in Start is the self-healing backstop for a failed
-// reload or a manual edit outside HostForge, not the primary trigger.
+// reload, not the primary trigger. It does not notice a manual edit of the
+// generated file; ForceReconcile repairs that.
 //
 // Reconcile is exported and safe to call directly, for callers that need a
 // synchronous answer (an operator-triggered "sync now", or a caller that
@@ -173,6 +174,22 @@ type reconcileCandidate struct {
 func (r *Reconciler) Reconcile(ctx context.Context) (Result, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	return r.reconcile(ctx)
+}
+
+// ForceReconcile is Reconcile without the skip. The skip compares with what
+// HostForge last wrote, so it cannot see that somebody edited or deleted the
+// file, or loaded another configuration into Caddy. It is for an operator who
+// asks for a repair.
+func (r *Reconciler) ForceReconcile(ctx context.Context) (Result, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.lastHash = ""
+	return r.reconcile(ctx)
+}
+
+// reconcile does one pass. The caller holds mu.
+func (r *Reconciler) reconcile(ctx context.Context) (Result, error) {
 
 	domainRoutes, err := r.store.ListDomainRoutes(ctx)
 	if err != nil {
