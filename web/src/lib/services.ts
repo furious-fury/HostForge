@@ -31,7 +31,7 @@ export type ServiceRow = {
   liveDeploymentID?: string
   /** The public address of an app. */
   url?: string
-  /** Where apps in the same environment reach a database. */
+  /** Where apps on this server reach a database. */
   internalAddress?: string
   domains: DomainDTO[]
   href: string

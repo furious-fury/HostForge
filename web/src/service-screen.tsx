@@ -88,7 +88,7 @@ function PublicAddress({ row, status }: { row: ServiceRow; status?: ServiceEnvir
     )
   }
   if (status === "platform_state_unavailable" || status === "platform_domain_generation_failed") return <Alert tone="warning" title="HostForge could not make an address" action={button("Open Settings", "/settings")}>The app runs, but nobody can open it. Check the platform domain in Settings.</Alert>
-  return <Alert tone="warning" title="No public address" action={button("Add a domain", domains)}>Only apps in the same environment can reach this one.</Alert>
+  return <Alert tone="warning" title="No public address" action={button("Add a domain", domains)}>Only apps on this server can reach this one.</Alert>
 }
 
 function UseNow({ row }: { row: ServiceRow }) {
