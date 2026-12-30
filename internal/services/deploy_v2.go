@@ -305,22 +305,11 @@ func buildDockerEnvFromEnvironment(ctx context.Context, log *slog.Logger, store 
 		if err != nil {
 			return nil, ErrCode("database_credential_decrypt_failed", fmt.Errorf("%s: %w", binding.DatabaseInstanceID, err))
 		}
-		scheme := map[string]string{
-			"postgresql": "postgresql", "mysql": "mysql", "mariadb": "mysql",
-			"mongodb": "mongodb", "redis": "redis", "valkey": "redis",
-		}[binding.Engine]
-		if scheme == "" {
-			return nil, ErrCode("database_engine_unsupported", fmt.Errorf("%s", binding.Engine))
+		connection, err := PrivateDatabaseURL(binding.Engine, binding.Username, string(password), binding.NetworkAlias, binding.InternalPort, binding.DatabaseName)
+		if err != nil {
+			return nil, err
 		}
-		connection := &url.URL{
-			Scheme: scheme,
-			User:   url.UserPassword(binding.Username, string(password)),
-			Host:   binding.NetworkAlias + ":" + strconv.Itoa(binding.InternalPort),
-		}
-		if binding.DatabaseName != "" {
-			connection.Path = "/" + binding.DatabaseName
-		}
-		value := binding.VariableKey + "=" + connection.String()
+		value := binding.VariableKey + "=" + connection
 		if conflict {
 			out[positions[binding.VariableKey]] = value
 		} else {
@@ -332,6 +321,26 @@ func buildDockerEnvFromEnvironment(ctx context.Context, log *slog.Logger, store 
 	}
 	log.Info("deploy step", "step", "container_env_inject", "env_count", len(keys), "env_keys", strings.Join(keys, ","))
 	return out, nil
+}
+
+// PrivateDatabaseURL is the address that apps in the same environment use.
+func PrivateDatabaseURL(engine, username, password, host string, port int, databaseName string) (string, error) {
+	scheme := map[string]string{
+		"postgresql": "postgresql", "mysql": "mysql", "mariadb": "mysql",
+		"mongodb": "mongodb", "redis": "redis", "valkey": "redis",
+	}[engine]
+	if scheme == "" {
+		return "", ErrCode("database_engine_unsupported", fmt.Errorf("%s", engine))
+	}
+	connection := &url.URL{
+		Scheme: scheme,
+		User:   url.UserPassword(username, password),
+		Host:   host + ":" + strconv.Itoa(port),
+	}
+	if databaseName != "" {
+		connection.Path = "/" + databaseName
+	}
+	return connection.String(), nil
 }
 
 type ServiceRuntimeResult struct {

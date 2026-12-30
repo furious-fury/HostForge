@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -272,6 +273,54 @@ func TestDatabaseRuntimeActionQueuesWithoutRunningDockerInline(t *testing.T) {
 	rotation := decodeResponse(t, rotateRecorder)["operation"].(map[string]any)
 	if rotation["operation_type"] != "rotate_credentials" {
 		t.Fatalf("unexpected rotation operation: %+v", rotation)
+	}
+}
+
+func TestDatabasePrivateURLIsNoStoreAndMatchesTheStoredPassword(t *testing.T) {
+	s := newAPITestServer(t)
+	ctx := context.Background()
+	app, _ := s.store.CreateApplication(ctx, "Private URL", "")
+	environments, _ := s.store.ListApplicationEnvironments(ctx, app.ID)
+	body := `{"name":"primary","engine":"postgresql","version":"18","environment_ids":["` + environments[0].ID + `"],"resource_preset":"development","connections":[]}`
+	created := httptest.NewRecorder()
+	s.handleApplications(created, httptest.NewRequest(http.MethodPost, "/api/applications/"+app.ID+"/database-services", strings.NewReader(body)))
+	payload := decodeResponse(t, created)
+	instanceID := payload["instances"].([]any)[0].(map[string]any)["id"].(string)
+	path := "/api/database-instances/" + instanceID + "/credentials"
+
+	recorder := httptest.NewRecorder()
+	s.handleDatabaseInstances(recorder, httptest.NewRequest(http.MethodPost, path, nil))
+	if recorder.Code != http.StatusOK || recorder.Header().Get("Cache-Control") != "no-store" {
+		t.Fatalf("status=%d cache=%q", recorder.Code, recorder.Header().Get("Cache-Control"))
+	}
+	got, err := url.Parse(decodeResponse(t, recorder)["url"].(string))
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance, _ := s.store.GetDatabaseInstance(ctx, instanceID)
+	credential, _ := s.store.GetDatabaseCredentialSealed(ctx, instanceID)
+	want, err := s.envSealer.Open(credential.PasswordCT)
+	if err != nil {
+		t.Fatal(err)
+	}
+	password, _ := got.User.Password()
+	if got.Scheme != "postgresql" || got.Host != instance.NetworkAlias+":5432" || got.Path != "/"+credential.DatabaseName || got.User.Username() != credential.Username || password != string(want) {
+		t.Fatal("the private URL does not match the stored credential")
+	}
+
+	read := httptest.NewRecorder()
+	s.handleDatabaseInstances(read, httptest.NewRequest(http.MethodGet, path, nil))
+	if read.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("a GET must not return a password, status=%d", read.Code)
+	}
+	if strings.Contains(created.Body.String(), string(want)) {
+		t.Fatal("the create response must not contain the password")
+	}
+
+	missing := httptest.NewRecorder()
+	s.handleDatabaseInstances(missing, httptest.NewRequest(http.MethodPost, "/api/database-instances/unknown/credentials", nil))
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("unknown database status=%d", missing.Code)
 	}
 }
 

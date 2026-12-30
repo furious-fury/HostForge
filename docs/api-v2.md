@@ -60,6 +60,8 @@ consequences are visible through this API:
 - `POST /api/database-instances/:instanceID/stop`
 - `POST /api/database-instances/:instanceID/restart`
 - `POST /api/database-instances/:instanceID/rotate-credentials`
+- `POST /api/database-instances/:instanceID/credentials`
+  Returns `url`, the private address with its password, with `Cache-Control: no-store`.
 - `GET|POST /api/database-instances/:instanceID/upgrade`
 - `GET /api/database-instances/:instanceID/logs?tail=200`
 - `GET /api/database-instances/:instanceID/metrics`
