@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type FormEvent, lazy, type ReactNode, Suspense, useState } from "react"
+import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 
 import { api, APIError, queryKeys, type ServiceDTO } from "@/api"
+import { AddDatabase } from "@/add-database"
 import { BuildFields } from "@/build-fields"
 import { Alert } from "@/components/alert"
 import { AppSelect } from "@/components/app-select"
@@ -24,14 +25,10 @@ import { useRefreshServices } from "@/project-queries"
 import { useToast } from "@/toast-provider"
 import { EnvFileTray } from "@/variable-parts"
 
-// The database form keeps its old look until screen 11 is built.
-const DatabaseServiceWizard = lazy(() => import("@/services-screens").then((module) => ({ default: module.DatabaseServiceWizard })))
-
 const titles = { app: "Add an app", database: "Add a database" }
 
 /** docs/ui-revamp-plan.md, screen 10. The choice is in the address, so Back returns to it. */
 export function AddServiceScreen({ projectID }: { projectID: string }) {
-  const navigate = useNavigate()
   const [search] = useSearchParams()
   const type = search.get("type")
   const query = useQuery({ queryKey: queryKeys.application(projectID), queryFn: ({ signal }) => api.application(projectID, signal) })
@@ -47,7 +44,7 @@ export function AddServiceScreen({ projectID }: { projectID: string }) {
   if (!project || !environment) {
     const gone = query.error instanceof APIError && query.error.status === 404
     return (
-      <Page>
+      <Page narrow>
         <PageHeader title="Add a service" />
         <Tray title="Service">
           {project ? <EmptyState>This project has no environment, so nothing can run in it.</EmptyState>
@@ -59,21 +56,12 @@ export function AddServiceScreen({ projectID }: { projectID: string }) {
     )
   }
 
-  if (type === "app") return <Page><PageHeader title={titles.app} /><AddApp project={project} startIn={environment.id} back={choose()} /></Page>
-  if (type === "database") return (
-    <Page>
-      <PageHeader title={titles.database} />
-      <Suspense fallback={<LoadingRows label="Loading the form" />}>
-        <div className="hf-old-screens">
-          <DatabaseServiceWizard applicationID={projectID} applicationName={project.application.name} environments={project.environments} services={project.services} onBack={() => navigate(choose())} />
-        </div>
-      </Suspense>
-    </Page>
-  )
+  if (type === "app") return <Page narrow><PageHeader title={titles.app} /><AddApp project={project} startIn={environment.id} back={choose()} /></Page>
+  if (type === "database") return <Page narrow><PageHeader title={titles.database} /><AddDatabase project={project} startIn={environment.id} back={choose()} /></Page>
   return (
-    <Page>
+    <Page narrow>
       <PageHeader title="Add a service" />
-      <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <Choice to={choose("app")} icon={CodeIcon} title="App">A website, an API or a worker from GitHub. HostForge builds it and gives it an address.</Choice>
         <Choice to={choose("database")} icon={DatabaseIcon} title="Database">PostgreSQL, MySQL, MariaDB, MongoDB, Redis or Valkey. Only your apps can reach it.</Choice>
       </div>
@@ -217,7 +205,7 @@ function AddApp({ project, startIn, back }: { project: ProjectDetail; startIn: s
   const failed = create.error && !(create.error instanceof NotDeployed) && create.error
 
   return (
-    <form onSubmit={submit} className="flex w-full max-w-4xl flex-col gap-4">
+    <form onSubmit={submit} className="flex w-full flex-col gap-4">
       <Tray title="Code">
         <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
           {accounts.length > 1 && (

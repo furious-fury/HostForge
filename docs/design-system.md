@@ -127,6 +127,7 @@ Use sentence case everywhere. No text in capitals.
 ## 4. Space and shape
 
 - **Spacing steps:** 4, 8, 12, 16, 24 and 32 px.
+- **Page width:** a page that adds something, such as "Add a service" and its forms, is one column of 896 px in the middle. Every other page uses the full width.
 - **Corners:** tray 16, card 12, button and field 10, block 1.
 - **Tray:** 4 px of tray shows around the card. The title row is 44 px high.
 - **Gap between trays:** 16 px.
@@ -157,6 +158,8 @@ They are in `web/src/components`.
 | **Blocks** | Meter or history chart. One series only. Highlight at most one point. A time without data is a gap, not a zero. Always print the number too. A meter can print an amount, such as 142 MB, in place of the percent. A value above zero fills at least one block. Meters can be buttons that pick what the chart below them shows. |
 | **Log** | Mono 13 px, search, wrap, copy, download, jump to newest. A live app log adds pause and clear. Error lines use `bad`. |
 | **Field** | Label above, hint or error below. An empty field means "use the default". Show the default as the placeholder and never fill it in. |
+| **Option cards** | One choice out of two to six, when each needs a logo or a second line, such as the database engine. The chosen card has a `foreground` line. A card that cannot be chosen says why. For a longer list, use a picker. |
+| **Step slider** | An amount from fixed steps, such as CPU and memory. It has a mark for each step, and the value stands next to the label. It stops at what the server has left. The thumb glides to the next step, grows while it is held, and gives a short tick on a phone that can vibrate. |
 | **Environment switch** | Production and Staging side by side. The choice is part of the page address. As high as a button, with its frame. |
 | **Tabs** | One row at most on a page. |
 | **Empty state** | One sentence on what goes here, and the button that adds the first one. |

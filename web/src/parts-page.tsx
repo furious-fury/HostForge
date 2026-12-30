@@ -22,6 +22,8 @@ import { DataTable } from "@/components/data-table"
 import { EnvironmentSwitch } from "@/components/environment-switch"
 import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
+import { OptionCards } from "@/components/option-cards"
+import { StepSlider } from "@/components/step-slider"
 import { LogView } from "@/components/log-view"
 import { PageHeader } from "@/components/page-header"
 import { RouteTabs } from "@/components/route-tabs"
@@ -35,7 +37,6 @@ import { WebAddress } from "@/components/web-address"
 import { When } from "@/components/when"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Textarea } from "@/components/ui/textarea"
 import * as icons from "@/components/icons"
@@ -103,6 +104,8 @@ const Row = ({ children }: { children: ReactNode }) => <div className="flex flex
 export function PartsPage() {
   const [params] = useSearchParams()
   const [busy, setBusy] = useState(false)
+  const [memory, setMemory] = useState(2)
+  const [size, setSize] = useState("small")
   const [log, setLog] = useState(firstLog)
   const environment = params.get("env") === "staging" ? "Staging" : "Production"
   const tab = params.get("tab") ?? "Overview"
@@ -187,8 +190,9 @@ export function PartsPage() {
               <AppSelect aria-label="Engine" options={["PostgreSQL", "MySQL", "Redis"]} className="w-full" />
               <AppSelect aria-label="Repository" searchable options={["shop", "blog", "api"]} className="w-full" />
               <Row><Switch aria-label="Deploy on push" defaultChecked /><Switch aria-label="Daily backup" /></Row>
-              <Slider aria-label="Memory" defaultValue={[40]} max={100} />
+              <StepSlider label="Memory" steps={[0.5, 1, 2, 4, 8]} value={memory} format={(size) => `${size} GB`} onChange={setMemory} />
             </div>
+            <OptionCards label="Size" className="sm:col-span-2 sm:grid-cols-3" value={size} onChange={setSize} options={[{ value: "small", label: "Small", detail: "512 MB" }, { value: "large", label: "Large", detail: "4 GB" }, { value: "huge", label: "Huge", detail: "The server has too little left", disabled: true }]} />
           </Body>
         </Tray>
         <Tray title="Dialogs">
