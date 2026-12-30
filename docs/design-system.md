@@ -75,6 +75,7 @@ The accent appears in these places only:
 - the current step, and the highlighted point in a chart
 - count badges in the menu
 - the line under the open tab
+- a switch that is on, with `accent-mark`. Graphite uses `accent` here, because its mark looks like a switch that is off
 
 It is not used for the main button, links, body text or a finished state.
 

@@ -11,7 +11,9 @@ const Switch = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <SwitchPrimitives.Root
     className={cn(
-      "peer relative inline-flex before:absolute before:-inset-x-1 before:-inset-y-3 h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent focus-ring transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=unchecked]:bg-muted-foreground",
+      "peer relative inline-flex before:absolute before:-inset-x-1 before:-inset-y-3 h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent focus-ring transition-colors disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-accent-mark data-[state=unchecked]:bg-muted-foreground",
+      // The mark of Graphite is the grey of a switch that is off.
+      "[[data-accent=graphite]_&]:data-[state=checked]:bg-accent",
       className
     )}
     {...props}
