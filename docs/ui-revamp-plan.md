@@ -419,9 +419,8 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - What it does now. Start, stop, restart.
 - One internal URL to show or copy, with the password hidden. Below it, the host, port, database name and user name.
 - CPU, memory, network, storage and the last 200 log lines.
-- Outside access (PostgreSQL only): one URL that you turn on, copy and turn off. Off by default. You pick the port and who can connect; no config file.
-  - The only choice is which addresses can connect. Your own address is filled in.
-  - Open to the whole internet needs a typed confirmation.
+- Outside access (PostgreSQL only): one URL that you turn on, copy and turn off. Off by default. You pick the port; no config file.
+  - Everyone can try to sign in, unless you list the IP addresses that may. The password and encryption are always needed.
 - "Update available", when there is a tested patch version.
 
 **Backups**

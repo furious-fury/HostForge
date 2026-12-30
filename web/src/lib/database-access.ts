@@ -1,9 +1,9 @@
 import type { DatabaseExternalConnectionDTO } from "@/api"
 
-/** What the person types before every address on the internet can connect. */
-export const openPhrase = "ALLOW PUBLIC ACCESS"
+/** Every address, old and new style. */
+export const everyone = ["0.0.0.0/0", "::/0"]
 
-/** One address or network on each line. A single address needs no "/32". */
+/** Addresses or networks with a comma or a space between them. A single address needs no "/32". */
 export function readAddresses(text: string) {
   return [...new Set(text.split(/[\s,]+/).filter(Boolean).map((address) => address.includes("/") ? address : `${address}/${address.includes(":") ? 128 : 32}`))]
 }

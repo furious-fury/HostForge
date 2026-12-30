@@ -20,8 +20,9 @@ changes, since the API has not yet reached 1.0 stability.
   addresses under it. Servers installed before this release must open the HTTP
   port first: `sudo ufw allow 80/tcp`.
 - **Outside access to a PostgreSQL database turns on from its page.** Pick the
-  port and who can connect. It needs no config file and no domain: without one
-  it uses the free `sslip.io` address of the server.
+  port, and list IP addresses if only those may connect. It needs no config
+  file and no domain: without one it uses the free `sslip.io` address of the
+  server.
 
 ### Changed
 

@@ -124,7 +124,7 @@ func TestDatabaseGatewayEndToEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 		connection, _, err := store.CreateDatabaseExternalConnection(ctx, instance.ID, repository.CreateExternalConnectionInput{
-			Name: "e2e " + strconv.Itoa(port), PermissionProfile: "migration", CIDRs: []string{"0.0.0.0/0"}, ConfirmOpenAccess: true, Actor: "e2e",
+			Name: "e2e " + strconv.Itoa(port), PermissionProfile: "migration", CIDRs: []string{"0.0.0.0/0", "::/0"}, ConfirmOpenAccess: true, Actor: "e2e",
 		})
 		if err != nil {
 			t.Fatal(err)

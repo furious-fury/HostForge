@@ -3,7 +3,6 @@ import { type FormEvent, useState } from "react"
 import { Link } from "react-router-dom"
 
 import { api, type DatabaseExternalConnectionDTO, queryKeys } from "@/api"
-import { Alert } from "@/components/alert"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
@@ -12,8 +11,7 @@ import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Textarea } from "@/components/ui/textarea"
-import { accessError, isChanging, isOpen, isOpenToAll, openPhrase, readAddresses, shortAddress } from "@/lib/database-access"
+import { accessError, everyone, isChanging, isOpen, isOpenToAll, readAddresses, shortAddress } from "@/lib/database-access"
 import { knownTime } from "@/lib/format"
 import { SecretURL } from "@/secret-url"
 import { useToast } from "@/toast-provider"
@@ -84,7 +82,7 @@ function Connection({ connection, showAtOnce, dns, mine, onChange }: ConnectionP
             {open && <SecretURL label="External URL" hidden="••••••••••••••••" id={`${id}/${connection.current_generation}`} load={() => api.revealDatabaseExternalCredentials(id)} explain={(error) => accessError(error.message)} showAtOnce={showAtOnce} />}
             <Facts
               items={[
-                { label: "Can connect", mono: true, value: isOpenToAll(cidrs) ? <Status tone="warning">The whole internet</Status> : cidrs.map(shortAddress).join(", ") },
+                { label: "Can connect", mono: !isOpenToAll(cidrs), value: isOpenToAll(cidrs) ? "Everyone with the URL" : cidrs.map(shortAddress).join(", ") },
                 { label: "Last used", value: knownTime(connection.last_used_at) ? new Date(connection.last_used_at!).toLocaleString() : "Not yet" },
                 ...(ends ? [{ label: "Ends", value: new Date(ends).toLocaleString() }] : []),
               ]}
@@ -106,10 +104,10 @@ function Connection({ connection, showAtOnce, dns, mine, onChange }: ConnectionP
 type AddressFormProps = { mine?: string; onSaved: (connectionID: string) => Promise<void>; onClose: () => void } & ({ instanceID: string; connection?: undefined; sharedPort?: number } | { connection: DatabaseExternalConnectionDTO; instanceID?: undefined; sharedPort?: undefined })
 
 function AddressForm({ connection, instanceID, mine, sharedPort, onSaved, onClose }: AddressFormProps) {
-  const [text, setText] = useState(() => (connection?.cidrs ?? (mine ? [mine] : [])).map(shortAddress).join("\n"))
+  const [text, setText] = useState(() => connection && !isOpenToAll(connection.cidrs) ? connection.cidrs.map(shortAddress).join(", ") : "")
   const [port, setPort] = useState(String(sharedPort ?? 5432))
-  const [typed, setTyped] = useState("")
-  const addresses = readAddresses(text)
+  const listed = readAddresses(text)
+  const addresses = listed.length ? listed : everyone
   const openToAll = isOpenToAll(addresses)
   const badPort = !connection && !(Number(port) >= 1024 && Number(port) <= 65535)
   const save = useMutation({
@@ -121,24 +119,18 @@ function AddressForm({ connection, instanceID, mine, sharedPort, onSaved, onClos
   })
   return (
     <form onSubmit={(event: FormEvent) => { event.preventDefault(); save.mutate() }}>
-      <div className="flex flex-col gap-3 p-3.5 md:max-w-xl">
+      <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
         {!connection && (
           <Field label="Port" error={badPort ? "Write a number from 1024 to 65535." : undefined} hint={sharedPort ? "All open databases use this port. To change it, turn off outside access for each of them first." : "If your provider has a firewall, open this port there too."}>
-            {(control) => <Input {...control} autoFocus value={port} onChange={(event) => setPort(event.target.value.trim())} disabled={sharedPort !== undefined} inputMode="numeric" autoComplete="off" className="w-32 font-mono" />}
+            {(control) => <Input {...control} autoFocus value={port} onChange={(event) => setPort(event.target.value.trim())} disabled={sharedPort !== undefined} inputMode="numeric" autoComplete="off" className="font-mono" />}
           </Field>
         )}
-        <Field label="Who can connect" hint={connection || !mine ? "One IP address or network on each line." : "This is your address now. Add more, one on each line."}>
-          {(control) => <Textarea {...control} autoFocus={!!connection} rows={2} value={text} onChange={(event) => setText(event.target.value)} placeholder="203.0.113.24" autoComplete="off" spellCheck={false} className="min-h-16 font-mono" />}
+        <Field label="Only these IP addresses (optional)" hint={listed.length ? "Put a comma between them." : `Empty lets everyone try to sign in. They always need the password in the URL, and the connection is encrypted.${mine ? ` Your address is ${mine}.` : ""}`}>
+          {(control) => <Input {...control} autoFocus={!!connection} value={text} onChange={(event) => setText(event.target.value)} placeholder="Everyone" autoComplete="off" spellCheck={false} className="font-mono" />}
         </Field>
-        {openToAll && (
-          <>
-            <Alert title="This opens the database to the whole internet">Anyone can try to sign in. Only the password protects the data.</Alert>
-            <Field label={`Type ${openPhrase} to confirm`}>{(control) => <Input {...control} value={typed} onChange={(event) => setTyped(event.target.value)} autoComplete="off" className="font-mono" />}</Field>
-          </>
-        )}
       </div>
       <div className="flex flex-wrap gap-2 border-t p-3.5">
-        <Button type="submit" busy={save.isPending} disabled={badPort || !addresses.length || (openToAll && typed !== openPhrase)}>{connection ? "Save" : "Turn on"}</Button>
+        <Button type="submit" busy={save.isPending} disabled={badPort}>{connection ? "Save" : "Turn on"}</Button>
         <Button type="button" variant="quiet" onClick={onClose}>Cancel</Button>
         {save.error && <p role="alert" className="w-full text-body text-bad">{accessError(save.error.message)}</p>}
       </div>

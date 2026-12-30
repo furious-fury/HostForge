@@ -229,6 +229,8 @@ describe("backups", () => {
 })
 
 describe("outside access", () => {
+  const only = "Only these IP addresses (optional)"
+
   it("is off until you turn it on, with a port you choose", async () => {
     const create = vi.spyOn(api, "createDatabaseExternalConnection").mockResolvedValue({ status: "queued", connection, operation: gatewayJob })
     const user = open()
@@ -252,7 +254,7 @@ describe("outside access", () => {
     expect(screen.getByLabelText("Port")).toBeDisabled()
   })
 
-  it("turns on for your own address, then shows the URL", async () => {
+  it("turns on for everyone, then shows the URL", async () => {
     vi.spyOn(api, "revealDatabaseExternalCredentials").mockResolvedValue(secret)
     const create = vi.spyOn(api, "createDatabaseExternalConnection").mockImplementation(async () => {
       vi.mocked(api.databaseExternalAccess).mockResolvedValue(accessWith([connection]))
@@ -260,20 +262,20 @@ describe("outside access", () => {
     })
     const user = open()
     await user.click(await screen.findByRole("button", { name: "Turn on" }))
-    expect(screen.getByLabelText("Who can connect")).toHaveValue("198.51.100.4")
+    expect(screen.getByLabelText(only)).toHaveValue("")
+    expect(screen.getByText(/Your address is 198\.51\.100\.4/)).toBeInTheDocument()
     await user.click(screen.getByRole("button", { name: "Turn on" }))
     expect(await screen.findByText(secret.url)).toBeInTheDocument()
-    expect(create).toHaveBeenCalledWith("one", { name: "Outside access", profile: "migration", cidrs: ["198.51.100.4/32"], port: 5432, confirm_open_access: false })
+    expect(create).toHaveBeenCalledWith("one", { name: "Outside access", profile: "migration", cidrs: ["0.0.0.0/0", "::/0"], port: 5432, confirm_open_access: true })
   })
 
-  it("wants a typed confirmation before the whole internet can connect", async () => {
+  it("can be only for some addresses", async () => {
+    const create = vi.spyOn(api, "createDatabaseExternalConnection").mockResolvedValue({ status: "queued", connection, operation: gatewayJob })
     const user = open()
     await user.click(await screen.findByRole("button", { name: "Turn on" }))
-    await user.clear(screen.getByLabelText("Who can connect"))
-    await user.type(screen.getByLabelText("Who can connect"), "0.0.0.0/0")
-    expect(screen.getByRole("button", { name: "Turn on" })).toBeDisabled()
-    await user.type(screen.getByLabelText("Type ALLOW PUBLIC ACCESS to confirm"), "ALLOW PUBLIC ACCESS")
-    expect(screen.getByRole("button", { name: "Turn on" })).toBeEnabled()
+    await user.type(screen.getByLabelText(only), "198.51.100.4, 10.0.0.0/8")
+    await user.click(screen.getByRole("button", { name: "Turn on" }))
+    await waitFor(() => expect(create).toHaveBeenCalledWith("one", expect.objectContaining({ cidrs: ["198.51.100.4/32", "10.0.0.0/8"], confirm_open_access: false })))
   })
 
   it("shows the URL only when you ask, and hides it again", async () => {
@@ -293,7 +295,7 @@ describe("outside access", () => {
     const update = vi.spyOn(api, "updateDatabaseExternalConnection").mockResolvedValue({ status: "queued", connection, operation: gatewayJob })
     const user = open()
     await user.click(await screen.findByRole("button", { name: "Change who can connect" }))
-    await user.type(screen.getByLabelText("Who can connect"), "{Enter}10.0.0.0/8")
+    await user.type(screen.getByLabelText(only), ", 10.0.0.0/8")
     await user.click(screen.getByRole("button", { name: "Save" }))
     await waitFor(() => expect(update).toHaveBeenCalledWith("laptop", { name: "My laptop", profile: "read_only", cidrs: ["203.0.113.7/32", "10.0.0.0/8"], confirm_open_access: false }))
   })
