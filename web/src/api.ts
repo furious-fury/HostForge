@@ -555,6 +555,9 @@ export type DomainDTO = {
   updated_at: string
 }
 
+/** One domain, for a list of all of them. */
+export type ListedDomainDTO = DomainDTO & { service_name: string; application_name: string; environment_name: string }
+
 export type DNSGuidanceDTO = {
   ipv4?: string
   ipv6?: string
@@ -905,6 +908,7 @@ export const api = {
     const query = params.size ? "?" + params.toString() : ""
     return apiRequest<{ domains: DomainDTO[] | null; dns_guidance: DNSGuidanceDTO }>("/api/applications/" + encodeURIComponent(applicationID) + "/environments/" + encodeURIComponent(environmentID) + "/domains" + query, { signal }).then((payload) => ({ ...payload, domains: payload.domains ?? [] }))
   },
+  allDomains: (signal?: AbortSignal) => apiRequest<{ domains: ListedDomainDTO[] }>("/api/domains", { signal }),
   createDomain: (applicationID: string, environmentID: string, input: { domain_name: string; service_id: string }) =>
     apiRequest<DomainMutationDTO>("/api/applications/" + encodeURIComponent(applicationID) + "/environments/" + encodeURIComponent(environmentID) + "/domains", { method: "POST", body: JSON.stringify(input) }),
   updateDomain: (applicationID: string, environmentID: string, domainID: string, input: { domain_name: string; service_id: string }) =>
@@ -956,6 +960,7 @@ export const queryKeys = {
   settings: ["settings"] as const,
   applications: ["applications"] as const,
   databases: ["databases"] as const,
+  allDomains: ["all-domains"] as const,
   databaseEngines: ["database-engines"] as const,
   backupDestinations: ["backup-destinations"] as const,
   databaseOperation: (id: string) => ["database-operations", id] as const,

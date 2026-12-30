@@ -37,6 +37,7 @@ const pageWords: Record<string, { detail: string; words?: string }> = {
   "/": { detail: "What is broken and what is running", words: "home dashboard" },
   "/projects": { detail: "What is deployed here" },
   "/databases": { detail: "Every database and its last backup", words: "postgres postgresql mysql mariadb mongodb redis valkey storage" },
+  "/domains": { detail: "Every address and if it works", words: "urls dns https ssl certificate sslip" },
   "/deployments": { detail: "What shipped, and if it worked", words: "deploys history" },
   "/observability": { detail: "Requests and server use over time", words: "metrics cpu memory" },
   "/health": { detail: "If HostForge itself is fine", words: "system status docker caddy webhooks disk storage" },

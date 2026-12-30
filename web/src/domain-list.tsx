@@ -12,12 +12,12 @@ import { Facts } from "@/components/facts"
 import { Field } from "@/components/field"
 import { PencilSimpleIcon, PlusIcon, TrashIcon } from "@/components/icons"
 import { EmptyState, LoadError, LoadingRows } from "@/components/states"
-import { Status, type Tone } from "@/components/status"
+import { Status } from "@/components/status"
 import { Tray } from "@/components/tray"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { WebAddress } from "@/components/web-address"
-import { dnsName, domainName } from "@/lib/domains"
+import { certificate, dnsName, domainName, isReady, routed } from "@/lib/domains"
 import { errorText } from "@/lib/format"
 import { type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { useRefreshServices } from "@/project-queries"
@@ -83,7 +83,7 @@ export function Domains({ projectID, environmentID, serviceID, apps, empty }: Do
     { label: "Address", render: (domain: DomainDTO) => <><WebAddress url={domain.url} copy />{domain.kind === "platform" && <span className="block text-small font-normal text-muted-foreground">Free address</span>}</> },
     ...(serviceID ? [] : [{ label: "App", render: ({ service_id }: DomainDTO) => <Link to={serviceTabPath({ projectID, environmentID, serviceID: service_id }, "domains")} className={textLink}>{apps.find(({ id }) => id === service_id)?.name ?? "Open"}</Link> }]),
     { label: "Routed", render: (domain: DomainDTO) => { const { tone, label } = routed(domain); return <Status tone={tone}>{label}</Status> } },
-    { label: "Certificate", render: (domain: DomainDTO) => { const { tone, label } = certificates[domain.ssl_status]; return <Status tone={tone}>{label}</Status> } },
+    { label: "Certificate", render: (domain: DomainDTO) => { const { tone, label } = certificate(domain); return <Status tone={tone}>{label}</Status> } },
     { label: "Actions", render: (domain: DomainDTO) => domain.kind === "platform"
       ? "Made by HostForge"
       : (
@@ -108,23 +108,6 @@ export function Domains({ projectID, environmentID, serviceID, apps, empty }: Do
       {custom.length > 0 && <DNSRecords domains={custom} guidance={guidance} checkOf={checkOf} busy={dns.isFetching} failed={dns.isError} onCheck={() => void dns.refetch()} />}
     </>
   )
-}
-
-function isReady({ publish_state, ssl_status }: DomainDTO) {
-  return publish_state === "published" && ssl_status === "ACTIVE"
-}
-
-type Fact = { tone: Tone; label: string }
-
-function routed({ publish_state }: DomainDTO): Fact {
-  if (publish_state === "published") return { tone: "good", label: "Yes" }
-  return publish_state === "invalid" ? { tone: "bad", label: "Failed" } : { tone: "off", label: "Not yet" }
-}
-
-const certificates: Record<DomainDTO["ssl_status"], Fact> = {
-  ACTIVE: { tone: "good", label: "Active" },
-  PENDING: { tone: "off", label: "Waiting" },
-  ERROR: { tone: "bad", label: "Failed" },
 }
 
 /** The message as the server gave it, then what to change. */

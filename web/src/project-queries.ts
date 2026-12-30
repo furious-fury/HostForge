@@ -103,7 +103,7 @@ export function useConnectedDatabases(project: ProjectDetail, environmentID: str
 
 export function useRefreshServices() {
   const queryClient = useQueryClient()
-  return () => Promise.all([queryKeys.applications, queryKeys.databases, ["services"], ["deployments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+  return () => Promise.all([queryKeys.applications, queryKeys.databases, queryKeys.allDomains, ["services"], ["deployments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 /** When a deploy ends, its service changes too. Pages that show services use this. */
