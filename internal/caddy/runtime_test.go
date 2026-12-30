@@ -256,3 +256,19 @@ func TestRenderConfigServesPlainHTTPOnlyWhereAsked(t *testing.T) {
 		t.Errorf("a domain with a certificate must redirect:\n%s", ready)
 	}
 }
+
+// The dashboard answers on both names: a real one with a public certificate,
+// and the bare IP for the day that sslip.io or the certificate fails.
+func TestRenderFreeControlPlaneConfigKeepsTheBareIP(t *testing.T) {
+	got := RenderFreeControlPlaneConfig("hostforge.203-0-113-4.sslip.io", "203.0.113.4", 443)
+	name, ip, ok := strings.Cut(got, "https://203.0.113.4 {")
+	if !ok || !strings.Contains(name, "https://hostforge.203-0-113-4.sslip.io {") {
+		t.Fatalf("both addresses expected:\n%s", got)
+	}
+	if strings.Contains(name, "tls") || !strings.Contains(ip, "tls internal") {
+		t.Fatalf("only the bare IP uses the internal CA:\n%s", got)
+	}
+	if strings.Count(got, "reverse_proxy 127.0.0.1:8080") != 2 {
+		t.Fatalf("both must lead to the dashboard:\n%s", got)
+	}
+}

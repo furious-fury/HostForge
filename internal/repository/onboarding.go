@@ -12,23 +12,50 @@ import (
 // GetOnboardingState returns the singleton onboarding state.
 func (s *Store) GetOnboardingState(ctx context.Context) (models.OnboardingState, error) {
 	var out models.OnboardingState
-	var github, ingress, complete int
-	var completedAt, updatedAt string
+	var github, ingress, complete, free int
+	var completedAt, updatedAt, addressAt, webhookAt, finishedAt string
 	err := s.db.QueryRowContext(ctx, `
 		SELECT CASE WHEN github_app_complete=1 OR EXISTS(SELECT 1 FROM github_app WHERE id=1) THEN 1 ELSE 0 END,
-		       platform_domain,permanent_ingress_complete,bootstrap_complete,completed_at,updated_at
-		FROM onboarding_state WHERE id=1`).Scan(&github, &out.PlatformDomain, &ingress, &complete, &completedAt, &updatedAt)
+		       platform_domain,permanent_ingress_complete,bootstrap_complete,completed_at,updated_at,
+		       free_address,address_changed_at,webhook_received_at,setup_finished_at
+		FROM onboarding_state WHERE id=1`).Scan(&github, &out.PlatformDomain, &ingress, &complete, &completedAt, &updatedAt,
+		&free, &addressAt, &webhookAt, &finishedAt)
 	if err != nil {
 		return out, fmt.Errorf("get onboarding state: %w", err)
 	}
 	out.GitHubAppComplete, out.PermanentIngressComplete, out.BootstrapComplete = github != 0, ingress != 0, complete != 0
 	out.CompletedAt, out.UpdatedAt = parseTime(completedAt), parseTime(updatedAt)
+	out.FreeAddress, out.AddressChangedAt = free != 0, parseTime(addressAt)
+	out.WebhookReceivedAt, out.SetupFinishedAt = parseTime(webhookAt), parseTime(finishedAt)
 	return out, nil
 }
 
 // MarkGitHubAppComplete records a successfully persisted GitHub App.
 func (s *Store) MarkGitHubAppComplete(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE onboarding_state SET github_app_complete=1, updated_at=? WHERE id=1`, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// UseFreeAddress records that Caddy serves the dashboard on its sslip.io
+// address. It changes nothing when a platform domain is set.
+func (s *Store) UseFreeAddress(ctx context.Context) error {
+	now := time.Now().UTC().Format(time.RFC3339)
+	_, err := s.db.ExecContext(ctx, `
+		UPDATE onboarding_state
+		SET free_address=1,address_changed_at=?,webhook_received_at='',updated_at=?
+		WHERE id=1 AND free_address=0 AND platform_domain=''`, now, now)
+	return err
+}
+
+// RecordWebhook remembers that GitHub reached this server.
+func (s *Store) RecordWebhook(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE onboarding_state SET webhook_received_at=? WHERE id=1`, time.Now().UTC().Format(time.RFC3339))
+	return err
+}
+
+// FinishSetup ends the guided setup. The first time counts.
+func (s *Store) FinishSetup(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE onboarding_state SET setup_finished_at=? WHERE id=1 AND setup_finished_at=''`, time.Now().UTC().Format(time.RFC3339))
 	return err
 }
 
@@ -45,20 +72,13 @@ func (s *Store) CompleteOnboarding(ctx context.Context, domain string) error {
 	}
 	defer tx.Rollback()
 	now := time.Now().UTC().Format(time.RFC3339)
-	res, err := tx.ExecContext(ctx, `
+	if _, err := tx.ExecContext(ctx, `
 		UPDATE onboarding_state
-		SET github_app_complete=1,platform_domain=?,permanent_ingress_complete=1,bootstrap_complete=1,completed_at=?,updated_at=?
-		WHERE id=1 AND (github_app_complete=1 OR EXISTS(SELECT 1 FROM github_app WHERE id=1))`,
-		d, now, now)
-	if err != nil {
+		SET platform_domain=?,permanent_ingress_complete=1,bootstrap_complete=1,completed_at=?,updated_at=?,
+		    free_address=0,address_changed_at=?,webhook_received_at=''
+		WHERE id=1`,
+		d, now, now, now); err != nil {
 		return fmt.Errorf("complete onboarding: %w", err)
-	}
-	n, err := res.RowsAffected()
-	if err != nil {
-		return err
-	}
-	if n != 1 {
-		return fmt.Errorf("github app must be completed first")
 	}
 	// Addresses generated before now are under sslip.io. A custom domain may
 	// already hold the new name; that address is dropped, and the caller's
@@ -131,7 +151,7 @@ func (s *Store) UpdatePlatformDomain(ctx context.Context, currentDomain, nextDom
 		WHERE hostname=? OR hostname LIKE ?`, current, next, stamp, current, "%."+current); err != nil {
 		return fmt.Errorf("move absent database gateway endpoints: %w", err)
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE onboarding_state SET platform_domain=?,updated_at=? WHERE id=1 AND platform_domain=?`, next, stamp, current)
+	result, err := tx.ExecContext(ctx, `UPDATE onboarding_state SET platform_domain=?,updated_at=?,address_changed_at=?,webhook_received_at='' WHERE id=1 AND platform_domain=?`, next, stamp, stamp, current)
 	if err != nil {
 		return fmt.Errorf("update platform domain: %w", err)
 	}

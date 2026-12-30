@@ -26,6 +26,11 @@ changes, since the API has not yet reached 1.0 stability.
 - **A Databases page.** It lists every database in every project with its state,
   storage, last backup and outside access, and warns when a database has no
   backup schedule.
+- **Setup without a domain.** The dashboard can have a free sslip.io address with
+  HTTPS. An own domain is now optional and no longer needs GitHub first. The
+  bare IP address keeps working beside the free one.
+- **HostForge knows if GitHub reaches it.** It asks GitHub when no webhook came
+  in yet, so the UI does not promise a deploy on push that cannot happen.
 - **A new Settings page with tabs.** General changes the memory and CPU limit of
   apps, the number of deploys at the same time, and how long you stay signed in.
   The environment file gives the first values. A saved value wins and needs no

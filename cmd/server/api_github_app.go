@@ -88,6 +88,8 @@ func (s *server) handleGitHubAppRoutes(w http.ResponseWriter, r *http.Request) {
 		s.handleGitHubAppManifest(w, r)
 	case path == "app/manifest/exchange":
 		s.handleGitHubAppExchange(w, r)
+	case path == "webhook":
+		s.handleGitHubWebhookState(w, r)
 	case path == "installations":
 		s.handleGitHubInstallations(w, r)
 	case path == "installations/sync":

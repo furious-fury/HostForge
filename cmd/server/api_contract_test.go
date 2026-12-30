@@ -837,9 +837,11 @@ func TestPlatformDomainSettingsRejectInvalidAndUnconfiguredUpdates(t *testing.T)
 	s.handleSettingsRoutes(invalid, httptest.NewRequest(http.MethodPatch, "/api/settings/platform-domain", strings.NewReader(`{"domain":"not a domain"}`)))
 	assertAPIError(t, invalid, http.StatusBadRequest, "invalid_platform_domain")
 
+	// The first own domain takes the same way as every later one.
+	s.cfg.DNSServerIPv4 = "203.0.113.9"
 	unconfigured := httptest.NewRecorder()
-	s.handleSettingsRoutes(unconfigured, httptest.NewRequest(http.MethodPatch, "/api/settings/platform-domain", strings.NewReader(`{"domain":"forge.example.com"}`)))
-	assertAPIError(t, unconfigured, http.StatusConflict, "platform_domain_not_configured")
+	s.handleSettingsRoutes(unconfigured, httptest.NewRequest(http.MethodPatch, "/api/settings/platform-domain", strings.NewReader(`{"domain":"forge.invalid"}`)))
+	assertAPIError(t, unconfigured, http.StatusConflict, "platform_dns_not_ready")
 }
 
 func TestPlatformDNSChecksTheDashboardAndTheApps(t *testing.T) {

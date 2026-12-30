@@ -7,7 +7,8 @@ Collection fields are always JSON arrays. Empty applications, services, deployme
 ## Authentication and bootstrap
 
 - `GET|POST|DELETE /auth/session`
-- `GET|PATCH /api/onboarding`
+- `GET|PATCH /api/onboarding` (a change has one of `platform_domain`, `free_address: true` for the sslip.io address of the dashboard, or `finished: true` to end the setup. The first live app also ends it)
+- `GET /api/github/webhook` (`state` is `reached`, `failed` with the reason of GitHub, `unknown`, or `local` for a computer that GitHub cannot reach)
 - `GET /api/system/status`
 - `GET /api/system/host/snapshot`
 - `GET /api/system/host/history?points=120`

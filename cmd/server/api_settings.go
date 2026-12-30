@@ -336,7 +336,7 @@ func (s *server) handleSettingsPlatformDomainUpdate(w http.ResponseWriter, r *ht
 	}
 	current := strings.ToLower(strings.TrimSpace(state.PlatformDomain))
 	if !state.BootstrapComplete || current == "" {
-		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "platform_domain_not_configured"})
+		s.registerPlatformDomain(w, r, next)
 		return
 	}
 	if current == next {

@@ -143,6 +143,9 @@ func (s *Store) ActivateServiceDeployment(ctx context.Context, serviceID, enviro
 	if n == 0 {
 		return ErrEnvironmentNotFound
 	}
+	// A live app is the end of the guided setup. The app already runs, so a
+	// failure here must not fail its deploy.
+	_ = s.FinishSetup(ctx)
 	return nil
 }
 

@@ -29,3 +29,15 @@ func SslipDomainFor(raw string) string {
 	}
 	return strings.ReplaceAll(ip.String(), ".", "-") + ".sslip.io"
 }
+
+// FreeDashboardHost is the sslip.io name of the dashboard, or empty when this
+// server cannot have one: its address is not public, or HostForge does not
+// manage the Caddy that serves the dashboard.
+func (c *Config) FreeDashboardHost() string {
+	domain := c.FreeDomain()
+	if domain == "" || c.LocalAppAddresses || !c.BootstrapEnabled ||
+		strings.TrimSpace(c.CaddyRootConfig) == "" || strings.TrimSpace(c.CaddyControlPlanePath) == "" {
+		return ""
+	}
+	return "hostforge." + domain
+}
