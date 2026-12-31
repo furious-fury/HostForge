@@ -37,6 +37,7 @@ func ValidMessages(list []string) bool {
 // Why a deploy failed, in the words of the dashboard: web/src/lib/deployments.ts.
 var deployReasons = map[string]string{
 	"clone_failed":                       "HostForge could not get the code from GitHub.",
+	"commit_checkout_failed":             "HostForge could not get this version of the code from GitHub.",
 	"git_auth_prepare_failed":            "HostForge could not get the code from GitHub.",
 	"invalid_root_directory":             "The root folder is not a folder of the repository.",
 	"railpack_build_failed":              "The build stopped.",

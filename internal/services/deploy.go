@@ -93,8 +93,8 @@ func recordDeployObs(ctx context.Context, log *slog.Logger, job DeployJob, step,
 // an error that unwraps to ctx.Err().
 //
 // Call this before starting any phase a cancel should be able to stop.
-// CheckoutCommit and HeadCommit take no context argument at all, so this is
-// the only thing that can stop them; even where the next call does respect
+// HeadCommit takes no context argument at all, so this is the only thing that
+// can stop it; even where the next call does respect
 // ctx, a cancel landing in the gap between two steps would otherwise be
 // silently absorbed by whichever step happens to run next. There are
 // deliberately no boundaries once cutover begins (ActivateServiceDeployment
@@ -230,7 +230,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 
 	if requestedCommit := strings.TrimSpace(job.Deployment.CommitHash); requestedCommit != "" {
-		if err := git.CheckoutCommit(job.Worktree, requestedCommit); err != nil {
+		if err := git.CheckoutCommit(ctx, job.RepoURL, job.Worktree, requestedCommit, gitAuth); err != nil {
 			e := ErrCode("commit_checkout_failed", err)
 			markFailed(e)
 			_, _ = fmt.Fprintf(combinedOut, "hostforge: commit checkout failed: %v\n", err)

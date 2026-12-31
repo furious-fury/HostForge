@@ -47,6 +47,8 @@ An app with a [storage folder](/docs/apps-and-variables#files-that-your-app-save
 
 Open the deployment that worked and choose **Roll back to this version**. HostForge builds that commit again and puts it live, as a new deployment. It uses the variables that you have now, and it does not change your database: the [command before each deploy](/docs/apps-and-variables#a-command-before-each-deploy) does not run.
 
+This also works for a version that is not on the branch any more, for example after a force push. The commit must still be on GitHub.
+
 ## When a deploy fails
 
 - **Get code.** Check that HostForge may read the repository in [Settings > Git providers](/docs/settings#git-providers).

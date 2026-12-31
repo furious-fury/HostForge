@@ -347,6 +347,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 | Code | Say | Button |
 |---|---|---|
 | `clone_failed`, `git_auth_prepare_failed` | HostForge could not get the code from GitHub. | Check GitHub |
+| `commit_checkout_failed` | HostForge could not get this version of the code from GitHub. | Open the log |
 | `invalid_root_directory` | The root folder is not a folder of the repository. | Check the root folder |
 | `railpack_build_failed` | The build stopped. The error is below. | Open the log |
 | `health_check_failed` | The app started but did not answer on its health path. | Check the health path |
