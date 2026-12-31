@@ -47,6 +47,8 @@ HostForge can back up databases, and the [storage folders](/docs/apps-and-variab
 
 The **Backups** page shows every database and every app with files. Failed backups come first, then everything without a schedule.
 
+The schedule says for how many days a backup stays. **The last backup that worked stays longer**, until a newer one works. So you always have one, also when new backups fail or the schedule is off. After you delete the database or the app, its backups go on their date.
+
 ### Backups of a database
 
 A backup can become a new database, or replace the data of the current one.

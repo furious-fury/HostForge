@@ -2,6 +2,7 @@ package repository
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -193,5 +194,44 @@ func TestFileBackupsOutliveTheirApp(t *testing.T) {
 	}
 	if err := test.store.DeleteBackupDestination(ctx, test.schedule.DestinationID); err != nil {
 		t.Errorf("delete an empty bucket: %v", err)
+	}
+}
+
+func TestTheLastGoodFileBackupDoesNotExpire(t *testing.T) {
+	test := newFileBackupTest(t)
+	good := test.finish(test.queue(), "/data")
+	failed := test.queue()
+	if err := errors.Join(
+		test.store.StartFileBackup(t.Context(), failed.ID, []string{"/data"}),
+		test.store.FailFileBackup(t.Context(), failed.ID, "bucket_unreachable", "no answer"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := test.store.db.ExecContext(t.Context(), `UPDATE operations SET status='failed' WHERE id=?`, failed.OperationID); err != nil {
+		t.Fatal(err)
+	}
+	expired := func() []string {
+		t.Helper()
+		backups, err := test.store.ListExpiredFileBackups(t.Context(), time.Now().AddDate(1, 0, 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids := []string{}
+		for _, backup := range backups {
+			ids = append(ids, backup.ID)
+		}
+		return ids
+	}
+	if got := expired(); !slices.Equal(got, []string{failed.ID}) {
+		t.Errorf("expired = %v, want only the failed one and not %s", got, good.ID)
+	}
+
+	// The times have whole seconds.
+	if _, err := test.store.db.ExecContext(t.Context(), `UPDATE file_backups SET created_at=? WHERE id=?`, time.Now().Add(-time.Hour).UTC().Format(time.RFC3339), good.ID); err != nil {
+		t.Fatal(err)
+	}
+	newer := test.finish(test.queue(), "/data")
+	if got := expired(); !slices.Contains(got, good.ID) || slices.Contains(got, newer.ID) {
+		t.Errorf("after a newer good one, expired = %v, want %s and not %s", got, good.ID, newer.ID)
 	}
 }

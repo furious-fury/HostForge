@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -202,4 +203,75 @@ func TestDatabaseRestoreQueueRequiresCompatibleTargetAndSafetyBackup(t *testing.
 	if err != nil || claimed.ID != safetyOperation.ID {
 		t.Fatalf("restore ran before its safety backup: claimed=%+v safety=%+v err=%v", claimed, safetyOperation, err)
 	}
+}
+
+func TestTheLastGoodDatabaseBackupDoesNotExpire(t *testing.T) {
+	store, ctx := newTestStore(t), t.Context()
+	bucket, err := store.CreateBackupDestination(ctx, CreateBackupDestinationInput{Name: "S3", Provider: "s3", Endpoint: "https://s3.example.com", Region: "test", Bucket: "backups", AccessKeyCT: []byte("access"), SecretKeyCT: []byte("secret")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	project, err := store.CreateApplication(ctx, "Shop", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := store.ListApplicationEnvironments(ctx, project.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := store.CreateDatabaseService(ctx, CreateDatabaseServiceInput{ApplicationID: project.ID, Name: "orders", Engine: "postgresql", DefaultVersion: "18", Instances: []CreateDatabaseInstanceInput{{EnvironmentID: environments[0].ID, EngineVersion: "18", ImageRef: "postgres@sha256:test", NetworkAlias: "orders", InternalPort: 5432, VolumeName: "orders", ResourcePreset: "standard", CPULimitMillis: 1000, MemoryLimitBytes: 1 << 30, DatabaseName: "orders", Username: "orders", PasswordCT: []byte("sealed"), AdminPasswordCT: []byte("admin")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	instance := created.Instances[0].ID
+	if _, err := store.UpdateDatabaseOperation(ctx, created.Operations[0].ID, "success", "ready", 100, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.UpdateDatabaseInstanceState(ctx, instance, UpdateDatabaseInstanceStateInput{DockerContainerID: "container", DesiredState: "running", Status: "healthy"}); err != nil {
+		t.Fatal(err)
+	}
+	backup := func(status string, age time.Duration) string {
+		t.Helper()
+		queued, operation, err := store.QueueDatabaseBackup(ctx, instance, bucket.ID, "manual", "operator", 30, 60)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.UpdateDatabaseOperation(ctx, operation.ID, status, "end", 100, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.CompleteDatabaseBackup(ctx, queued.ID, CompleteDatabaseBackupInput{Status: status, ObjectKey: "key", ArchiveFormat: "postgresql-custom+gzip+aead", Checksum: "abc", CompressedSize: 10, EncryptionAlgorithm: "AES-256-GCM-CHUNKED", EncryptedDataKey: []byte("wrapped")}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.db.ExecContext(ctx, `UPDATE database_backups SET created_at=? WHERE id=?`, time.Now().Add(-age).UTC().Format(time.RFC3339), queued.ID); err != nil {
+			t.Fatal(err)
+		}
+		return queued.ID
+	}
+	expect := func(when string, want ...string) {
+		t.Helper()
+		expired, err := store.ListExpiredDatabaseBackups(ctx, time.Now().AddDate(1, 0, 0), 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := []string{}
+		for _, backup := range expired {
+			got = append(got, backup.ID)
+		}
+		slices.Sort(got)
+		slices.Sort(want)
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: expired = %v, want %v", when, got, want)
+		}
+	}
+
+	good := backup("success", 3*time.Hour)
+	backup("failed", 2*time.Hour)
+	expect("only a failed one is newer")
+	newer := backup("success", time.Hour)
+	expect("after a newer good one", good)
+	// The backups of a deleted database go on their date, like the page says.
+	if _, err := store.db.ExecContext(ctx, `UPDATE database_backups SET database_instance_id=NULL`); err != nil {
+		t.Fatal(err)
+	}
+	expect("after the database was deleted", good, newer)
 }

@@ -481,11 +481,20 @@ func (s *Store) MarkDatabaseBackupRunning(ctx context.Context, id string) error 
 	return nil
 }
 
+// ListExpiredDatabaseBackups returns the backups whose date passed, but not the
+// last good one of a database that still exists.
 func (s *Store) ListExpiredDatabaseBackups(ctx context.Context, at time.Time, limit int) ([]DatabaseBackup, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT `+databaseBackupColumns+` FROM database_backups b WHERE status IN ('success','deleting') AND expires_at<>'' AND expires_at<=? AND NOT EXISTS (SELECT 1 FROM database_restore_jobs r WHERE r.backup_id=b.id OR r.safety_backup_id=b.id) ORDER BY expires_at,id LIMIT ?`, at.UTC().Format(time.RFC3339), limit)
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT `+databaseBackupColumns+` FROM database_backups b
+		WHERE status IN ('success','deleting') AND expires_at<>'' AND expires_at<=?
+		  AND NOT EXISTS (SELECT 1 FROM database_restore_jobs r WHERE r.backup_id=b.id OR r.safety_backup_id=b.id)
+		  AND (b.status='deleting' OR b.database_instance_id IS NULL OR EXISTS (
+		      SELECT 1 FROM database_backups newer
+		      WHERE newer.database_instance_id=b.database_instance_id AND newer.status='success' AND (newer.created_at,newer.id)>(b.created_at,b.id)))
+		ORDER BY expires_at,id LIMIT ?`, at.UTC().Format(time.RFC3339), limit)
 	if err != nil {
 		return nil, err
 	}

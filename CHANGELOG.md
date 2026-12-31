@@ -100,6 +100,9 @@ changes, since the API has not yet reached 1.0 stability.
 - **Two apps can deploy at the same time without a clash.** Both could get the
   same port, for example after one push to a repository with two apps. Then the
   second deploy failed.
+- **The last backup that worked is never deleted because of its age.** When new
+  backups kept failing, the old ones still went after their days, until none was
+  left. Now the newest good one stays until there is a newer one.
 
 ### Security
 
