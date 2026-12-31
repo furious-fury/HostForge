@@ -125,6 +125,21 @@ Backup restore defaults to `new_service`, which provisions an isolated target wi
 
 Database operations are claimed with renewable database-backed leases and expose an `attempt_count` without exposing lease-owner internals. Expired leases atomically requeue the operation and its backup, restore, or upgrade companion record; each backup is linked to its owning operation so retries cannot select a different queued attempt. Backup and restore queue admission is globally bounded by `HOSTFORGE_DATABASE_TRANSFER_MAX_PER_HOUR`; an exhausted limit returns `429` with `database_transfer_rate_limited`. Runtime execution is bounded separately by `HOSTFORGE_DATABASE_OPERATION_CONCURRENCY`.
 
+## Scheduled jobs
+
+A job is a command that an application service runs at fixed times in one environment.
+
+- `GET /api/scheduled-jobs` returns `jobs`, the jobs of every app.
+- `GET` and `POST /api/services/:serviceID/scheduled-jobs/:environmentID` list the jobs of one app and add one. The body is `{"name", "command", "schedule", "timezone", "timeout_minutes", "enabled"}`. The schedule is a five-field cron expression, the timezone an IANA name, and the time limit 1 to 1440 minutes.
+- `PUT` and `DELETE /api/scheduled-jobs/:jobID` change and delete a job. `PUT` takes the same body, with every field. A job that runs cannot be deleted (`409 scheduled_job_busy`).
+- `GET /api/scheduled-jobs/:jobID/runs` returns the last 50 `runs`, newest first. `POST` queues a run and returns `202`.
+- `GET /api/scheduled-job-runs/:runID/log` returns `run` and `log`, the end of its output. It also works while the job runs.
+- `POST /api/scheduled-job-runs/:runID/stop` returns `202`. The run ends as `cancelled`.
+
+A run has its own container, from the image of the live version and with the variables that are saved at that moment. One job has one run at a time, and a run that is due while the last one still runs is left out. Four jobs run at the same time on the server; more wait. A stopped app skips its scheduled runs. If HostForge was off at the time of a run, the job runs once when HostForge starts. A run that a restart of HostForge interrupts fails with `interrupted` and does not start again. Jobs and a restore of the files of the same app exclude each other (`409 scheduled_job_restore_runs`, `409 file_restore_job_runs`). Services with `runtime` `compose` have no jobs (`409 scheduled_job_compose`).
+
+`failing` says that the last run that ended by itself failed. Other values of `error_code` on a run are `scheduled_job_exit_code` with `exit_code`, `scheduled_job_timeout`, `scheduled_job_out_of_memory`, `scheduled_job_start_failed` and `scheduled_job_no_version`.
+
 ## Deployments and runtime
 
 - `GET /api/deployments`

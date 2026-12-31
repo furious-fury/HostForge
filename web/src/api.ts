@@ -427,6 +427,38 @@ export type FileRestoreDTO = {
 /** A folder without a size was not measured in time. */
 export type FileFolderDTO = { path: string; size_bytes?: number }
 
+/** One run of a scheduled job. A time that is not known is the year 1. */
+export type ScheduledJobRunDTO = {
+  id: string
+  job_id: string
+  command: string
+  trigger_kind: "manual" | "scheduled"
+  status: "queued" | "running" | "success" | "failed" | "cancelled"
+  error_code?: string
+  exit_code?: number
+  created_at: string
+  started_at: string
+  completed_at: string
+}
+
+/** What the form of a job saves. */
+export type ScheduledJobInput = { name: string; command: string; schedule: string; timezone: string; timeout_minutes: number; enabled: boolean }
+
+/** A command that an app runs at fixed times in one environment. */
+export type ScheduledJobDTO = ScheduledJobInput & {
+  id: string
+  service_id: string
+  service_name: string
+  application_id: string
+  application_name: string
+  environment_id: string
+  environment_name: string
+  /** The last run that ended by itself failed. */
+  failing: boolean
+  next_run_at: string
+  last_run: ScheduledJobRunDTO | null
+}
+
 /** One app in one environment that has files to back up. */
 export type AppWithFilesDTO = {
   service_id: string
@@ -805,7 +837,7 @@ export type CleanupDTO = {
   last: { finished_at: string; freed_bytes: number; images: number; containers: number; build_logs: number; folders: number; failed: CleanupPart[] } | null
 }
 
-export type NotificationKind = "deploy_failed" | "app_crashed" | "backup_failed" | "disk_low" | "deploy_worked"
+export type NotificationKind = "deploy_failed" | "app_crashed" | "backup_failed" | "job_failed" | "disk_low" | "deploy_worked"
 
 export type NotificationServiceKind = "slack" | "discord" | "telegram" | "email"
 
@@ -1079,6 +1111,15 @@ export const api = {
     apiRequest<{ status: "saved" }>(appFileBackupsPath(serviceID, environmentID), { method: "PUT", body: JSON.stringify(input) }),
   restoreFileBackup: (id: string, confirmation: string) => apiRequest<{ status: "queued" }>(`/api/file-backups/${encodeURIComponent(id)}/restore`, { method: "POST", body: JSON.stringify({ confirmation }) }),
   deleteFileBackup: (id: string) => apiRequest<{ status: "deleted" }>(`/api/file-backups/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  scheduledJobs: (signal?: AbortSignal) => apiRequest<{ jobs: ScheduledJobDTO[] }>("/api/scheduled-jobs", { signal }),
+  appScheduledJobs: (serviceID: string, environmentID: string, signal?: AbortSignal) => apiRequest<{ jobs: ScheduledJobDTO[] }>(appScheduledJobsPath(serviceID, environmentID), { signal }),
+  createScheduledJob: (serviceID: string, environmentID: string, input: ScheduledJobInput) => apiRequest<{ job: ScheduledJobDTO }>(appScheduledJobsPath(serviceID, environmentID), { method: "POST", body: JSON.stringify(input) }),
+  updateScheduledJob: (id: string, input: ScheduledJobInput) => apiRequest<{ job: ScheduledJobDTO }>(`/api/scheduled-jobs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(input) }),
+  deleteScheduledJob: (id: string) => apiRequest<{ status: "deleted" }>(`/api/scheduled-jobs/${encodeURIComponent(id)}`, { method: "DELETE" }),
+  scheduledJobRuns: (id: string, signal?: AbortSignal) => apiRequest<{ runs: ScheduledJobRunDTO[] }>(`/api/scheduled-jobs/${encodeURIComponent(id)}/runs`, { signal }),
+  runScheduledJob: (id: string) => apiRequest<{ run: ScheduledJobRunDTO }>(`/api/scheduled-jobs/${encodeURIComponent(id)}/runs`, { method: "POST" }),
+  scheduledJobLog: (runID: string, signal?: AbortSignal) => apiRequest<{ run: ScheduledJobRunDTO; log: string }>(`/api/scheduled-job-runs/${encodeURIComponent(runID)}/log`, { signal }),
+  stopScheduledJobRun: (runID: string) => apiRequest<{ status: "stopping" }>(`/api/scheduled-job-runs/${encodeURIComponent(runID)}/stop`, { method: "POST" }),
   databases: (signal?: AbortSignal) => apiRequest<{ databases: ListedDatabaseDTO[] }>("/api/databases", { signal }),
   deletedDatabaseBackups: (signal?: AbortSignal) => apiRequest<{ backups: DeletedDatabaseBackupDTO[] }>("/api/database-backups/deleted", { signal }),
   createDatabaseBackup: (instanceID: string) => apiRequest<{ backup: DatabaseBackupDTO; operation: DatabaseOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { method: "POST" }),
@@ -1207,6 +1248,10 @@ function appFileBackupsPath(serviceID: string, environmentID: string) {
   return `/api/services/${encodeURIComponent(serviceID)}/file-backups/${encodeURIComponent(environmentID)}`
 }
 
+function appScheduledJobsPath(serviceID: string, environmentID: string) {
+  return `/api/services/${encodeURIComponent(serviceID)}/scheduled-jobs/${encodeURIComponent(environmentID)}`
+}
+
 /** For a link, so the browser saves the file while it arrives. */
 export function fileBackupDownloadURL(id: string) {
   return `/api/file-backups/${encodeURIComponent(id)}/download`
@@ -1246,6 +1291,10 @@ export const queryKeys = {
   service: (id: string) => ["services", id] as const,
   fileBackups: ["file-backups"] as const,
   appFileBackups: (serviceID: string, environmentID: string) => ["file-backups", serviceID, environmentID] as const,
+  scheduledJobs: ["scheduled-jobs"] as const,
+  appScheduledJobs: (serviceID: string, environmentID: string) => ["scheduled-jobs", serviceID, environmentID] as const,
+  scheduledJobRuns: (jobID: string) => ["scheduled-jobs", "runs", jobID] as const,
+  scheduledJobLog: (runID: string) => ["scheduled-job-log", runID] as const,
   storage: ["storage"] as const,
   serviceStorage: (id: string) => ["storage", id] as const,
   domains: (applicationID: string, environmentID: string, serviceID = "") => ["domains", applicationID, environmentID, serviceID] as const,

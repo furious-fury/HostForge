@@ -27,6 +27,7 @@ var (
 	ErrFileBackupNoFiles     = errors.New("file_backup_no_files")
 	ErrFileBackupNoSchedule  = errors.New("file_backup_no_schedule")
 	ErrFileBackupDestination = errors.New("backup_destination_not_found")
+	ErrFileRestoreJobRuns    = errors.New("file_restore_job_runs")
 )
 
 // FileBackupSchedule says when the files of one app in one environment are
@@ -420,6 +421,15 @@ func (s *Store) QueueFileRestore(ctx context.Context, backup FileBackup, lockKey
 	}
 	if busy {
 		return ErrFileBackupBusy
+	}
+	// A job writes to the same files.
+	var jobRuns bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM operations WHERE kind=? AND status IN ('queued','running') AND service_id=? AND environment_id=?)`,
+		ScheduledJobOperationKind, backup.ServiceID, backup.EnvironmentID).Scan(&jobRuns); err != nil {
+		return fmt.Errorf("check for running jobs: %w", err)
+	}
+	if jobRuns {
+		return ErrFileRestoreJobRuns
 	}
 	now, operationID := time.Now().UTC(), newID()
 	safetyID, err := insertFileBackupTx(ctx, tx, newFileBackup{

@@ -70,7 +70,7 @@ function Deployment({ deployment }: { deployment: DeploymentDTO }) {
         {deployment.commit_message && <span className="font-semibold text-foreground">{deployment.commit_message} </span>}
         {place}
       </p>
-      {deployment.application_id && <ServiceTabs active="Deployments" place={{ projectID: deployment.application_id, environmentID: deployment.environment_id, serviceID: deployment.service_id }} />}
+      {deployment.application_id && <ServiceTabs active="Deployments" place={{ projectID: deployment.application_id, environmentID: deployment.environment_id, serviceID: deployment.service_id }} detail={service.data} />}
 
       {deployment.status === "FAILED" && <Failure deployment={deployment} service={service.data} />}
       {deployment.status === "CANCELLED" && <p className="text-body">You cancelled this deploy. {whatIsLive(deployment, service.data)}</p>}

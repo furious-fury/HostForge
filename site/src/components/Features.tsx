@@ -45,9 +45,9 @@ const memory = [4, 4, 4, 5, 5, 5, 5, 5, 6, 6, 7, 7, 7, 6, 6, 6, 6, 5, 5, 5, 6, 6
 const more = [
   ["Private network", "Apps reach their databases inside the server. No database is open to the internet unless you turn it on."],
   ["Sign in with GitHub", "Or with a password. One command on the server lets you back in if you lose both."],
-  ["A message when something fails", "In Slack, Discord, Telegram or by email: a failed deploy, a crashed app, a failed backup, or a disk that is almost full."],
+  ["A message when something fails", "In Slack, Discord, Telegram or by email: a failed deploy, a crashed app, a failed backup or job, or a disk that is almost full."],
   ["A limit for each app", "Set the memory and CPU, so one app cannot take the whole server. Old images and logs go away by themselves."],
-  ["Activity", "One list of what changed on the server, when, and what failed. Filter it by project or by day."],
+  ["Scheduled jobs", "Run a command of your app every night or every five minutes. You see its output live, and why it failed."],
   ["Works on your phone", "Every page of the dashboard, in light or dark, with the color you like."],
 ];
 

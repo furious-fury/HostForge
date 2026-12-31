@@ -433,6 +433,10 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 		s.handleServiceFileBackups(w, r, service, parts[2])
 		return
 	}
+	if len(parts) == 3 && parts[1] == "scheduled-jobs" {
+		s.handleServiceScheduledJobs(w, r, service, parts[2])
+		return
+	}
 	if len(parts) == 4 && parts[1] == "environments" {
 		if service.ServiceType != "application" {
 			writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "service_type_not_deployable"})

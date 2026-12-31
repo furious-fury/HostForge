@@ -92,7 +92,7 @@ type PlatformEventFilter struct {
 const backupOperation = "(e.event_type='database_operation' AND (e.message LIKE 'Database backup %' OR e.message LIKE 'Database restore %') AND e.message NOT LIKE 'Database restore deleted %')"
 
 var eventGroups = map[string]string{
-	"projects":  "e.event_type IN ('application','service','runtime','app_health')",
+	"projects":  "e.event_type IN ('application','service','runtime','app_health','scheduled_job')",
 	"settings":  "e.event_type IN ('configuration','integration','access','server_disk')",
 	"domains":   "e.event_type='domain'",
 	"databases": "(e.event_type IN ('database','database_binding','database_external_access') OR (e.event_type='database_operation' AND NOT " + backupOperation + "))",
@@ -121,7 +121,7 @@ const listedEventSelect = `
 		LEFT JOIN services svc ON svc.id=e.service_id
 		LEFT JOIN database_operations op ON e.event_type='database_operation' AND op.id=e.detail
 		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail
-		LEFT JOIN operations files ON e.event_type IN ('file_backup','file_restore') AND files.id=e.detail`
+		LEFT JOIN operations files ON e.event_type IN ('file_backup','file_restore','scheduled_job') AND files.id=e.detail`
 
 func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]ListedPlatformEvent, int64, error) {
 	limit := filter.Limit

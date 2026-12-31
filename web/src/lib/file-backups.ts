@@ -16,6 +16,7 @@ const problems: Record<string, string> = {
   file_backup_copy_failed: "HostForge could not copy the files. An app that keeps its SQLite file locked can cause this.",
   file_backup_needs_linux: "Backups of files work only when HostForge runs on Linux.",
   file_backup_app_deleted: "The app does not exist any more. You can still download the files.",
+  file_restore_job_runs: "A scheduled job of this app runs now, and it can change the files. Wait until it ends, or stop it on the Jobs tab.",
   file_restore_safety_failed: "The backup of the files you have now failed, so HostForge changed nothing.",
   file_restore_disk_full: "The server has too little free disk space for the old files. HostForge changed nothing.",
   file_restore_download_failed: "HostForge could not read the whole backup from the bucket. It changed nothing.",
@@ -38,7 +39,7 @@ export function filesSize(folders: readonly FileFolderDTO[]) {
 /** How many backups exist at the same time. Undefined for a cron schedule. */
 export function keptBackups(schedule: string, days: number) {
   const { every } = readSchedule(schedule)
-  return every === "6h" ? days * 4 : every === "day" ? days : every === "week" ? Math.ceil(days / 7) : undefined
+  return every === "5m" ? days * 288 : every === "1h" ? days * 24 : every === "6h" ? days * 4 : every === "day" ? days : every === "week" ? Math.ceil(days / 7) : undefined
 }
 
 /** "30 backups, up to 1.3 GB". Every backup is a full copy. */

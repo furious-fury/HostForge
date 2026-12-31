@@ -37,7 +37,7 @@ it("adds a channel with the usual messages, without a message for every deploy",
 
   await user.click(screen.getByRole("switch", { name: "The disk is almost full" }))
   await user.click(button)
-  await waitFor(() => expect(add).toHaveBeenLastCalledWith({ kind: "discord", settings: { webhook: address }, name: "Discord", messages: ["deploy_failed", "app_crashed", "backup_failed"] }))
+  await waitFor(() => expect(add).toHaveBeenLastCalledWith({ kind: "discord", settings: { webhook: address }, name: "Discord", messages: ["deploy_failed", "app_crashed", "backup_failed", "job_failed"] }))
 })
 
 it("changes, tests and removes a channel", async () => {

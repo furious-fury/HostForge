@@ -18,10 +18,11 @@ const (
 	DeployWorked = "deploy_worked"
 	AppCrashed   = "app_crashed"
 	BackupFailed = "backup_failed"
+	JobFailed    = "job_failed"
 	DiskLow      = "disk_low"
 )
 
-var kinds = []string{DeployFailed, AppCrashed, BackupFailed, DiskLow, DeployWorked}
+var kinds = []string{DeployFailed, AppCrashed, BackupFailed, JobFailed, DiskLow, DeployWorked}
 
 // ValidMessages reports whether every kind is known, and none is there twice.
 func ValidMessages(list []string) bool {
@@ -110,6 +111,14 @@ func messageAbout(ctx context.Context, store eventStore, event repository.Listed
 		message.Title = "Backup failed: " + place
 		message.Text = "The Backups page of the service says why. HostForge tells you when a backup works again."
 		return BackupFailed, message, nil
+
+	case event.EventType == services.ScheduledJobEvent && (event.Status == "failed" || event.Status == "success"):
+		// The event itself only comes when the result changes.
+		message := repository.QueuedNotification{Title: event.Message + ": " + place, Good: event.Status == "success", Path: servicePath(event) + "/jobs"}
+		if event.Status == "failed" {
+			message.Text = "The Jobs page of the app has the output. HostForge tells you when the job works again."
+		}
+		return JobFailed, message, nil
 
 	case event.EventType == services.AppHealthEvent:
 		return AppCrashed, repository.QueuedNotification{

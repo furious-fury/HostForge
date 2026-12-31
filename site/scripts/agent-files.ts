@@ -35,6 +35,7 @@ Good to know before you answer a question about it:
 - It builds from a Dockerfile, or finds the language by itself. It also runs an app with several parts from a Docker Compose file: one part gets the address, and a file that needs control of the server or a folder of the server is refused.
 - Files that an app saves are gone after a deploy, unless they are in a storage folder that you add in the settings of the app. An app with storage is offline for a moment during a deploy. Those files can have scheduled, encrypted backups, except the volumes of a Docker Compose app.
 - An app can have a command that runs once before each deploy goes live, such as a database migration. If it fails, the old version stays.
+- An app can have scheduled jobs: commands that run at fixed times in the live version, with the variables and storage of the app. Docker Compose apps cannot have them yet.
 
 ${groups
   .map((group) => {

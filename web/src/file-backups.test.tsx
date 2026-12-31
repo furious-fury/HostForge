@@ -156,5 +156,6 @@ it("counts the backups that exist at the same time", () => {
   expect(spaceForBackups("0 */6 * * *", 7, megabytes(1))).toBe("28 backups, up to 28 MB")
   expect(spaceForBackups("0 2 * * 1", 7, megabytes(1))).toBe("1 backup, up to 1.0 MB")
   expect(spaceForBackups("0 2 * * *", 3)).toBe("3 backups")
-  expect(spaceForBackups("*/5 * * * *", 3)).toBeUndefined()
+  expect(spaceForBackups("0 * * * *", 3)).toBe("72 backups")
+  expect(spaceForBackups("15 3 1 * *", 3)).toBeUndefined()
 })

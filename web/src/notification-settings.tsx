@@ -23,10 +23,11 @@ const kinds: { value: NotificationKind; label: string; detail: string }[] = [
   { value: "deploy_failed", label: "A deploy failed", detail: "With the reason and the commit." },
   { value: "app_crashed", label: "An app stopped working", detail: "After two minutes, and again when it runs." },
   { value: "backup_failed", label: "A backup failed", detail: "The first time, and again when backups work." },
+  { value: "job_failed", label: "A scheduled job failed", detail: "The first time, and again when it works." },
   { value: "disk_low", label: "The disk is almost full", detail: "Before it blocks your deploys." },
   { value: "deploy_worked", label: "A deploy worked", detail: "One message for every deploy." },
 ]
-const usual: NotificationKind[] = ["deploy_failed", "app_crashed", "backup_failed", "disk_low"]
+const usual: NotificationKind[] = ["deploy_failed", "app_crashed", "backup_failed", "job_failed", "disk_low"]
 
 const knownErrors: Record<string, string> = {
   invalid_webhook_address: "This is not a webhook address of this service.",

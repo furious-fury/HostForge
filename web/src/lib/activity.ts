@@ -2,6 +2,7 @@ import type { PlatformEventDTO } from "@/api"
 import { fileBackupProblem } from "@/lib/file-backups"
 import { errorText } from "@/lib/format"
 import { databaseTabPath, servicePath, serviceTabPath } from "@/lib/links"
+import { jobProblem } from "@/lib/scheduled-jobs"
 
 /** The words in the page address. The server knows the same ones. */
 export const activityKinds = [
@@ -108,7 +109,7 @@ export function activitySubject(event: PlatformEventDTO) {
   const { event_type: type, message, detail = "", application_name, service_name } = event
   if (message === "Platform domain changed") return detail.replace(" -> ", " → ")
   // The rest of these details is an ID, a date or the name of a branch.
-  const named = ["application", "service", "domain", "configuration", "access", "database_backup_storage"].includes(type) || message === "Database deleted"
+  const named = ["application", "service", "domain", "configuration", "access", "scheduled_job", "database_backup_storage"].includes(type) || message === "Database deleted"
   if (!named || message === "Service environment updated" || /^[0-9a-f]{32}$/.test(detail)) return ""
   const name = type === "database_backup_storage" ? detail.replace(/:[^:]*$/, "") : detail.split(";")[0]
   return name === application_name || name === service_name ? "" : name
@@ -120,7 +121,7 @@ export function activityPlace({ application_name, environment_name, service_name
 
 export function activityReason(event: PlatformEventDTO) {
   if (isWatched(event)) return event.detail ?? ""
-  if (event.error_code) return fileBackupProblem(event.error_code) ?? errorText(new Error(event.error_code))
+  if (event.error_code) return (event.event_type === "scheduled_job" ? jobProblem(event.error_code) : fileBackupProblem(event.error_code)) ?? errorText(new Error(event.error_code))
   return activityFailed(event) && event.detail?.includes("caddy_sync_failed") ? "Its addresses could not be removed from Caddy. Sync the routes in Health." : ""
 }
 
@@ -147,6 +148,7 @@ export function activityHref(event: PlatformEventDTO) {
   const place = { projectID, environmentID, serviceID }
   if (event.service_type === "database") return activityKind(event) === "backups" ? databaseTabPath(place, "backups") : servicePath(place)
   if (type.startsWith("file_")) return serviceTabPath(place, "backups")
+  if (type === "scheduled_job") return serviceTabPath(place, "jobs")
   if (type === "app_health") return serviceTabPath(place, "logs")
   if (type === "domain") return serviceTabPath(place, "domains")
   if (variable) return serviceTabPath(place, "variables")

@@ -7,9 +7,10 @@ HostForge turns one Linux server into a place for your apps and databases. Conne
 - **Addresses with HTTPS.** A free one for each app, or your own domain.
 - **Docker Compose.** An app with several parts runs from the Compose file in its repository.
 - **Storage for apps.** Uploads and SQLite files stay after a deploy, and go into the same encrypted backups as databases.
+- **Scheduled jobs.** Run a command of an app every night, or every five minutes, and read its output live.
 - **Databases.** PostgreSQL, MySQL, MariaDB, MongoDB, Redis and Valkey, with encrypted backups to Cloudflare R2 or other S3 storage.
 - **Production and staging** for each project, encrypted variables, metrics, and a list of everything that changed.
-- **Messages in Slack, Discord, Telegram or by email** when a deploy, an app or a backup fails.
+- **Messages in Slack, Discord, Telegram or by email** when a deploy, an app, a job or a backup fails.
 - **Automatic cleanup** of old images, logs and build cache, so the disk does not fill up.
 
 ## How a deploy works

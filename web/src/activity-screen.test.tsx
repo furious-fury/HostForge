@@ -46,6 +46,7 @@ describe("Activity", () => {
     ["Backup saved", event("file_backup", "File backup success"), "/projects/shop/prod/web/backups"],
     ["Backup restored", event("file_restore", "File restore success"), "/projects/shop/prod/web/backups"],
     ["Backup schedule changed", event("file_backup_schedule", "File backup schedule updated"), "/projects/shop/prod/web/backups"],
+    ["Scheduled job added", event("scheduled_job", "Scheduled job added", { detail: "Cleanup" }), "/projects/shop/prod/web/jobs"],
     ["Outside access turned on", event("database_external_access", "Database create connection success", database), "/projects/shop/prod/db"],
     ["Service created", event("service", "Service created", { environment_id: "", environment_name: "" }), "/projects/shop/services/web"],
     ["Backup bucket added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
