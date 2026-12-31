@@ -147,6 +147,9 @@ changes, since the API has not yet reached 1.0 stability.
 - **Password guesses from many addresses do not slow down your apps.** HostForge
   checks one password at a time. If you cannot get in during such an attack, use
   GitHub or `sudo hostforge login`.
+- **The installer checks what it downloads.** Railpack must have a known checksum,
+  and Node.js comes from signed packages. From the next release on, GitHub signs
+  a proof of how the release files were built.
 
 ## [0.10.0] - 2026-12-30
 

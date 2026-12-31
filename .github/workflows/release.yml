@@ -7,6 +7,9 @@ on:
 
 permissions:
   contents: write
+  # Both are for the signed build proof.
+  id-token: write
+  attestations: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -18,13 +21,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with: { go-version-file: go.mod, cache: true }
       # Node 24, matching the Web job in ci.yml. The UI shipped in the tarball
       # should be built and tested on the same major CI validated it on;
       # otherwise "CI was green" says nothing about the artifact.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: "24" }
 
       - name: Verify tag matches VERSION   # fail before any build cost
@@ -75,6 +78,14 @@ jobs:
             tar -C "pkg/${ARCH}" -czf "hostforge-${GITHUB_REF_NAME}-linux-${ARCH}.tar.gz" hostforge-server web
           done
           sha256sum hostforge-${GITHUB_REF_NAME}-linux-*.tar.gz > checksums.txt
+
+      # GitHub signs which workflow and commit made these files. checksums.txt is
+      # in the same place as the files, so it cannot prove that. Check a file with
+      # `gh attestation verify FILE --repo furious-fury/HostForge`.
+      - name: Sign a build proof
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-checksums: checksums.txt
 
       - name: Create GitHub Release
         env:

@@ -27,8 +27,10 @@ GITHUB_REPO="furious-fury/HostForge"
 INSTALL_DIR="/opt/hostforge"
 # Only HostForge up to 0.9.8 uses the Railpack that this script installs. Newer
 # releases bring their own. This script comes from main but installs the latest
-# release, so remove Railpack and mise from it only after 0.10.0 is out.
+# release, so remove Railpack from it only after 0.10.0 is out.
 RAILPACK_VERSION="v0.23.0"
+RAILPACK_SHA256_AMD64="e8bffc181c13e68c1c78ec618f1418e60b1602ec548f3ec1054996394ce0f06a"
+RAILPACK_SHA256_ARM64="d4505d0f5f9f48c6350ad349111e10a1f5ba16c118834c85c6d0ecd630b25c34"
 BUILDKIT_IMAGE="moby/buildkit@sha256:0168606be2315b7c807a03b3d8aa79beefdb31c98740cebdffdfeebf31190c9f"
 RAILPACK_FRONTEND="ghcr.io/railwayapp/railpack-frontend@sha256:ba4c430961d9ee3215c64807727a4b11e2198daac31250e9db9eaf9cee4624d6"
 
@@ -108,7 +110,21 @@ systemctl enable --now docker
 # release install ships a prebuilt web/dist, so nothing here needs it.
 if [[ "${FROM_SOURCE}" -eq 1 ]]; then
   apt-get install -y git
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+  # apt checks the signature of every package against this key. The setup script
+  # of NodeSource does the same, but it is unchecked code that runs as root.
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource.gpg.key | gpg --batch --yes --dearmor -o /usr/share/keyrings/nodesource.gpg
+  chmod a+r /usr/share/keyrings/nodesource.gpg
+  # The same file names as that script, so an older install is replaced.
+  cat >/etc/apt/sources.list.d/nodesource.sources <<EOF
+Types: deb
+URIs: https://deb.nodesource.com/node_22.x
+Suites: nodistro
+Components: main
+Architectures: $(dpkg --print-architecture)
+Signed-By: /usr/share/keyrings/nodesource.gpg
+EOF
+  # Ubuntu has an older Node.js under the same name.
+  printf 'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n' >/etc/apt/preferences.d/nodejs
   apt-get update
   apt-get install -y nodejs
 fi
@@ -151,13 +167,26 @@ EOF
 systemctl daemon-reload
 systemctl enable --now buildkitd
 
-if [[ ! -x /root/.local/bin/mise ]]; then
-  curl https://mise.run | sh
+case "$(dpkg --print-architecture)" in
+  amd64) railpack_target=x86_64 railpack_sha256="${RAILPACK_SHA256_AMD64}" ;;
+  arm64) railpack_target=arm64 railpack_sha256="${RAILPACK_SHA256_ARM64}" ;;
+  *)
+    echo "error: HostForge needs an amd64 or arm64 server." >&2
+    exit 1
+    ;;
+esac
+railpack_tmp="$(mktemp -d)"
+curl -fsSL -o "${railpack_tmp}/railpack.tar.gz" \
+  "https://github.com/railwayapp/railpack/releases/download/${RAILPACK_VERSION}/railpack-${RAILPACK_VERSION}-${railpack_target}-unknown-linux-musl.tar.gz"
+if ! echo "${railpack_sha256}  ${railpack_tmp}/railpack.tar.gz" | sha256sum --check --status; then
+  rm -rf "${railpack_tmp}"
+  echo "error: the download of Railpack ${RAILPACK_VERSION} has the wrong checksum." >&2
+  exit 1
 fi
-/root/.local/bin/mise use -g "github:railwayapp/railpack@${RAILPACK_VERSION}"
-RAILPACK_REAL="$(/root/.local/bin/mise which railpack)"
+tar -xzf "${railpack_tmp}/railpack.tar.gz" -C "${railpack_tmp}" railpack
 install -d -m 0755 /usr/local/lib/hostforge
-install -m 0755 "${RAILPACK_REAL}" /usr/local/lib/hostforge/railpack
+install -m 0755 "${railpack_tmp}/railpack" /usr/local/lib/hostforge/railpack
+rm -rf "${railpack_tmp}"
 ln -sfn /usr/local/lib/hostforge/railpack /usr/local/bin/railpack
 cat >/usr/local/bin/buildctl <<EOF
 #!/bin/sh
