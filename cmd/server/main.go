@@ -364,6 +364,27 @@ func runServer(log *slog.Logger, args []string) int {
 
 	handler.deployRuntime = deployRuntime
 
+	// A job can take hours, so jobs must not keep deploys or database work
+	// waiting.
+	scheduledJobs := services.NewScheduledJobs(log, cfg, store, envSealer, dockerClient)
+	handler.scheduledJobs = scheduledJobs
+	if err := scheduledJobs.RemoveLeftovers(shutdownCtx); err != nil {
+		log.Warn("remove leftover scheduled jobs failed", "error", err)
+	}
+	jobRuntime, err := workers.New(workers.Config{Log: log, Store: store, Concurrency: services.ScheduledJobConcurrency, SkipRecovery: true})
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: scheduled job runtime: %v\n", err)
+		return 1
+	}
+	if err := jobRuntime.Register(scheduledJobs); err != nil {
+		fmt.Fprintf(os.Stderr, "error: register scheduled job handler: %v\n", err)
+		return 1
+	}
+	if err := jobRuntime.Start(shutdownCtx); err != nil {
+		fmt.Fprintf(os.Stderr, "error: start scheduled job runtime: %v\n", err)
+		return 1
+	}
+
 	caddyReconciler.Start(shutdownCtx)
 	services.StartSupersededContainerLoop(shutdownCtx, log, store, dockerClient, caddyReconciler)
 	services.StartSharedNetworkLoop(shutdownCtx, log, dockerClient)
@@ -371,6 +392,7 @@ func runServer(log *slog.Logger, args []string) int {
 	services.StartDatabaseBackupScheduleLoop(shutdownCtx, log, store, cfg.DatabaseTransferMaxPerHour)
 	services.StartDatabaseBackupRetentionLoop(shutdownCtx, log, store, envSealer)
 	fileBackups.Start(shutdownCtx)
+	scheduledJobs.Start(shutdownCtx)
 	gatewayWG := services.StartDatabaseGatewayOperationLoop(shutdownCtx, log, cfg, store, envSealer, dockerClient, caddyReconciler)
 	services.StartProblemWatch(shutdownCtx, log, cfg, store, dockerClient)
 	handler.notifier = notify.New(log, store, envSealer, notify.NewSender(nil), handler.dashboardURL)
@@ -410,6 +432,9 @@ func runServer(log *slog.Logger, args []string) int {
 	mux.HandleFunc("/api/backup-destinations/", handler.withRequestContext(handler.requireManagementAuth(handler.handleBackupDestinations)))
 	mux.HandleFunc("/api/database-instances/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseInstances)))
 	mux.HandleFunc("/api/database-backups/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseBackups)))
+	mux.HandleFunc("/api/scheduled-jobs", handler.withRequestContext(handler.requireManagementAuth(handler.handleScheduledJobs)))
+	mux.HandleFunc("/api/scheduled-jobs/", handler.withRequestContext(handler.requireManagementAuth(handler.handleScheduledJobs)))
+	mux.HandleFunc("/api/scheduled-job-runs/", handler.withRequestContext(handler.requireManagementAuth(handler.handleScheduledJobRuns)))
 	mux.HandleFunc("/api/file-backups", handler.withRequestContext(handler.requireManagementAuth(handler.handleFileBackups)))
 	mux.HandleFunc("/api/file-backups/", handler.withRequestContext(handler.requireManagementAuth(handler.handleFileBackups)))
 	mux.HandleFunc("/api/database-bindings/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseBindings)))
@@ -490,6 +515,10 @@ func runServer(log *slog.Logger, args []string) int {
 	} else {
 		log.Info("shutdown: database operations drained")
 	}
+	// A job that takes longer counts as interrupted, and does not run again.
+	if err := jobRuntime.Wait(drainCtx); err != nil {
+		log.Warn("shutdown: scheduled jobs were still running", "error", err)
+	}
 	gatewayDone := make(chan struct{})
 	go func() {
 		gatewayWG.Wait()
@@ -533,9 +562,10 @@ type server struct {
 	// updates knows if a newer release exists. A nil one knows of none.
 	updates *updates.Checker
 	// notifier sends messages, such as to Slack or by email.
-	notifier    *notify.Notifier
-	cleaner     *services.Cleaner
-	fileBackups *services.FileBackups
+	notifier      *notify.Notifier
+	cleaner       *services.Cleaner
+	fileBackups   *services.FileBackups
+	scheduledJobs *services.ScheduledJobs
 }
 
 type githubPushPayload struct {

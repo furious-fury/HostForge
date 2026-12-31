@@ -300,6 +300,17 @@ func TestAFailedFileBackupIsAMessageOfItsOwn(t *testing.T) {
 	}
 }
 
+func TestAFailedJobIsAMessage(t *testing.T) {
+	test := newNotifyTest(t, JobFailed)
+	test.event(services.ScheduledJobEvent, "created", "Scheduled job added", "")
+	test.event(services.ScheduledJobEvent, "failed", `Scheduled job "report" failed`, "")
+	test.event(services.ScheduledJobEvent, "success", `Scheduled job "report" works again`, "")
+	got := test.work(time.Now())
+	if len(got) != 2 || got[0].Title != `Scheduled job "report" failed: Shop / api (production)` || !strings.HasSuffix(got[0].Link, "/"+test.service+"/jobs") || !got[1].Good {
+		t.Fatalf("sent=%+v", got)
+	}
+}
+
 func TestAMessageThatDoesNotArriveIsTriedAgain(t *testing.T) {
 	test := newNotifyTest(t, DeployFailed)
 	test.deploy("FAILED", "clone_failed")

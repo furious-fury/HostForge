@@ -26,6 +26,7 @@ var fileBackupStatus = map[error]int{
 	repository.ErrFileBackupUnusable:    http.StatusConflict,
 	repository.ErrFileBackupNoFiles:     http.StatusConflict,
 	repository.ErrFileBackupNoSchedule:  http.StatusConflict,
+	repository.ErrFileRestoreJobRuns:    http.StatusConflict,
 	repository.ErrFileBackupDestination: http.StatusUnprocessableEntity,
 }
 

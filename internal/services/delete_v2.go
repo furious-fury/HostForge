@@ -38,6 +38,11 @@ func cleanupServiceRuntime(ctx context.Context, log *slog.Logger, store *reposit
 	if service.ServiceType != "application" {
 		return ErrCode("database_service_delete_requires_retention", errors.New("database services require the retained-volume deletion workflow"))
 	}
+	if dockerClient != nil {
+		if err := docker.RemoveScheduledJobs(ctx, dockerClient, serviceID); err != nil {
+			return ErrCode("delete_container_failed", err)
+		}
+	}
 	deployments, err := store.ListServiceDeployments(ctx, serviceID, "", 500)
 	if err != nil {
 		return ErrCode("delete_deployments_lookup_failed", err)

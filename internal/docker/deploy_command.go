@@ -9,9 +9,14 @@ import (
 	"github.com/moby/moby/client"
 )
 
-// DeployCommandType labels the container of a command that runs before a
-// deploy goes live. It is not a version of the app.
-const DeployCommandType = "deploy-command"
+const (
+	// DeployCommandType labels the container of a command that runs before a
+	// deploy goes live. It is not a version of the app.
+	DeployCommandType = "deploy-command"
+	// ScheduledJobType labels the container of a job that an app runs at fixed
+	// times.
+	ScheduledJobType = "scheduled-job"
+)
 
 // RunCommand runs opts.Command to its end, sends its output to out and removes
 // its container. The state says how it ended.
@@ -42,12 +47,25 @@ func RunCommand(ctx context.Context, cli *client.Client, opts RunOptions, out io
 // RemoveDeployCommands removes the commands that HostForge did not see to
 // their end. No deploy may run at that time.
 func RemoveDeployCommands(ctx context.Context, cli *client.Client) error {
+	return removeCommands(ctx, cli, ResourceTypeLabel+"="+DeployCommandType)
+}
+
+// RemoveScheduledJobs stops and removes the jobs of one app, or of all apps
+// when serviceID is empty.
+func RemoveScheduledJobs(ctx context.Context, cli *client.Client, serviceID string) error {
+	labels := []string{ResourceTypeLabel + "=" + ScheduledJobType}
+	if serviceID != "" {
+		labels = append(labels, ServiceIDLabel+"="+serviceID)
+	}
+	return removeCommands(ctx, cli, labels...)
+}
+
+func removeCommands(ctx context.Context, cli *client.Client, labels ...string) error {
 	listed, err := cli.ContainerList(ctx, client.ContainerListOptions{
-		All:     true,
-		Filters: make(client.Filters).Add("label", ManagedLabel+"=true").Add("label", ResourceTypeLabel+"="+DeployCommandType),
+		All: true, Filters: make(client.Filters).Add("label", append(labels, ManagedLabel+"=true")...),
 	})
 	if err != nil {
-		return fmt.Errorf("list deploy commands: %w", err)
+		return fmt.Errorf("list commands: %w", err)
 	}
 	var failures []error
 	for _, item := range listed.Items {
