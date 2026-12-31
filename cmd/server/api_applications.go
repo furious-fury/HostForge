@@ -181,7 +181,7 @@ func (s *server) handleApplications(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if req.BackupEnabled {
-			next, _ := platformservices.NextDatabaseBackupSchedule("0 2 * * *", "UTC", time.Now().UTC())
+			next, _ := platformservices.NextScheduledTime("0 2 * * *", "UTC", time.Now().UTC())
 			for _, instance := range created.Instances {
 				if _, err := s.store.UpsertDatabaseBackupPolicy(r.Context(), instance.ID, req.BackupDestinationID, true, "0 2 * * *", "UTC", 30, next); err != nil {
 					_ = s.store.DeleteService(r.Context(), created.Service.ID)

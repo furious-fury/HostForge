@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -11,7 +12,9 @@ import (
 	"github.com/robfig/cron/v3"
 )
 
-func NextDatabaseBackupSchedule(schedule, timezone string, after time.Time) (time.Time, error) {
+// NextScheduledTime returns when a backup or a job runs next. A schedule that
+// never comes, such as 31 February, is an error.
+func NextScheduledTime(schedule, timezone string, after time.Time) (time.Time, error) {
 	location, err := time.LoadLocation(timezone)
 	if err != nil {
 		return time.Time{}, err
@@ -20,7 +23,11 @@ func NextDatabaseBackupSchedule(schedule, timezone string, after time.Time) (tim
 	if err != nil {
 		return time.Time{}, err
 	}
-	return parsed.Next(after.In(location)).UTC(), nil
+	next := parsed.Next(after.In(location))
+	if next.IsZero() {
+		return time.Time{}, errors.New("the schedule never comes")
+	}
+	return next.UTC(), nil
 }
 
 func StartDatabaseBackupRetentionLoop(ctx context.Context, log *slog.Logger, store *repository.Store, sealer *envcrypt.Sealer) {
@@ -110,7 +117,7 @@ func queueDueDatabaseBackups(ctx context.Context, log *slog.Logger, store *repos
 		return
 	}
 	for _, policy := range policies {
-		next, err := NextDatabaseBackupSchedule(policy.Schedule, policy.Timezone, now)
+		next, err := NextScheduledTime(policy.Schedule, policy.Timezone, now)
 		if err != nil {
 			if log != nil {
 				log.Error("database backup schedule became invalid", "instance_id", policy.DatabaseInstanceID, "error", err)

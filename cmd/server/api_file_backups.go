@@ -175,7 +175,7 @@ func (s *server) handleFileBackupSchedule(w http.ResponseWriter, r *http.Request
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "invalid_json_payload"})
 		return
 	}
-	next, err := platformservices.NextDatabaseBackupSchedule(schedule.Schedule, schedule.Timezone, time.Now().UTC())
+	next, err := platformservices.NextScheduledTime(schedule.Schedule, schedule.Timezone, time.Now().UTC())
 	if err != nil || schedule.RetentionDays < 1 || schedule.RetentionDays > maxFileBackupDays {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "backup_schedule_invalid"})
 		return

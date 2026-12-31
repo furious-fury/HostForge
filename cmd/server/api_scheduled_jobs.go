@@ -139,7 +139,7 @@ func (s *server) saveScheduledJob(w http.ResponseWriter, r *http.Request, job re
 	job.Name, job.Command = strings.TrimSpace(in.Name), strings.TrimSpace(in.Command)
 	job.Schedule, job.Timezone, job.TimeoutMinutes, job.Enabled = strings.TrimSpace(in.Schedule), in.Timezone, in.TimeoutMinutes, in.Enabled
 	problem := ""
-	next, err := platformservices.NextScheduledJobRun(job.Schedule, job.Timezone, time.Now().UTC())
+	next, err := platformservices.NextScheduledTime(job.Schedule, job.Timezone, time.Now().UTC())
 	switch {
 	case job.Name == "" || utf8.RuneCountInString(job.Name) > maxScheduledJobName || strings.ContainsAny(job.Name, "\r\n"):
 		problem = "scheduled_job_name_invalid"

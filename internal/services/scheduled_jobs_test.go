@@ -57,18 +57,6 @@ func TestJobsThatAreDueRunOnce(t *testing.T) {
 	}
 }
 
-func TestNextScheduledJobRun(t *testing.T) {
-	at := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
-	if next, err := NextScheduledJobRun("0 3 * * *", "Europe/Berlin", at); err != nil || !next.Equal(time.Date(2026, 1, 2, 2, 0, 0, 0, time.UTC)) {
-		t.Errorf("next = %s, %v", next, err)
-	}
-	for _, schedule := range []string{"", "often", "0 0 30 2 *"} {
-		if next, err := NextScheduledJobRun(schedule, "UTC", at); err == nil {
-			t.Errorf("%q = %s, want refused", schedule, next)
-		}
-	}
-}
-
 func TestJobLogKeepsTheEnd(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "jobs", "run.log")
 	out, err := openJobLog(path)

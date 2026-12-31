@@ -55,6 +55,7 @@ func TestFileBackups(t *testing.T) {
 	call(http.MethodGet, "services/"+service.ID+"/file-backups/unknown", "", http.StatusNotFound, "environment_not_found")
 	call(http.MethodPost, app, "", http.StatusConflict, "file_backup_no_schedule")
 	call(http.MethodPut, app, schedule("often", "7", bucket.ID), http.StatusUnprocessableEntity, "backup_schedule_invalid")
+	call(http.MethodPut, app, schedule("0 0 31 2 *", "7", bucket.ID), http.StatusUnprocessableEntity, "backup_schedule_invalid")
 	call(http.MethodPut, app, schedule("0 2 * * *", "0", bucket.ID), http.StatusUnprocessableEntity, "backup_schedule_invalid")
 	call(http.MethodPut, app, schedule("0 2 * * *", "7", "unknown"), http.StatusUnprocessableEntity, "backup_destination_not_found")
 	call(http.MethodPut, app, schedule("0 2 * * *", "7", bucket.ID), http.StatusOK, `"retention_days":7`)

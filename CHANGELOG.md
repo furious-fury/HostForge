@@ -108,6 +108,8 @@ changes, since the API has not yet reached 1.0 stability.
   time too, and an app that you stopped yourself stays off.
 - **A cleanup no longer stops the command before a deploy.** When both ran at the
   same time, the command ended in the middle and the deploy failed.
+- **HostForge refuses a backup schedule whose date never comes**, such as 31
+  February. It saved the schedule, and then no backup ever ran.
 
 ### Security
 
