@@ -59,13 +59,13 @@ const plain: Record<string, string> = {
   "Database app connection created": "App connected to the database",
   "Database app connection updated": "App connection changed",
   "Database app connection deleted": "App connection removed",
-  "Backup destination connected": "Backup storage added",
-  "Backup destination connection failed": "Adding backup storage failed",
-  "Backup destination updated": "Backup storage changed",
-  "Backup destination update probe failed": "Changing backup storage failed",
-  "Backup destination verified": "Backup storage works",
-  "Backup destination verification failed": "Backup storage does not work",
-  "Backup destination deleted": "Backup storage removed",
+  "Backup destination connected": "Backup bucket added",
+  "Backup destination connection failed": "Adding a backup bucket failed",
+  "Backup destination updated": "Backup bucket changed",
+  "Backup destination update probe failed": "Changing a backup bucket failed",
+  "Backup destination verified": "Backup bucket works",
+  "Backup destination verification failed": "Backup bucket does not work",
+  "Backup destination deleted": "Backup bucket removed",
 }
 
 function finishedWork({ message }: PlatformEventDTO) {

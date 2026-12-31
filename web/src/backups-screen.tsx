@@ -40,10 +40,10 @@ export function BackupsScreen() {
 
   return (
     <Page>
-      <PageHeader title="Backups" actions={places && places.length > 0 && <Button asChild variant="outline"><Link to={newStorage}><PlusIcon />Add storage</Link></Button>} />
+      <PageHeader title="Backups" actions={places && places.length > 0 && <Button asChild variant="outline"><Link to={newStorage}><PlusIcon />Add a bucket</Link></Button>} />
       {noStorage && (
-        <Tray title="Storage">
-          <EmptyState action={<Button asChild><Link to={newStorage}><PlusIcon />Add backup storage</Link></Button>}>Backups need a place outside this server, so your data survives when the server breaks. Use a bucket from Cloudflare R2 or any S3 storage.</EmptyState>
+        <Tray title="Where backups go">
+          <EmptyState action={<Button asChild><Link to={newStorage}><PlusIcon />Add a bucket</Link></Button>}>Backups need a place outside this server, so your data survives when the server breaks. Use a bucket from Cloudflare R2 or any S3 storage.</EmptyState>
         </Tray>
       )}
       <Tray title="Databases" aside={rows.length > 0 && (unsafe ? `${unsafe} of ${rows.length} need attention` : rows.length)}>
@@ -56,10 +56,10 @@ export function BackupsScreen() {
               : <EmptyState>No database yet. Each database and its backups show here.</EmptyState>}
       </Tray>
       {!noStorage && (
-        <Tray title="Storage">
+        <Tray title="Where backups go">
           {places
-            ? <DataTable label="Storage" columns={storageColumns} rows={places} rowKey={({ id }) => id} />
-            : storage.isError ? <LoadError what="your backup storage" onRetry={() => void storage.refetch()} /> : <LoadingRows label="Loading your backup storage" />}
+            ? <DataTable label="Where backups go" columns={storageColumns} rows={places} rowKey={({ id }) => id} />
+            : storage.isError ? <LoadError what="your buckets" onRetry={() => void storage.refetch()} /> : <LoadingRows label="Loading your buckets" />}
         </Tray>
       )}
       {deleted.isError
@@ -133,7 +133,7 @@ function StorageActions({ place }: { place: BackupDestinationDTO }) {
 
 const storageErrors: Record<string, string> = {
   backup_destination_test_failed: "HostForge could not write, read and delete a test file. Check the bucket and its keys.",
-  delete_backup_destination_failed: "A schedule or a backup still uses it. Move the schedules to other storage and delete those backups first.",
+  delete_backup_destination_failed: "A schedule or a backup still uses it. Move the schedules to another bucket and delete those backups first.",
 }
 
 const deletedColumns = (projects: ProjectDetail[]) => [
@@ -150,7 +150,7 @@ const knownErrors: Record<string, string> = {
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
   database_backup_delete_unavailable: "A new database was made from this backup, so it stays.",
-  database_backup_object_delete_failed: "The backup storage did not delete the file. Check its keys below.",
+  database_backup_object_delete_failed: "The bucket did not delete the file. Check its keys below.",
 }
 
 function DeletedActions({ backup, projects }: { backup: DeletedDatabaseBackupDTO; projects: ProjectDetail[] }) {
@@ -200,7 +200,7 @@ function DeletedActions({ backup, projects }: { backup: DeletedDatabaseBackupDTO
           </div>
         </div>
       </ConfirmationAction>
-      <ConfirmationAction destructive title="Delete this backup?" description="Its file in the backup storage is gone, and nobody can get it back." confirmLabel="Delete" onConfirm={() => remove.mutate()} trigger={<Button variant="ghost" size="icon" title="Delete" aria-label={`Delete the backup of ${backup.service_name} from ${made}`} disabled={busy}><TrashIcon /></Button>} />
+      <ConfirmationAction destructive title="Delete this backup?" description="Its file in the bucket is gone, and nobody can get it back." confirmLabel="Delete" onConfirm={() => remove.mutate()} trigger={<Button variant="ghost" size="icon" title="Delete" aria-label={`Delete the backup of ${backup.service_name} from ${made}`} disabled={busy}><TrashIcon /></Button>} />
     </span>
   )
 }

@@ -260,7 +260,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - CPU and memory limits, with what the server has left. A custom size has two sliders with fixed steps.
 - No form to connect an app. The database page has the internal URL to copy.
 - No public address by itself. People turn on outside access later.
-- Daily backups, on by default if backup storage is set up.
+- Daily backups, on by default if a bucket for backups is set up.
 - A review with the total CPU, memory and storage it will use.
 - Progress after creating. It continues if you leave the page.
 
@@ -451,7 +451,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - Change the password. Say which services must deploy again.
 - Apps that HostForge connected before, with Disconnect. There is no form to connect an app: people copy the internal URL.
 - Delete is alone at the bottom. There is no waiting time: the space is free at once.
-  - The dialog shows the space per environment, the apps that use the database, and "Make a last backup first", which is on. Without backup storage it says that nothing can bring the data back. People type the name. "Stop it instead" is there too.
+  - The dialog shows the space per environment, the apps that use the database, and "Make a last backup first", which is on. Without a bucket for backups it says that nothing can bring the data back. People type the name. "Stop it instead" is there too.
   - The page shows the steps: Last backup, Close outside access, Remove the database, Free the space.
   - When the last backup fails, nothing is deleted. Offer "Try again" and "Delete without a backup".
   - Databases that an older version deleted show Restore and "Delete now" until their date.

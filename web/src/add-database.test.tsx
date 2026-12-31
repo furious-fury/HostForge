@@ -65,7 +65,7 @@ describe("add a database", () => {
     expect(screen.getByRole("combobox", { name: "Project" })).toHaveTextContent("Shop")
     expect(screen.getByRole("switch", { name: "Staging" })).toBeChecked()
     expect(screen.getByRole("switch", { name: "Production" })).not.toBeChecked()
-    expect(await screen.findByText(/You have no backup storage/)).toBeInTheDocument()
+    expect(await screen.findByText(/You have no bucket for backups/)).toBeInTheDocument()
     // The URL works in every app, so there is nothing to connect here.
     expect(screen.queryByText(/connect an app|DATABASE_URL/i)).not.toBeInTheDocument()
     await waitFor(() => expect(submit()).toBeEnabled())
@@ -163,7 +163,7 @@ describe("the project of a new database", () => {
     vi.mocked(api.applications).mockResolvedValue({ applications: [application, project("blog", "Blog"), project("old", "Old", true)] })
     const user = openAlone()
     expect(await picker()).toHaveTextContent("Pick a project")
-    await screen.findByText(/You have no backup storage/)
+    await screen.findByText(/You have no bucket for backups/)
     expect(submit()).toBeDisabled()
     await user.click(await picker())
     expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Shop", "Blog", "New project"])

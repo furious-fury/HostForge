@@ -25,14 +25,14 @@ export function BackupStorageScreen({ id }: { id?: string }) {
   const saved = query.data?.destinations.find((place) => place.id === id)
   return (
     <Page narrow>
-      <PageHeader title={id ? "Edit backup storage" : "Add backup storage"} />
+      <PageHeader title={id ? "Edit bucket" : "Add a bucket"} />
       {!id || saved
         ? <StorageForm key={id} saved={saved} />
         : (
-          <Tray title="Storage">
-            {query.data ? <EmptyState action={<Button asChild variant="outline"><Link to="/backups">Open Backups</Link></Button>}>This storage does not exist any more.</EmptyState>
-              : query.isError ? <LoadError what="this storage" onRetry={() => void query.refetch()} />
-                : <LoadingRows label="Loading the storage" />}
+          <Tray title="Bucket">
+            {query.data ? <EmptyState action={<Button asChild variant="outline"><Link to="/backups">Open Backups</Link></Button>}>This bucket is not in HostForge any more.</EmptyState>
+              : query.isError ? <LoadError what="this bucket" onRetry={() => void query.refetch()} />
+                : <LoadingRows label="Loading the bucket" />}
           </Tray>
         )}
     </Page>
@@ -53,8 +53,8 @@ const encryptions = [
 const knownErrors: Record<string, string> = {
   backup_destination_test_failed: "HostForge could not write, read and delete a test file in the bucket. Check the bucket name and the keys. The keys must allow reading and writing objects.",
   backup_destination_invalid: "The storage does not accept these details. Check the account ID, and that the endpoint starts with https:// and has no path.",
-  create_backup_destination_failed: "Another storage place can have this name already. Pick another name.",
-  update_backup_destination_failed: "Another storage place can have this name already. Pick another name.",
+  create_backup_destination_failed: "Another bucket can have this name already. Pick another name.",
+  update_backup_destination_failed: "Another bucket can have this name already. Pick another name.",
   env_encryption_key_missing: "This server has no encryption key, so it cannot keep your keys safe. Set HOSTFORGE_ENV_ENCRYPTION_KEY and restart HostForge.",
 }
 
@@ -169,7 +169,7 @@ function StorageForm({ saved }: { saved?: BackupDestinationDTO }) {
             </div>
           )}
       </Tray>
-      {save.isError && <Alert title="The storage was not saved">{knownErrors[save.error.message] ?? errorText(save.error)}</Alert>}
+      {save.isError && <Alert title="The bucket was not saved">{knownErrors[save.error.message] ?? errorText(save.error)}</Alert>}
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" busy={save.isPending} disabled={!ready}>{saved ? "Test and save" : "Test and add"}</Button>
         <Button asChild variant="quiet"><Link to="/backups">Cancel</Link></Button>

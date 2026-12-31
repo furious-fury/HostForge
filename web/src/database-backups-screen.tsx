@@ -36,7 +36,7 @@ const knownErrors: Record<string, string> = {
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
   database_backup_unavailable: "The database must run, and no other job can run with it.",
   database_backup_delete_unavailable: "A restore needs this backup, so it stays.",
-  database_backup_object_delete_failed: "The backup storage did not delete the file. Check its keys on the Backups page.",
+  database_backup_object_delete_failed: "The bucket did not delete the file. Check its keys on the Backups page.",
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
 }
 
@@ -83,7 +83,7 @@ function Summary({ instance, row, policy, places }: SummaryProps) {
   if (!places.length) {
     return (
       <Tray title="Backups">
-        <EmptyState action={<Button asChild><Link to="/backups/storage/new">Add backup storage</Link></Button>}>
+        <EmptyState action={<Button asChild><Link to="/backups/storage/new">Add a bucket</Link></Button>}>
           There is no place for backups yet. Add a bucket from Cloudflare R2 or any S3 storage, so the data survives when this server breaks.
         </EmptyState>
       </Tray>
@@ -220,7 +220,7 @@ function BackupList({ place, service, environment, instance, row, job }: Databas
             <ConfirmationAction destructive title={`Replace the data of ${service.name}?`} description={`The data in ${environment} goes back to ${when(backup)}. HostForge makes a backup of the data you have now first, and connected apps stop while it works.`} confirmLabel="Replace the data" confirmationText={service.name} onConfirm={() => replace.mutate(backup.id)} trigger={<Button variant="ghost" disabled={busy || row.state !== "running"} className="px-3">Replace data</Button>} />
           </>
         )}
-        {["success", "failed", "cancelled"].includes(backup.status) && <ConfirmationAction destructive title="Delete this backup?" description={backup.status === "success" ? "Its file in the backup storage is gone, and nobody can get it back." : "It has no data. Only this line goes away."} confirmLabel="Delete" onConfirm={() => remove.mutate(backup.id)} trigger={<Button variant="ghost" size="icon" title="Delete" aria-label={`Delete the backup of ${when(backup)}`} disabled={busy}><TrashIcon /></Button>} />}
+        {["success", "failed", "cancelled"].includes(backup.status) && <ConfirmationAction destructive title="Delete this backup?" description={backup.status === "success" ? "Its file in the bucket is gone, and nobody can get it back." : "It has no data. Only this line goes away."} confirmLabel="Delete" onConfirm={() => remove.mutate(backup.id)} trigger={<Button variant="ghost" size="icon" title="Delete" aria-label={`Delete the backup of ${when(backup)}`} disabled={busy}><TrashIcon /></Button>} />}
       </span>
     ) },
   ]

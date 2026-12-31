@@ -74,16 +74,16 @@ describe("Backups", () => {
     vi.mocked(api.backupDestinations).mockResolvedValue({ destinations: [] })
     show(<BackupsScreen />)
     expect(await screen.findByText(/outside this server/)).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: /storage/ })).toHaveAttribute("href", "/backups/storage/new")
+    expect(screen.getByRole("link", { name: "Add a bucket" })).toHaveAttribute("href", "/backups/storage/new")
   })
 
-  it("tests a storage place and shows that it failed", async () => {
+  it("tests a bucket and shows that it failed", async () => {
     const test = vi.spyOn(api, "testBackupDestination").mockImplementation(async () => {
       vi.mocked(api.backupDestinations).mockResolvedValue({ destinations: [{ ...place, last_test_status: "failed" }] })
       throw new APIError(502, "backup_destination_test_failed")
     })
     const user = show(<BackupsScreen />)
-    const storage = await table("Storage")
+    const storage = await table("Where backups go")
     expect(storage.getByText("Works")).toBeInTheDocument()
     await user.click(storage.getByRole("button", { name: "Test Main bucket" }))
     expect(test).toHaveBeenCalledWith("main")
@@ -91,16 +91,16 @@ describe("Backups", () => {
     expect(screen.getByText(/Check the bucket and its keys/)).toBeInTheDocument()
   })
 
-  it("explains why storage in use stays", async () => {
+  it("explains why a bucket in use stays", async () => {
     vi.spyOn(api, "deleteBackupDestination").mockRejectedValue(new APIError(409, "delete_backup_destination_failed"))
     const user = show(<BackupsScreen />)
-    await user.click((await table("Storage")).getByRole("button", { name: "Remove Main bucket" }))
+    await user.click((await table("Where backups go")).getByRole("button", { name: "Remove Main bucket" }))
     await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Remove" }))
     expect(await screen.findByText(/A schedule or a backup still uses it/)).toBeInTheDocument()
   })
 })
 
-describe("Backup storage", () => {
+describe("Bucket for backups", () => {
   const fill = async (user: ReturnType<typeof show>, values: Record<string, string>) => {
     for (const [label, value] of Object.entries(values)) {
       await user.clear(screen.getByLabelText(label, { selector: "input" }))
@@ -128,7 +128,7 @@ describe("Backup storage", () => {
     await fill(user, { Bucket: "backups", Region: "eu-west-1", "Access key ID": "test-id", "Secret access key": "test-secret" })
     await user.click(screen.getByRole("button", { name: "Test and add" }))
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ provider: "s3", region: "eu-west-1", endpoint: "https://s3.eu-west-1.amazonaws.com", server_side_encryption: "" }))
-    expect(await screen.findByText("The storage was not saved")).toBeInTheDocument()
+    expect(await screen.findByText("The bucket was not saved")).toBeInTheDocument()
     expect(screen.getByText(/could not write, read and delete a test file/)).toBeInTheDocument()
   })
 

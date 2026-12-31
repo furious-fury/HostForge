@@ -45,7 +45,7 @@ describe("Activity", () => {
     ["Backup saved", event("database_operation", "Database backup success", database), "/projects/shop/prod/db/backups"],
     ["Outside access turned on", event("database_external_access", "Database create connection success", database), "/projects/shop/prod/db"],
     ["Service created", event("service", "Service created", { environment_id: "", environment_name: "" }), "/projects/shop/services/web"],
-    ["Backup storage added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
+    ["Backup bucket added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
     ["Routes synced", event("configuration", "Caddy routes synchronized", { application_id: "" }), "/health"],
     ["Platform domain changed", event("configuration", "Platform domain changed", { application_id: "" }), "/settings/address"],
     ["App keeps crashing", event("app_health", "App keeps crashing", { status: "failed", detail: "It ran out of memory." }), "/projects/shop/prod/web/logs"],
