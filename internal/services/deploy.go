@@ -385,7 +385,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 	resumeOld := func() {}
 	if err == nil {
-		resumeOld, err = pauseForStorage(ctx, log, store, dockerClient, job, volumes)
+		resumeOld, err = pauseForStorage(ctx, log, store, dockerClient, job.serviceID(), job.environmentID(), volumes)
 	}
 	if err != nil {
 		e := ErrCode("app_storage_failed", err)

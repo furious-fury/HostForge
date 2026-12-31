@@ -107,7 +107,7 @@ const (
 func TestDeployPausesTheOldVersionOnlyWhenItSharesFiles(t *testing.T) {
 	data := []docker.VolumeMount{{Name: "data", Path: "/data"}}
 	pause := func(t *testing.T, test *storageTest, volumes []docker.VolumeMount) (func(), error) {
-		return pauseForStorage(t.Context(), discardLog(), test.store, test.docker, test.job, volumes)
+		return pauseForStorage(t.Context(), discardLog(), test.store, test.docker, test.job.serviceID(), test.job.environmentID(), volumes)
 	}
 	for name, test := range map[string]struct {
 		prepare func(*storageTest)

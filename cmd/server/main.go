@@ -23,6 +23,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/appfiles"
 	"github.com/furious-fury/HostForge/internal/bootstrap"
 
 	"github.com/furious-fury/HostForge/internal/config"
@@ -51,6 +52,9 @@ import (
 var serverStartedAt = time.Now().UTC()
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == appfiles.Command {
+		os.Exit(appfiles.Main(os.Args[2:]))
+	}
 	if len(os.Args) > 1 && os.Args[1] == "login" {
 		os.Exit(runLogin(os.Args[2:], os.Stdout, os.Stderr))
 	}
@@ -291,6 +295,16 @@ func runServer(log *slog.Logger, args []string) int {
 		fmt.Fprintf(os.Stderr, "error: register database operation handlers: %v\n", err)
 		return 1
 	}
+	fileBackups, err := services.NewFileBackups(log, cfg, store, envSealer, dockerClient)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: file backups: %v\n", err)
+		return 1
+	}
+	handler.fileBackups = fileBackups
+	if err := operationsRuntime.Register(fileBackups.BackupHandler()); err != nil {
+		fmt.Fprintf(os.Stderr, "error: register file backup handler: %v\n", err)
+		return 1
+	}
 	if err := operationsRuntime.Start(shutdownCtx); err != nil {
 		fmt.Fprintf(os.Stderr, "error: start operations runtime: %v\n", err)
 		return 1
@@ -339,7 +353,7 @@ func runServer(log *slog.Logger, args []string) int {
 		log, cfg, store, envSealer, dockerClient,
 		func(ctx context.Context) services.GitAuthResolver { return handler.newGitAuthResolver(ctx) },
 		caddyReconciler,
-	)); err != nil {
+	), fileBackups.RestoreHandler()); err != nil {
 		fmt.Fprintf(os.Stderr, "error: register deploy operation handler: %v\n", err)
 		return 1
 	}
@@ -356,6 +370,7 @@ func runServer(log *slog.Logger, args []string) int {
 	services.StartDatabasePurgeLoop(shutdownCtx, log, store, dockerClient)
 	services.StartDatabaseBackupScheduleLoop(shutdownCtx, log, store, cfg.DatabaseTransferMaxPerHour)
 	services.StartDatabaseBackupRetentionLoop(shutdownCtx, log, store, envSealer)
+	fileBackups.Start(shutdownCtx)
 	gatewayWG := services.StartDatabaseGatewayOperationLoop(shutdownCtx, log, cfg, store, envSealer, dockerClient, caddyReconciler)
 	services.StartProblemWatch(shutdownCtx, log, cfg, store, dockerClient)
 	handler.notifier = notify.New(log, store, envSealer, notify.NewSender(nil), handler.dashboardURL)
@@ -395,6 +410,8 @@ func runServer(log *slog.Logger, args []string) int {
 	mux.HandleFunc("/api/backup-destinations/", handler.withRequestContext(handler.requireManagementAuth(handler.handleBackupDestinations)))
 	mux.HandleFunc("/api/database-instances/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseInstances)))
 	mux.HandleFunc("/api/database-backups/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseBackups)))
+	mux.HandleFunc("/api/file-backups", handler.withRequestContext(handler.requireManagementAuth(handler.handleFileBackups)))
+	mux.HandleFunc("/api/file-backups/", handler.withRequestContext(handler.requireManagementAuth(handler.handleFileBackups)))
 	mux.HandleFunc("/api/database-bindings/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseBindings)))
 	mux.HandleFunc("/api/database-operations/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseOperations)))
 	mux.HandleFunc("/api/database-services/", handler.withRequestContext(handler.requireManagementAuth(handler.handleDatabaseServices)))
@@ -516,8 +533,9 @@ type server struct {
 	// updates knows if a newer release exists. A nil one knows of none.
 	updates *updates.Checker
 	// notifier sends messages, such as to Slack or by email.
-	notifier *notify.Notifier
-	cleaner  *services.Cleaner
+	notifier    *notify.Notifier
+	cleaner     *services.Cleaner
+	fileBackups *services.FileBackups
 }
 
 type githubPushPayload struct {

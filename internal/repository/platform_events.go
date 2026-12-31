@@ -96,7 +96,7 @@ var eventGroups = map[string]string{
 	"settings":  "e.event_type IN ('configuration','integration','access','server_disk')",
 	"domains":   "e.event_type='domain'",
 	"databases": "(e.event_type IN ('database','database_binding','database_external_access') OR (e.event_type='database_operation' AND NOT " + backupOperation + "))",
-	"backups":   "(e.event_type IN ('database_backup','database_backup_policy','database_backup_storage','database_restore') OR " + backupOperation + ")",
+	"backups":   "(e.event_type IN ('database_backup','database_backup_policy','database_backup_storage','database_restore','file_backup','file_backup_schedule','file_restore') OR " + backupOperation + ")",
 }
 
 // IsEventGroup reports whether an event list can be filtered by group.
@@ -114,13 +114,14 @@ const listedEventSelect = `
 		       COALESCE(svc.name,(SELECT old.detail FROM platform_events old WHERE old.service_id=e.service_id AND old.message IN ('Service created','Database deleted') LIMIT 1),''),
 		       COALESCE(svc.service_type,''),
 		       e.application_id<>'' AND a.id IS NULL,
-		       COALESCE(op.error_code,gateway.error_code,'')
+		       COALESCE(op.error_code,gateway.error_code,files.error_code,'')
 		FROM platform_events e
 		LEFT JOIN applications a ON a.id=e.application_id
 		LEFT JOIN environments env ON env.id=e.environment_id
 		LEFT JOIN services svc ON svc.id=e.service_id
 		LEFT JOIN database_operations op ON e.event_type='database_operation' AND op.id=e.detail
-		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail`
+		LEFT JOIN database_gateway_operations gateway ON e.event_type='database_external_access' AND gateway.id=e.detail
+		LEFT JOIN operations files ON e.event_type IN ('file_backup','file_restore') AND files.id=e.detail`
 
 func (s *Store) ListPlatformEventsFiltered(ctx context.Context, filter PlatformEventFilter) ([]ListedPlatformEvent, int64, error) {
 	limit := filter.Limit

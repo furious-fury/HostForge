@@ -157,7 +157,9 @@ func (s *Store) UpdateBackupDestinationTest(ctx context.Context, id, status, mes
 
 func (s *Store) DeleteBackupDestination(ctx context.Context, id string) error {
 	var retained int
-	if err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM database_backups WHERE destination_id=? AND status IN ('queued','running','success','deleting')`, strings.TrimSpace(id)).Scan(&retained); err != nil {
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT (SELECT COUNT(*) FROM database_backups WHERE destination_id=?1 AND status IN ('queued','running','success','deleting'))
+		     + (SELECT COUNT(*) FROM file_backups WHERE destination_id=?1 AND status IN ('queued','running','success','deleting'))`, strings.TrimSpace(id)).Scan(&retained); err != nil {
 		return err
 	}
 	if retained > 0 {

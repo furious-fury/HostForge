@@ -599,7 +599,7 @@ func (s *Store) RecoverOperations(ctx context.Context, at time.Time) (requeued i
 
 	// Exhausted first, so an operation at its limit fails rather than being
 	// requeued into a claim that would skip it forever.
-	for _, table := range []string{"database_backups", "database_restore_jobs", "database_upgrade_jobs"} {
+	for _, table := range []string{"database_backups", "database_restore_jobs", "database_upgrade_jobs", "file_backups"} {
 		if _, err = tx.ExecContext(ctx, `UPDATE `+table+
 			` SET status='failed',updated_at=? WHERE status IN ('queued','running') AND operation_id IN (`+exhausted+`)`, now); err != nil {
 			return 0, 0, err
@@ -635,7 +635,7 @@ func (s *Store) RecoverOperations(ctx context.Context, at time.Time) (requeued i
 	// Companion rows before the parent, so a caller reading a child never
 	// sees it queued under a terminal parent.
 	running := `SELECT id FROM operations WHERE status='running'`
-	for _, table := range []string{"database_backups", "database_restore_jobs", "database_upgrade_jobs"} {
+	for _, table := range []string{"database_backups", "database_restore_jobs", "database_upgrade_jobs", "file_backups"} {
 		if _, err = tx.ExecContext(ctx, `UPDATE `+table+
 			` SET status='queued',updated_at=? WHERE status='running' AND operation_id IN (`+running+`)`, now); err != nil {
 			return 0, 0, err

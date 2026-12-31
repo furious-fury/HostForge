@@ -206,7 +206,8 @@ if [[ "${DOWNLOAD_RELEASE}" -eq 1 ]]; then
 elif [[ "${SKIP_BUILD}" -eq 0 ]]; then
 	mkdir -p "${TMP_BIN}"
 	echo "Building hostforge-server..."
-	(cd "${REPO_ROOT}" && go build -o "${TMP_BIN}/hostforge-server" ./cmd/server)
+	# Static, because HostForge also runs itself in a container without libraries.
+	(cd "${REPO_ROOT}" && CGO_ENABLED=0 go build -o "${TMP_BIN}/hostforge-server" ./cmd/server)
 	if ! command -v npm >/dev/null 2>&1; then
 		echo "error: npm is required to build web/dist; install Node.js 20+ and rerun the installer." >&2
 		exit 1
