@@ -36,10 +36,11 @@ const loadDomains = () => import("@/domains-screen")
 const loadBackups = () => import("@/backups-screen")
 const loadBackupStorage = () => import("@/backup-storage-screen")
 const loadDatabaseBackups = () => import("@/database-backups-screen")
+const loadFileBackups = () => import("@/file-backups-screen")
 const loadDatabaseSettings = () => import("@/database-settings-screen")
 const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadStorage, loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
+const routeModuleLoaders = [loadStorage, loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadFileBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const StorageScreen = lazy(() => loadStorage().then((module) => ({ default: module.StorageScreen })))
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
@@ -69,6 +70,7 @@ const DomainsScreen = lazy(() => loadDomains().then((module) => ({ default: modu
 const BackupsScreen = lazy(() => loadBackups().then((module) => ({ default: module.BackupsScreen })))
 const BackupStorageScreen = lazy(() => loadBackupStorage().then((module) => ({ default: module.BackupStorageScreen })))
 const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => ({ default: module.DatabaseBackupsScreen })))
+const FileBackupsScreen = lazy(() => loadFileBackups().then((module) => ({ default: module.FileBackupsScreen })))
 const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
 const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
 const SettingsScreen = lazy(() => loadSettings().then((module) => ({ default: module.SettingsScreen })))
@@ -84,11 +86,17 @@ function NotFoundScreen() {
   )
 }
 
-/** An app and a database share these two addresses. Until the type is known, the page of an app shows that it loads. */
-function ServiceOrDatabase({ place, settings = false }: { place: ServicePlace; settings?: boolean }) {
+const sharedPages = {
+  overview: { app: ServiceScreen, database: DatabaseScreen },
+  backups: { app: FileBackupsScreen, database: DatabaseBackupsScreen },
+  settings: { app: ServiceSettingsScreen, database: DatabaseSettingsScreen },
+}
+
+/** An app and a database share these three addresses. Until the type is known, the page of an app shows that it loads. */
+function ServiceOrDatabase({ place, page }: { place: ServicePlace; page: keyof typeof sharedPages }) {
   const { data } = useQuery({ queryKey: queryKeys.service(place.serviceID), queryFn: ({ signal }) => api.service(place.serviceID, signal) })
-  if (data?.service.service_type === "database") return settings ? <DatabaseSettingsScreen place={place} /> : <DatabaseScreen place={place} />
-  return settings ? <ServiceSettingsScreen place={place} /> : <ServiceScreen place={place} />
+  const Screen = sharedPages[page][data?.service.service_type === "database" ? "database" : "app"]
+  return <Screen place={place} />
 }
 
 /** The screens that follow docs/design-system.md. */
@@ -140,15 +148,15 @@ function screenAt(path: string) {
   if (!tab && serviceID === "domains") return <ProjectDomainsScreen projectID={projectID} environmentID={environmentID} />
   if (!tab && serviceID === "variables") return <ProjectVariablesScreen projectID={projectID} environmentID={environmentID} />
   const place = { projectID, environmentID, serviceID }
-  if (!tab) return <ServiceOrDatabase place={place} />
+  if (!tab) return <ServiceOrDatabase place={place} page="overview" />
   if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
   if (deploymentID) return undefined
   if (tab === "logs") return <ServiceLogsScreen place={place} />
   if (tab === "metrics") return <ServiceMetricsScreen place={place} />
   if (tab === "variables") return <ServiceVariablesScreen place={place} />
   if (tab === "domains") return <ServiceDomainsScreen place={place} />
-  if (tab === "settings") return <ServiceOrDatabase place={place} settings />
-  if (tab === "backups") return <DatabaseBackupsScreen place={place} />
+  if (tab === "settings") return <ServiceOrDatabase place={place} page="settings" />
+  if (tab === "backups") return <ServiceOrDatabase place={place} page="backups" />
 }
 
 export default function ApplicationsApp() {

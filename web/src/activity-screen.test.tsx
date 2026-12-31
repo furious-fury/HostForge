@@ -43,6 +43,9 @@ describe("Activity", () => {
     ["Variable deleted", event("configuration", "Environment variable deleted", { detail: "API_KEY" }), "/projects/shop/prod/web/variables"],
     ["Service settings changed", event("configuration", "Service environment updated", { detail: "main" }), "/projects/shop/prod/web/settings"],
     ["Backup saved", event("database_operation", "Database backup success", database), "/projects/shop/prod/db/backups"],
+    ["Backup saved", event("file_backup", "File backup success"), "/projects/shop/prod/web/backups"],
+    ["Backup restored", event("file_restore", "File restore success"), "/projects/shop/prod/web/backups"],
+    ["Backup schedule changed", event("file_backup_schedule", "File backup schedule updated"), "/projects/shop/prod/web/backups"],
     ["Outside access turned on", event("database_external_access", "Database create connection success", database), "/projects/shop/prod/db"],
     ["Service created", event("service", "Service created", { environment_id: "", environment_name: "" }), "/projects/shop/services/web"],
     ["Backup bucket added", event("database_backup_storage", "Backup destination connected", { application_id: "", detail: "Offsite:my-bucket" }), "/backups"],
@@ -67,6 +70,13 @@ describe("Activity", () => {
     expect(row.getByText("The server said: database disk pressure.")).toBeInTheDocument()
     expect(document.body).not.toHaveTextContent(id)
     expect(document.body).not.toHaveTextContent("operator")
+  })
+
+  it("says in words why a backup of files failed", async () => {
+    open([event("file_backup", "File backup failed", { status: "failed", error_code: "file_backup_disk_full" })])
+    const row = within(await screen.findByRole("listitem"))
+    expect(row.getByText("Backup failed")).toBeInTheDocument()
+    expect(row.getByText(/too little free disk space/)).toBeInTheDocument()
   })
 
   it("says why an app has a problem, and does not call it failed work", async () => {

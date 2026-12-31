@@ -11,6 +11,13 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Backups for the files of apps.** An app with a storage folder has a Backups tab.
+  Turn on a schedule, and HostForge copies all its folders to your bucket,
+  encrypted, while the app keeps running. SQLite files are copied safely. You can
+  download the files of a backup, or put them back. Before it puts them back,
+  HostForge backs up the files that you have now. The Backups page lists
+  databases and app files together. The volumes of Docker Compose apps have no
+  backups yet.
 - **Actions for a project on the Projects page.** The three dots on a project
   rename, archive or delete it, or open its shared variables and the page to add a
   service. When a project still has databases, the menu lists them, because they
@@ -33,7 +40,7 @@ changes, since the API has not yet reached 1.0 stability.
   size, and the settings of an app show its own. Each environment has its own files. A deploy of an
   app with storage stops the old version before the new one starts, so the app is
   offline for a moment. If the new version fails, the old one starts again. Other
-  apps still have no downtime. HostForge does not back up these files yet.
+  apps still have no downtime.
 - **Automatic cleanup.** Settings has a Cleanup tab. Choose how often HostForge
   cleans up, and how much it keeps of app images, build cache, build logs and app
   logs. "Clean up now" starts one at once, and the page shows how much space came
@@ -41,7 +48,7 @@ changes, since the API has not yet reached 1.0 stability.
   databases, backups or running apps.
 - **Messages in Slack, Discord, Telegram or by email.** Settings has a Notifications
   tab. Pick a service, fill in its form and choose the messages: a deploy failed
-  or worked, an app stopped working, a database backup failed, and the disk is
+  or worked, an app stopped working, a backup failed, and the disk is
   almost full. A problem sends one message when it starts and one when it is over.
 - **HostForge watches your apps and the disk all the time**, also when nobody has
   the dashboard open. Activity shows when an app stopped working and why, and
@@ -50,6 +57,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Changed
 
+- The place where backups go is called a bucket on every screen. "Storage" is now
+  only the folders that apps keep.
 - **Build logs older than 90 days are deleted**, and the log of an app stays below
   100 MB from its next deploy on. Before, both could grow until the disk was full.
   Settings > Cleanup changes the limits or turns them off. New databases get the

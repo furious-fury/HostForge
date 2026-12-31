@@ -39,7 +39,7 @@ export function newServicePath(projectID: string, environmentID: string) {
 /** Old project pages have a name in the place of the environment: `/projects/:project/domains`. */
 export const oldProjectPages = ["services", "deployments", "domains", "environment", "activity", "settings"]
 
-export type ServiceTab = "deployments" | "logs" | "metrics" | "variables" | "domains" | "settings"
+export type ServiceTab = "deployments" | "logs" | "metrics" | "variables" | "domains" | "backups" | "settings"
 
 export function serviceTabPath(place: ServicePlace, tab: ServiceTab) {
   return `${servicePath(place)}/${tab}`

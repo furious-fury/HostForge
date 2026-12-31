@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type AppRuntimeDTO, type DatabaseBackupDTO, type DatabaseInstanceDTO, type DeploymentDTO, type DeploymentStepDTO, type DomainDTO, type ServiceDTO, type SettingsDTO } from "@/api"
+import { api, type AppWithFilesDTO, APIError, type AppRuntimeDTO, type DatabaseBackupDTO, type DatabaseInstanceDTO, type DeploymentDTO, type DeploymentStepDTO, type DomainDTO, type ServiceDTO, type SettingsDTO } from "@/api"
 import ApplicationsApp from "@/applications-app"
 import { ThemeProvider } from "@/theme-provider"
 import { ToastProvider } from "@/toast-provider"
@@ -27,9 +27,9 @@ const deployment = (id: string, status: DeploymentDTO["status"], minutes: number
   id, status, service_id: "web", environment_id: "production", application_name: "Shop", service_name: "web", environment_name: "Production", commit_hash: "a41f0c2", trigger: "manual", created_at: minutesAgo(minutes), updated_at: minutesAgo(minutes), ...more,
 })
 
-type Setup = { deployments?: DeploymentDTO[]; domains?: DomainDTO[]; instances?: DatabaseInstanceDTO[]; backups?: DatabaseBackupDTO[]; stopped?: boolean; freeGB?: number; caddy?: string; runtime?: AppRuntimeDTO }
+type Setup = { deployments?: DeploymentDTO[]; domains?: DomainDTO[]; instances?: DatabaseInstanceDTO[]; backups?: DatabaseBackupDTO[]; files?: AppWithFilesDTO[]; stopped?: boolean; freeGB?: number; caddy?: string; runtime?: AppRuntimeDTO }
 
-function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_active: true })], domains = [domain], instances = [instance], backups = [], stopped = false, freeGB = 30, caddy = "READY", runtime }: Setup = {}) {
+function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_active: true })], domains = [domain], instances = [instance], backups = [], files = [], stopped = false, freeGB = 30, caddy = "READY", runtime }: Setup = {}) {
   const gibibyte = 1024 ** 3
   const sample = { at: minutesAgo(0), cpu_pct: 18, mem: { used_bytes: 1, total_bytes: 2, used_pct: 46 }, net: [], disks: [{ mount: "/", used_bytes: (50 - freeGB) * gibibyte, total_bytes: 50 * gibibyte, used_pct: 40 }], uptime_seconds: 1, rates_ready: true }
   const production = binding("production", "live", stopped ? "stopped" : "running")
@@ -39,6 +39,7 @@ function mockServer({ deployments = [deployment("live", "SUCCESS", 120, { is_act
   vi.spyOn(api, "deployments").mockResolvedValue({ deployments, next_cursor: "" })
   vi.spyOn(api, "deploymentSteps").mockResolvedValue({ deployment_id: "new", steps: [{ step: "clone", status: "ok", duration_ms: 4000 }, { step: "disk_check", status: "ok", duration_ms: 5 }] as DeploymentStepDTO[] })
   vi.spyOn(api, "databaseBackups").mockResolvedValue({ backups })
+  vi.spyOn(api, "fileBackups").mockResolvedValue({ apps: files, deleted: [] })
   vi.spyOn(api, "hostSnapshot").mockResolvedValue({ supported: true, sample })
   vi.spyOn(api, "hostHistory").mockResolvedValue({ supported: true, samples: [sample, sample] })
   vi.spyOn(api, "systemStatus").mockResolvedValue({ version: "v1", checks: [{ id: "caddy", label: "Caddy (HTTPS)", status: caddy }] })
@@ -129,11 +130,12 @@ describe("Overview", () => {
       domains: [{ ...domain, ssl_status: "ERROR", last_cert_message: "DNS does not point here" }],
       instances: [{ ...instance, status: "unhealthy", health_message: "connection_refused" }],
       backups: [{ id: "b2", status: "failed", created_at: minutesAgo(60) }, { id: "b1", status: "success", created_at: minutesAgo(1500) }] as DatabaseBackupDTO[],
+      files: [{ service_id: "web", service_name: "web", application_id: "shop", application_name: "Shop", environment_id: "production", environment_name: "Production", folders: [], last_backup: { status: "failed", created_at: minutesAgo(30) } }],
       freeGB: 6,
       caddy: "DOWN",
     })
     await renderOverview()
-    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(6))
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(7))
     const alerts = screen.getAllByRole("alert")
 
     expect(alerts[0]).toHaveTextContent("did not answer on its health path. The previous version is still running.")
@@ -144,8 +146,10 @@ describe("Overview", () => {
     expect(within(alerts[2]).getByRole("link", { name: "Check domain" })).toHaveAttribute("href", "/projects/shop/production/web/domains")
     expect(alerts[3]).toHaveTextContent("The last good backup is from 1d ago.")
     expect(within(alerts[3]).getByRole("link", { name: "See backups" })).toHaveAttribute("href", "/projects/shop/production/db/backups")
-    expect(alerts[4]).toHaveTextContent("6.0 GB of 50 GB is free")
-    expect(alerts[5]).toHaveTextContent("Caddy (HTTPS): server check failed")
+    expect(alerts[4]).toHaveTextContent("web: last file backup failed")
+    expect(within(alerts[4]).getByRole("link", { name: "See backups" })).toHaveAttribute("href", "/projects/shop/production/web/backups")
+    expect(alerts[5]).toHaveTextContent("6.0 GB of 50 GB is free")
+    expect(alerts[6]).toHaveTextContent("Caddy (HTTPS): server check failed")
   })
 
   it.each([

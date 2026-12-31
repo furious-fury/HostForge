@@ -91,6 +91,7 @@ settings.
 - Preserve `HOSTFORGE_ENV_ENCRYPTION_KEY`. It protects database credentials, backup-destination credentials, and per-backup data keys. Losing it makes managed credentials and encrypted backups unrecoverable.
 - Configure Cloudflare R2 or generic HTTPS S3 storage on the Backups page, and test it there before you turn on a schedule.
 - Treat replace-current restore as destructive even though HostForge creates and verifies a safety backup first. Prefer restore-as-copy for drills and investigation.
+- Backups of app files need no extra setup. HostForge runs its own program in a short-lived container without a network, because the service user cannot read Docker volumes. A build from source needs `CGO_ENABLED=0`, as `install.sh` does. A restore needs free space for a second copy of the files.
 - Back up `/var/lib/hostforge`, `/etc/hostforge/hostforge.env`, and the object-storage bucket under separate access controls. A SQLite copy without the encryption key is not a complete disaster-recovery set.
 
 ## Control-plane durability

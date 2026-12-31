@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { api, APIError, type BackupDestinationDTO, type ListedDatabaseDTO } from "@/api"
+import { api, APIError, type AppWithFilesDTO, type BackupDestinationDTO, type FileBackupDTO, type ListedDatabaseDTO } from "@/api"
 import { BackupStorageScreen } from "@/backup-storage-screen"
 import { BackupsScreen } from "@/backups-screen"
 import { ToastProvider } from "@/toast-provider"
@@ -21,6 +21,11 @@ const database = (name: string, change: Partial<ListedDatabaseDTO> = {}): Listed
 })
 const bare = database("bare", { last_backup: undefined, backup_schedule: undefined, backup_timezone: undefined, backup_destination: undefined, next_backup_at: undefined })
 const failing = database("failing", { last_backup: { status: "failed", created_at: hours(-1) } })
+
+const uploads: AppWithFilesDTO = {
+  service_id: "web", service_name: "web", application_id: "shop", application_name: "Shop", environment_id: "production", environment_name: "Production",
+  folders: [{ path: "/data", size_bytes: 40 * 1024 ** 2 }, { path: "/uploads", size_bytes: 2 * 1024 ** 2 }],
+}
 
 const account = "0123456789abcdef0123456789abcdef"
 const place: BackupDestinationDTO = {
@@ -49,6 +54,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
   Element.prototype.hasPointerCapture = vi.fn(() => false)
   vi.spyOn(api, "databases").mockResolvedValue({ databases: [database("safe"), bare, failing] })
+  vi.spyOn(api, "fileBackups").mockResolvedValue({ apps: [], deleted: [] })
   vi.spyOn(api, "backupDestinations").mockResolvedValue({ destinations: [place] })
   vi.spyOn(api, "deletedDatabaseBackups").mockResolvedValue({ backups: [] })
   vi.spyOn(api, "applications").mockResolvedValue({ applications: [] })
@@ -58,7 +64,7 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
 describe("Backups", () => {
   it("puts a failed backup first, then a database without a schedule", async () => {
     show(<BackupsScreen />)
-    const names = (await table("Databases")).getAllByRole("rowheader").map((cell) => cell.textContent)
+    const names = (await table("Databases and app files")).getAllByRole("rowheader").map((cell) => cell.textContent)
     expect(names.map((name) => ["failing", "bare", "safe"].find((item) => name?.includes(item)))).toEqual(["failing", "bare", "safe"])
     expect(screen.getByText("2 of 3 need attention")).toBeInTheDocument()
 
@@ -68,6 +74,25 @@ describe("Backups", () => {
     expect((await row("bare")).getByRole("link", { name: /Set a backup schedule for bare/ })).toHaveAttribute("href", "/projects/shop/production/bare/backups")
     // Only the backups of deleted databases need the projects.
     expect(api.applications).not.toHaveBeenCalled()
+  })
+
+  it("has the files of apps in the same list", async () => {
+    vi.mocked(api.fileBackups).mockResolvedValue({ apps: [uploads], deleted: [] })
+    show(<BackupsScreen />)
+    const names = (await table("Databases and app files")).getAllByRole("rowheader").map((cell) => cell.textContent)
+    expect(names[2]).toBe("webFiles, 42 MB")
+    expect(names[3]).toContain("safe")
+    expect(screen.getByText("3 of 4 need attention")).toBeInTheDocument()
+    expect((await row("web")).getByRole("link", { name: /Set a backup schedule for web/ })).toHaveAttribute("href", "/projects/shop/production/web/backups")
+  })
+
+  it("keeps the files of a deleted app in reach", async () => {
+    vi.mocked(api.fileBackups).mockResolvedValue({ apps: [], deleted: [{ id: "old", service_name: "blog", application_name: "Old site", environment_name: "Production", status: "success", folders: ["/data"], stored_size: 1024, created_at: hours(-3), expires_at: hours(90) } as FileBackupDTO] })
+    show(<BackupsScreen />)
+    const list = await table("Files of deleted apps")
+    expect(list.getByText("Old site, Production")).toBeInTheDocument()
+    expect(list.getByRole("link", { name: /^Download the files of blog/ })).toHaveAttribute("href", "/api/file-backups/old/download")
+    expect(list.getByRole("button", { name: /^Delete the backup of blog/ })).toBeEnabled()
   })
 
   it("says what backups need, with one button", async () => {

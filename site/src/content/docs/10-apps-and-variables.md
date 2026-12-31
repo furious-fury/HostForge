@@ -79,7 +79,7 @@ Good to know:
 - Files that the app wrote before you added the folder do not move into it.
 - Production and staging have the same folders, but each has its own files.
 - **A deploy makes the app go offline for a moment.** HostForge stops the old version before it starts the new one, because two versions that write to one SQLite file can break it. If the new version fails, the old one starts again.
-- **HostForge does not back up these files.** Backups are for databases.
+- **Turn on backups for these files** in the **Backups** tab of the app. See [Backups](/docs/databases-and-backups#backups).
 - When you remove a folder, its files are deleted after the next deploy. When you delete the app, they are deleted at once.
 
 If your own Dockerfile uses a user other than root, make the folder there and give it to that user. Otherwise the app cannot write to it: `RUN mkdir -p /data && chown app /data`.

@@ -1,6 +1,6 @@
 ---
 title: Databases and backups
-description: Add a database, connect an app to it, open it to the outside, and back it up.
+description: Add a database, connect an app to it, and back up your databases and the files of your apps.
 slug: databases-and-backups
 group: Concepts
 order: 13
@@ -39,13 +39,36 @@ Everybody can reach the port unless you list the IP addresses that may connect. 
 
 ## Backups
 
-1. Open **Backups** and add storage: Cloudflare R2, or any other storage that works like Amazon S3.
-2. Test it there.
-3. Turn on a schedule on the page of each database.
+HostForge can back up databases, and the [storage folders](/docs/apps-and-variables) of apps.
 
-HostForge encrypts each backup before it uploads it. To read one, it needs `HOSTFORGE_ENV_ENCRYPTION_KEY` from `/etc/hostforge/hostforge.env`. **Keep a copy of that key somewhere else.** Without it, nobody can open the backups.
+1. Open **Backups** and choose **Add a bucket**. Use Cloudflare R2, or any other storage that works like Amazon S3.
+2. Test it there.
+3. Open the **Backups** tab of the database or the app, and turn on a schedule.
+
+The **Backups** page shows every database and every app with files. Failed backups come first, then everything without a schedule.
+
+### Backups of a database
 
 A backup can become a new database, or replace the data of the current one.
+
+### Backups of the files of an app
+
+One backup has all storage folders of the app in one environment. Each backup is a full copy, and the page shows how much space all of them can take before you turn on the schedule.
+
+- **The app keeps running during a backup.** SQLite files are copied with SQLite's own backup, so the copy is not broken when the app writes at that moment.
+- **Download** gives you the files as a `.tar.gz` file.
+- **Replace files** brings the old files back. HostForge first backs up the files that you have now. Then it downloads and checks the old files, and stops the app only for the moment when the files change. When something fails before that moment, nothing changes.
+- When you delete the app, its backups stay until their date. The **Backups** page lists them.
+- HostForge cannot back up the volumes of a Docker Compose app yet.
+
+### Keep the key
+
+HostForge encrypts each backup before it uploads it. To open one, it needs two things that are on your server:
+
+- `HOSTFORGE_ENV_ENCRYPTION_KEY` from `/etc/hostforge/hostforge.env`.
+- Its own database, `hostforge.db` in `/var/lib/hostforge`.
+
+**Keep a copy of both somewhere else, and not in the same place.** If you lose the server and one of them, nobody can open the backups in the bucket. The [operator guide](https://github.com/furious-fury/HostForge/blob/main/docs/operator-guide.md#control-plane-durability) shows how HostForge can upload copies of its own database by itself.
 
 ## Delete a database
 

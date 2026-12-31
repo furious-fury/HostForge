@@ -126,6 +126,20 @@ func (s *Store) ListFileVolumes(ctx context.Context, serviceID, environmentID st
 	return volumes, rows.Err()
 }
 
+// HasFilesToBackUp says whether an app has a storage folder, or still has
+// backups from when it had one. The volumes of a Compose file have a name
+// instead of a path, and no backups yet.
+func (s *Store) HasFilesToBackUp(ctx context.Context, serviceID string) (bool, error) {
+	var has bool
+	err := s.db.QueryRowContext(ctx, `
+		SELECT EXISTS(SELECT 1 FROM service_storage WHERE service_id=? AND path LIKE '/%')
+		    OR EXISTS(SELECT 1 FROM file_backups WHERE service_id=?)`, serviceID, serviceID).Scan(&has)
+	if err != nil {
+		return false, fmt.Errorf("look for files to back up: %w", err)
+	}
+	return has, nil
+}
+
 // ListAppsWithFiles returns every app and environment that has files to back up.
 func (s *Store) ListAppsWithFiles(ctx context.Context) ([]AppWithFiles, error) {
 	rows, err := s.db.QueryContext(ctx, `

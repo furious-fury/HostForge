@@ -59,11 +59,13 @@ func TestFileBackups(t *testing.T) {
 	call(http.MethodPut, app, schedule("0 2 * * *", "7", "unknown"), http.StatusUnprocessableEntity, "backup_destination_not_found")
 	call(http.MethodPut, app, schedule("0 2 * * *", "7", bucket.ID), http.StatusOK, `"retention_days":7`)
 	call(http.MethodPost, app, "", http.StatusConflict, "file_backup_no_files")
+	call(http.MethodGet, "services/"+service.ID, "", http.StatusOK, `"has_files_to_back_up":false`)
 
 	folder, err := s.store.AddAppStorage(ctx, service.ID, "/data")
 	if err != nil {
 		t.Fatal(err)
 	}
+	call(http.MethodGet, "services/"+service.ID, "", http.StatusOK, `"has_files_to_back_up":true`)
 	if err := s.store.SaveAppVolume(ctx, repository.AppVolume{Name: "files", StorageID: folder.ID, EnvironmentID: environment}); err != nil {
 		t.Fatal(err)
 	}

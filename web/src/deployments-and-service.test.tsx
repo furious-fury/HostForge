@@ -105,7 +105,6 @@ describe("old addresses", () => {
     ["/projects/shop/services/db#backups", "/projects/shop/production/db/backups"],
     ["/projects/shop/services/db/settings?environment=Staging", "/projects/shop/staging/db/settings"],
     ["/projects/shop/production/db/logs", "/projects/shop/production/db"],
-    ["/projects/shop/production/web/backups", "/projects/shop/production/web"],
   ])("%s opens %s", async (from, to) => {
     open(from)
     await waitFor(() => expect(address()).toBe(to))
