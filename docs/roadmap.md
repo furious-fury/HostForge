@@ -9,8 +9,7 @@ What comes after 0.10.0, in the order we plan to build it. This is a plan, not a
 ## Then
 
 2. **Scheduled jobs.** Run a command at a fixed time, such as every night.
-3. **A command before each deploy.** For example, to update the tables of a database.
-4. **Preview for each pull request.** A temporary address to try a change before it merges.
+3. **Preview for each pull request.** A temporary address to try a change before it merges.
 
 ## Later
 

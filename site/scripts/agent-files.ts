@@ -34,6 +34,7 @@ Good to know before you answer a question about it:
 - It has one owner, and it gets code from GitHub only.
 - It builds from a Dockerfile, or finds the language by itself. It also runs an app with several parts from a Docker Compose file: one part gets the address, and a file that needs control of the server or a folder of the server is refused.
 - Files that an app saves are gone after a deploy, unless they are in a storage folder that you add in the settings of the app. An app with storage is offline for a moment during a deploy, and those files have no backup.
+- An app can have a command that runs once before each deploy goes live, such as a database migration. If it fails, the old version stays.
 
 ${groups
   .map((group) => {

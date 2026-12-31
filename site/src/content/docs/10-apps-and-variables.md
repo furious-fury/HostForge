@@ -22,9 +22,32 @@ You can change these in the **Settings** tab of the app. They are the same in pr
 | Build type | You want Bun, or [Docker Compose](/docs/docker-compose) |
 | Port | Your app listens on another port than 3000 |
 | Install, build and start command | Railpack picks the wrong one |
+| Command before each deploy | Your app needs [something done first](#a-command-before-each-deploy) |
 | Health check path | `/` does not answer with a normal page |
 
 Your app must listen on the port that HostForge gives it as `PORT`.
+
+## A command before each deploy
+
+Some apps must update their database tables before a new version starts. Put that command in **Settings > Build and run > Command before each deploy**:
+
+| App | Command |
+|---|---|
+| Prisma | `npx prisma migrate deploy` |
+| Laravel | `php artisan migrate --force` |
+| Django | `python manage.py migrate` |
+
+It runs once for each deploy, in the new version, with the variables and the storage of the app. It does not run again when the app restarts. Its output is in the deploy log.
+
+**If the command fails, the deploy stops and the old version stays.** It also stops after 10 minutes.
+
+Good to know:
+
+- HostForge cannot undo what the command did to your database before it stopped.
+- The old version still runs while the command changes the tables. Adding a column is safe. Remove a column only in a later deploy, when no version uses it any more.
+- An app with a storage folder is offline while the command runs.
+- A rollback does not run the command.
+- For an app with [Docker Compose](/docs/docker-compose), add a part to the file that runs first and ends.
 
 ## Branches and automatic deploys
 

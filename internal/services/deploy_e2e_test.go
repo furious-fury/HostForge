@@ -400,11 +400,20 @@ func (h *deployHarness) commitFile(name, content string) string {
 // row: the row is final before the leftover container is torn down.
 func (h *deployHarness) runDeploy() models.Deployment {
 	h.t.Helper()
-	job, err := services.PrepareServiceDeploy(h.ctx, h.cfg, h.store, h.target, "manual", "e2e", "", "")
+	return h.waitForDeploy(h.queueDeploy("manual", ""))
+}
+
+func (h *deployHarness) queueDeploy(trigger, commit string) string {
+	h.t.Helper()
+	job, err := services.PrepareServiceDeploy(h.ctx, h.cfg, h.store, h.target, trigger, "e2e", commit, "")
 	if err != nil {
 		h.t.Fatalf("queue deploy: %v", err)
 	}
-	id := job.Deployment.ID
+	return job.Deployment.ID
+}
+
+func (h *deployHarness) waitForDeploy(id string) models.Deployment {
+	h.t.Helper()
 	deadline := time.Now().Add(deployTimeout)
 	for {
 		operation, err := h.store.GetOperation(h.ctx, id)
@@ -432,11 +441,16 @@ func (h *deployHarness) deploy() deployed {
 	if deployment.Status != models.DeploymentSuccess {
 		h.t.Fatalf("deploy %s finished %s: %s", deployment.ID, deployment.Status, deployment.ErrorMessage)
 	}
+	return deployed{deployment: deployment, container: h.containerOf(deployment)}
+}
+
+func (h *deployHarness) containerOf(deployment models.Deployment) models.Container {
+	h.t.Helper()
 	container, err := h.store.GetContainerByDeploymentID(h.ctx, deployment.ID)
 	if err != nil {
 		h.t.Fatalf("read container row: %v", err)
 	}
-	return deployed{deployment: deployment, container: container}
+	return container
 }
 
 func (h *deployHarness) deployExpectingFailure(code string) models.Deployment {

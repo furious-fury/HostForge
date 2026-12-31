@@ -70,6 +70,7 @@ export function BuildFields({ text, errors, onChange, adding = false, parts = []
       {!compose && field("install_cmd", "Install command", { placeholder: worksItOut })}
       {!compose && field("build_cmd", "Build command", { placeholder: worksItOut })}
       {!compose && field("start_cmd", "Start command", { placeholder: worksItOut })}
+      {!compose && field("pre_deploy_command", "Command before each deploy", { placeholder: "Such as npx prisma migrate deploy", hint: "Runs once, before a new version goes live. If it fails, the old version stays." })}
       {field("health_check_path", "Health check path", { placeholder: buildDefaults.health_check_path, hint: "A new version goes live only when this path answers." })}
     </>
   )

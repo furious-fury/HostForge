@@ -258,6 +258,13 @@ describe("deployment", () => {
     expect(screen.getByRole("button", { name: "Deploy again" })).toBeInTheDocument()
   })
 
+  it("says that a failed command can have changed the database", async () => {
+    mockServer({ deployments: [deployment("bad", "FAILED", 3, { error_message: "pre_deploy_failed", pre_deploy_command: "npm run migrate" }), live], steps: [ok("clone"), ok("railpack_build"), { step: "pre_deploy", status: "failed", duration_ms: 2000 }] })
+    open(page("bad"))
+    await heading("Command failed")
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("The previous version is still running. The command can have changed your database before it stopped."))
+  })
+
   it("does not claim that an older version runs when a newer one is live", async () => {
     mockServer({ deployments: [live, deployment("bad", "FAILED", 300)] })
     open(page("bad"))

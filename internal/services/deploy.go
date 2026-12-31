@@ -401,6 +401,21 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 			resumeOld()
 		}
 	}()
+	if job.Deployment.PreDeployCommand != "" {
+		started := time.Now()
+		if err := runPreDeployCommand(ctx, cfg, store, dockerClient, job, extraEnv, volumes, combinedOut); err != nil {
+			e := ErrCode("pre_deploy_failed", err)
+			markFailed(e)
+			_, _ = fmt.Fprintf(combinedOut, "\nhostforge: the command failed: %v\n", err)
+			recordDeployObs(ctx, log, job, "pre_deploy", "failed", started, time.Since(started).Milliseconds(), FirstPublicCode(e))
+			return DeployResult{}, e
+		}
+		recordDeployObs(ctx, log, job, "pre_deploy", "ok", started, time.Since(started).Milliseconds(), "")
+		if err := job.stepBoundary(ctx, log, markFailed, nil, "container_start", time.Now()); err != nil {
+			return DeployResult{}, err
+		}
+		tRun = time.Now()
+	}
 	var containerID string
 	var cleanupCandidate func(reason string)
 	if parts != nil {
@@ -555,15 +570,23 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 // runApplicationContainer starts the new container of an app with the limits
 // that Settings has now.
 func runApplicationContainer(ctx context.Context, cfg *config.Config, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, hostPort int, env []string, volumes []docker.VolumeMount) (string, error) {
-	settings, err := ServerSettings(ctx, store, cfg)
+	options, err := applicationContainerOptions(ctx, cfg, store, job, env, volumes)
 	if err != nil {
 		return "", err
 	}
-	return docker.RunContainer(ctx, dockerClient, docker.RunOptions{
+	options.HostPort = hostPort
+	return docker.RunContainer(ctx, dockerClient, options)
+}
+
+func applicationContainerOptions(ctx context.Context, cfg *config.Config, store *repository.Store, job DeployJob, env []string, volumes []docker.VolumeMount) (docker.RunOptions, error) {
+	settings, err := ServerSettings(ctx, store, cfg)
+	if err != nil {
+		return docker.RunOptions{}, err
+	}
+	return docker.RunOptions{
 		ImageRef:      job.ImageRef,
 		ContainerName: job.ContainerName,
 		ContainerPort: job.internalPort(cfg),
-		HostPort:      hostPort,
 		NetworkName:   docker.EnvironmentNetworkName(job.environmentID()),
 		SharedNetwork: true,
 		Labels: map[string]string{
@@ -579,7 +602,7 @@ func runApplicationContainer(ctx context.Context, cfg *config.Config, store *rep
 		PidsLimit:        cfg.AppContainerPidsLimit,
 		MaxLogBytes:      settings.AppLogBytes,
 		Volumes:          volumes,
-	})
+	}, nil
 }
 
 func ValidateRuntimeConfig(cfg *config.Config) error {

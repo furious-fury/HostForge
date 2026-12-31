@@ -84,6 +84,7 @@ const advice: Record<string, { text: string; variables?: true }> = {
   clone_failed: { text: "Check on GitHub that HostForge can use this repository." },
   git_auth_prepare_failed: { text: "Check on GitHub that HostForge can use this repository." },
   railpack_build_failed: { text: "The lines below say why. A build can also stop when a variable is missing.", variables: true },
+  pre_deploy_failed: { text: "The lines below say why. The command can have changed your database before it stopped. It can also stop when a variable is missing.", variables: true },
   run_container_failed: { text: "Many apps stop at the start when a variable is missing.", variables: true },
   health_check_failed: { text: "Your app must listen on the port in the variable PORT. It can also wait for a variable that is missing.", variables: true },
   compose_file_refused: { text: "The lines below say what to change in the file. Push the change, then try again." },

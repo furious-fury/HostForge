@@ -96,6 +96,8 @@ func TestSweepRemovesTheOrphanAndSparesTheLiveContainer(t *testing.T) {
 			t.Fatalf("sweep touched the live container: %s %s", request.Method, path)
 		}
 		switch {
+		case request.Method == http.MethodGet && strings.HasSuffix(path, "/containers/json"):
+			return dockertest.Response(request, http.StatusOK, "[]"), nil
 		case request.Method == http.MethodGet && strings.HasSuffix(path, "/containers/docker-orphan/json"):
 			return dockertest.Response(request, http.StatusOK, inspectBody("docker-orphan", "application-container", serviceID, environmentID)), nil
 		case request.Method == http.MethodPost && strings.Contains(path, "/containers/docker-orphan/stop"):
@@ -146,7 +148,7 @@ func TestSweepLeavesMislabelledContainerAlone(t *testing.T) {
 			// Managed, but a database container -- wrong resource type.
 			return dockertest.Response(request, http.StatusOK, inspectBody("docker-orphan", "database-container", "someone-else", "elsewhere")), nil
 		}
-		if request.Method == http.MethodGet && strings.HasSuffix(path, "/networks") {
+		if request.Method == http.MethodGet && (strings.HasSuffix(path, "/networks") || strings.HasSuffix(path, "/containers/json")) {
 			return dockertest.Response(request, http.StatusOK, "[]"), nil
 		}
 		t.Fatalf("sweep tried to act on a mislabelled container: %s %s", request.Method, path)

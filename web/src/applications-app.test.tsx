@@ -51,6 +51,7 @@ const service: ServiceDTO = {
   install_cmd: "",
   build_cmd: "",
   start_cmd: "",
+  pre_deploy_command: "",
   internal_port: 3000,
   health_check_path: "/",
   created_at: application.created_at,
