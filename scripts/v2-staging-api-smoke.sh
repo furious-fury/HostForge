@@ -223,8 +223,8 @@ if [[ -n "${application_id}" ]]; then
   fi
   if [[ -n "${database_service_id}" ]]; then
     request GET "/api/database-services/${database_service_id}"
-    json_array "${response_body}" "instances"
-    json_array "${response_body}" "operations"
+    json_array "${response_body}" "database_instances"
+    json_array "${response_body}" "database_operations"
   else
     echo "SKIP database service detail checks (no database service exists)"
   fi
