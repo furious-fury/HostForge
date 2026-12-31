@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/signal"
 	"strconv"
@@ -551,6 +553,7 @@ type server struct {
 	store                   *repository.Store
 	webhookLimiter          *fixedWindowLimiter
 	loginLimiter            *fixedWindowLimiter
+	passwordChecks          passwordChecker
 	hostSampler             *hostmetrics.Sampler
 	hostSnapCache           hostSnapshotCache
 	envSealer               *envcrypt.Sealer
@@ -919,6 +922,8 @@ type fixedWindowLimiter struct {
 	limit  int
 	window time.Duration
 	byIP   map[string]fixedWindowEntry
+	// swept is when the ended windows were last removed from byIP.
+	swept time.Time
 }
 
 type fixedWindowEntry struct {
@@ -941,12 +946,13 @@ func newFixedWindowLimiter(limit int, window time.Duration) *fixedWindowLimiter 
 }
 
 func (l *fixedWindowLimiter) Allow(ip string, now time.Time) bool {
-	key := strings.TrimSpace(ip)
-	if key == "" {
-		key = "unknown"
-	}
+	key := limiterKey(ip)
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if now.Sub(l.swept) >= l.window {
+		maps.DeleteFunc(l.byIP, func(_ string, entry fixedWindowEntry) bool { return now.Sub(entry.start) >= l.window })
+		l.swept = now
+	}
 	entry := l.byIP[key]
 	if entry.start.IsZero() || now.Sub(entry.start) >= l.window {
 		entry = fixedWindowEntry{start: now, count: 0}
@@ -958,6 +964,21 @@ func (l *fixedWindowLimiter) Allow(ip string, now time.Time) bool {
 	entry.count++
 	l.byIP[key] = entry
 	return true
+}
+
+// limiterKey is what counts as one caller. One customer of a provider gets a
+// whole /64 of IPv6 addresses, so all of those are one caller.
+func limiterKey(ip string) string {
+	address, err := netip.ParseAddr(strings.TrimSpace(ip))
+	if err != nil {
+		return "unknown"
+	}
+	address = address.Unmap().WithZone("")
+	if address.Is4() {
+		return address.String()
+	}
+	network, _ := address.Prefix(64)
+	return network.String()
 }
 
 func (s *server) handleDeploymentRoutes(w http.ResponseWriter, r *http.Request) {
