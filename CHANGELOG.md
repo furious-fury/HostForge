@@ -144,6 +144,9 @@ changes, since the API has not yet reached 1.0 stability.
   Most of them are in server features that HostForge does not use.
 - **The list of requests keeps only callers that HostForge knows.** Requests from
   strangers are in the server log and no longer push out your own.
+- **Password guesses from many addresses do not slow down your apps.** HostForge
+  checks one password at a time. If you cannot get in during such an attack, use
+  GitHub or `sudo hostforge login`.
 
 ## [0.10.0] - 2026-12-30
 

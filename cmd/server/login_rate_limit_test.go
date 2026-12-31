@@ -1,8 +1,12 @@
 package main
 
 import (
+	"fmt"
 	"net/http/httptest"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/furious-fury/HostForge/internal/config"
@@ -50,5 +54,69 @@ func TestHandleSessionCreateRateLimited(t *testing.T) {
 	s.handleSessionCreate(w2, r2)
 	if w2.Code != 200 {
 		t.Fatalf("different IP: status=%d, want 200; body=%s", w2.Code, w2.Body.String())
+	}
+}
+
+// Many addresses together must not use up the processor with password checks.
+func TestSignInChecksOnePasswordAtATime(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		var running, most, checks, refused atomic.Int32
+		checker := passwordChecker{match: func(string, string) bool {
+			if now := running.Add(1); now > most.Load() {
+				most.Store(now)
+			}
+			defer running.Add(-1)
+			checks.Add(1)
+			time.Sleep(time.Second)
+			return true
+		}}
+		var guesses sync.WaitGroup
+		for range 20 {
+			guesses.Go(func() {
+				if _, checked := checker.matches(t.Context(), "hash", "guess"); !checked {
+					refused.Add(1)
+				}
+			})
+		}
+		guesses.Wait()
+		if most.Load() != 1 || checks.Load()+refused.Load() != 20 || refused.Load() < 10 {
+			t.Fatalf("at once=%d checks=%d refused=%d", most.Load(), checks.Load(), refused.Load())
+		}
+		if matches, checked := checker.matches(t.Context(), "hash", "password"); !matches || !checked {
+			t.Fatal("the owner cannot sign in after the attack")
+		}
+	})
+}
+
+func TestSignInUsesThePasswordChecker(t *testing.T) {
+	test := newAccessTest(t)
+	asked := false
+	test.server.passwordChecks.match = func(string, string) bool { asked = true; return false }
+	test.browser().want(401, "POST", "/auth/session", `{"password":"guess"}`, "")
+	if !asked {
+		t.Fatal("the sign-in checks passwords in another way")
+	}
+}
+
+func TestLimiterForgetsOldCallers(t *testing.T) {
+	limiter := newFixedWindowLimiter(1, time.Minute)
+	now := time.Now()
+	for i := range 1000 {
+		limiter.Allow(fmt.Sprintf("203.0.%d.%d", i/250, i%250), now)
+	}
+	limiter.Allow("198.51.100.4", now.Add(2*time.Minute))
+	if len(limiter.byIP) != 1 {
+		t.Fatalf("the limiter still keeps %d callers", len(limiter.byIP))
+	}
+}
+
+func TestLimiterCountsAnIPv6NetworkAsOneCaller(t *testing.T) {
+	limiter := newFixedWindowLimiter(1, time.Minute)
+	now := time.Now()
+	if !limiter.Allow("2001:db8:1:2::1", now) || limiter.Allow("2001:db8:1:2:ffff::9", now) {
+		t.Fatal("another address of the same network counts as a new caller")
+	}
+	if !limiter.Allow("2001:db8:1:3::1", now) {
+		t.Fatal("another network is stopped too")
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -110,7 +111,16 @@ func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if in.Password != "" {
-		if len(in.Password) > maxPasswordLength || !auth.PasswordMatches(profile.PasswordHash, strings.TrimSpace(in.Password)) {
+		matches := false
+		if len(in.Password) <= maxPasswordLength {
+			checked := false
+			if matches, checked = s.passwordChecks.matches(r.Context(), profile.PasswordHash, strings.TrimSpace(in.Password)); !checked {
+				s.requestLog(r).Warn("login rejected", "reason", "too_many_password_checks", "remote_ip", requestIP(r))
+				writeJSON(w, http.StatusTooManyRequests, map[string]string{"status": "error", "error": "rate_limited"})
+				return
+			}
+		}
+		if !matches {
 			s.requestLog(r).Warn("login rejected", "reason", "wrong_password", "remote_ip", requestIP(r))
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"status": "error", "error": "wrong_password"})
 			return
@@ -130,6 +140,38 @@ func (s *server) handleSessionCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.startSession(w, r, "secret", s.store.CreateSession)
+}
+
+// passwordWait is how long a sign-in waits for its turn.
+const passwordWait = 5 * time.Second
+
+// passwordChecker checks one password at a time. A check is slow on purpose, and
+// many at once from many addresses would take the processor from the apps. A
+// limit on the number of tries of everybody together would lock the owner out.
+type passwordChecker struct {
+	once sync.Once
+	turn chan struct{}
+	// match is auth.PasswordMatches, except in tests.
+	match func(hash, password string) bool
+}
+
+// matches returns checked = false when the password did not get its turn.
+func (c *passwordChecker) matches(ctx context.Context, hash, password string) (matches, checked bool) {
+	c.once.Do(func() {
+		c.turn = make(chan struct{}, 1)
+		if c.match == nil {
+			c.match = auth.PasswordMatches
+		}
+	})
+	ctx, cancel := context.WithTimeout(ctx, passwordWait)
+	defer cancel()
+	select {
+	case c.turn <- struct{}{}:
+		defer func() { <-c.turn }()
+		return c.match(hash, password), true
+	case <-ctx.Done():
+		return false, false
+	}
 }
 
 func (s *server) allowSignIn(w http.ResponseWriter, r *http.Request) bool {
