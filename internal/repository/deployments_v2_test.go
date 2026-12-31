@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/furious-fury/HostForge/internal/models"
@@ -66,11 +67,26 @@ func TestServiceDeploymentLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := store.UpdateDeploymentStatus(ctx, release.ID, models.DeploymentSuccess, ""); err != nil {
-		t.Fatal(err)
+	statusOfRelease := func() string {
+		t.Helper()
+		stored, err := store.GetServiceDeployment(ctx, release.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stored.Status
+	}
+	// A deploy that cannot go live must not say that it worked.
+	if err := store.ActivateServiceDeployment(ctx, service.ID, "no-such-environment", release.ID); !errors.Is(err, ErrEnvironmentNotFound) {
+		t.Fatalf("activated without an environment: %v", err)
+	}
+	if status := statusOfRelease(); status != models.DeploymentQueued {
+		t.Fatalf("status = %s after a failed activation", status)
 	}
 	if err := store.ActivateServiceDeployment(ctx, service.ID, envs[0].ID, release.ID); err != nil {
 		t.Fatal(err)
+	}
+	if status := statusOfRelease(); status != models.DeploymentSuccess {
+		t.Fatalf("status = %s of the live version", status)
 	}
 	binding, err := store.GetServiceEnvironment(ctx, service.ID, envs[0].ID)
 	if err != nil {

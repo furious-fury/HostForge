@@ -149,8 +149,19 @@ func (s *Store) ServiceIsDeploying(ctx context.Context, serviceID, environmentID
 	return deploying, nil
 }
 
+// ActivateServiceDeployment marks a deploy as successful and makes it the live
+// version, both or neither. HostForge can stop at any moment, and a deploy must
+// not say that it worked while the old version is live.
 func (s *Store) ActivateServiceDeployment(ctx context.Context, serviceID, environmentID, deploymentID string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE service_environments SET active_deployment_id=?,desired_state='running',updated_at=? WHERE service_id=? AND environment_id=?`, strings.TrimSpace(deploymentID), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(serviceID), strings.TrimSpace(environmentID))
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := updateDeploymentStatusTx(ctx, tx, deploymentID, models.DeploymentSuccess, ""); err != nil {
+		return err
+	}
+	res, err := tx.ExecContext(ctx, `UPDATE service_environments SET active_deployment_id=?,desired_state='running',updated_at=? WHERE service_id=? AND environment_id=?`, strings.TrimSpace(deploymentID), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(serviceID), strings.TrimSpace(environmentID))
 	if err != nil {
 		return err
 	}
@@ -158,9 +169,12 @@ func (s *Store) ActivateServiceDeployment(ctx context.Context, serviceID, enviro
 	if n == 0 {
 		return ErrEnvironmentNotFound
 	}
+	if err := tx.Commit(); err != nil {
+		return err
+	}
 	// A live app is the end of the guided setup. The app already runs, so a
 	// failure here must not fail its deploy.
-	_ = s.FinishSetup(ctx)
+	_ = s.FinishSetup(context.WithoutCancel(ctx))
 	return nil
 }
 

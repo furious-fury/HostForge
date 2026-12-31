@@ -112,6 +112,9 @@ changes, since the API has not yet reached 1.0 stability.
   February. It saved the schedule, and then no backup ever ran.
 - **A database backup that a restore used goes on its date.** It stayed for ever,
   with the backup from before the restore, and you could not delete them.
+- **A deploy that HostForge could not finish never says that it worked.** When
+  HostForge stopped in the last moment of a deploy, the page could show success
+  while the old version was live.
 
 ### Security
 
