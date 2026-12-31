@@ -87,6 +87,11 @@ jobs:
         with:
           subject-checksums: checksums.txt
 
+      # "Update available" in the dashboard links to this page, so it needs the
+      # notes for people and not a list of pull requests.
+      - name: Take the notes from the changelog
+        run: bash scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
+
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -95,4 +100,4 @@ jobs:
             hostforge-${GITHUB_REF_NAME}-linux-amd64.tar.gz \
             hostforge-${GITHUB_REF_NAME}-linux-arm64.tar.gz \
             checksums.txt \
-            --title "${GITHUB_REF_NAME}" --generate-notes
+            --title "${GITHUB_REF_NAME}" --notes-file notes.md

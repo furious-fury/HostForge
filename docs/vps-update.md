@@ -48,6 +48,45 @@ The helper:
 
 `install.sh` keeps the existing `/etc/hostforge/hostforge.env` file. Do not run `bootstrap-ubuntu.sh` for routine updates; it is only for first-time VPS provisioning.
 
+## Update from 0.9.8 to 0.10.0
+
+Before you start:
+
+1. Read "Before you update" in the [changelog](../CHANGELOG.md). An app that does not name its Node.js version moves from 22 to 26 on its next deploy.
+2. Let running deploys and backups finish.
+3. Keep a copy of `/etc/hostforge/hostforge.env` somewhere else. It has the encryption key.
+
+Then run the update:
+
+```bash
+cd /opt/hostforge
+sudo ./scripts/vps-update-and-smoke.sh
+```
+
+Your apps keep running. HostForge copies its database before it changes it, to a file such as `/var/lib/hostforge/hostforge.db.pre-migration-20261231T120000Z.snapshot`.
+
+After the update:
+
+1. Open the dashboard and sign in with the admin secret that you have now. Then set a password or link GitHub in Settings > Access.
+2. Run `sudo ufw allow 80/tcp`, so that the free addresses work.
+3. Deploy one app and open its address.
+
+### Go back to 0.9.8
+
+0.9.8 cannot read the new database, so install it and put the copy back. Everything that you changed in HostForge after the update is lost.
+
+```bash
+cd /opt/hostforge
+sudo HOSTFORGE_VERSION=v0.9.8 ./scripts/install.sh --with-systemd --download-release
+sudo sh -c 'ls -t /var/lib/hostforge/hostforge.db.pre-migration-*.snapshot'
+```
+
+The first file of that list is the newest copy. Use its name here:
+
+```bash
+sudo HF_CONFIRM_CONTROL_PLANE_RESTORE=RESTORE ./scripts/control-plane-restore.sh /var/lib/hostforge/hostforge.db.pre-migration-20261231T120000Z.snapshot
+```
+
 ## Update to unreleased code
 
 To test a branch on the VPS, the install tree must be a git checkout — that is what `bootstrap-ubuntu.sh --from-source` produces. Then:

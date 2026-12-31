@@ -9,174 +9,35 @@ changes, since the API has not yet reached 1.0 stability.
 
 ## [Unreleased]
 
-### Added
-
-- **Scheduled jobs.** The new Jobs page lists the jobs of every app, and an app
-  has a Jobs tab with its own. A job runs a command of the app at
-  fixed times, such as `npm run cleanup` every night. It runs in its own
-  container of the live version, with the variables, databases and storage of the
-  app. The page of a job shows its output live and keeps the last 50 runs. "Run
-  now" starts it at once. When a job starts to fail, Overview shows it and
-  HostForge can send a message. A channel that you added before needs the new
-  message turned on. Docker Compose apps have no jobs yet.
-- **Backups for the files of apps.** An app with a storage folder has a Backups tab.
-  Turn on a schedule, and HostForge copies all its folders to your bucket,
-  encrypted, while the app keeps running. SQLite files are copied safely. You can
-  download the files of a backup, or put them back. Before it puts them back,
-  HostForge backs up the files that you have now. The Backups page lists
-  databases and app files together. The volumes of Docker Compose apps have no
-  backups yet.
-- **Actions for a project on the Projects page.** The three dots on a project
-  rename, archive or delete it, or open its shared variables and the page to add a
-  service. When a project still has databases, the menu lists them, because they
-  must be deleted first.
-- **A command before each deploy.** The settings of an app have a field for a
-  command that runs once in the new version before it goes live, such as
-  `npx prisma migrate deploy`. It has the variables, databases and storage of the
-  app, and its output is in the deploy log. If it fails, or takes more than 10
-  minutes, the deploy stops and the old version stays. A rollback does not run it.
-- **Docker Compose.** Choose it when you add an app, and HostForge reads the
-  `docker-compose.yml` in your repository, or the file that you name, and shows
-  what will run before anything starts. You choose which part gets the address. The other parts open no port. The page of the app shows each part
-  with its status, and its logs show all parts together or one of them. Named
-  volumes keep their files after a deploy. If one part fails, the old version
-  comes back with all its parts. HostForge refuses a file that asks for control
-  of the server or for its folders, and names the lines to change. It does not
-  back up a database inside a Compose file.
-- **Storage for apps.** Add a folder such as `/data` to an app, and its files stay
-  after a deploy. The new Storage page lists the folders of every app with their
-  size, and the settings of an app show its own. Each environment has its own files. A deploy of an
-  app with storage stops the old version before the new one starts, so the app is
-  offline for a moment. If the new version fails, the old one starts again. Other
-  apps still have no downtime.
-- **Automatic cleanup.** Settings has a Cleanup tab. Choose how often HostForge
-  cleans up, and how much it keeps of app images, build cache, build logs and app
-  logs. "Clean up now" starts one at once, and the page shows how much space came
-  free. A cleanup also deletes the code of deleted apps. It never touches
-  databases, backups or running apps.
-- **Messages in Slack, Discord, Telegram or by email.** Settings has a Notifications
-  tab. Pick a service, fill in its form and choose the messages: a deploy failed
-  or worked, an app stopped working, a backup failed, and the disk is
-  almost full. A problem sends one message when it starts and one when it is over.
-- **HostForge watches your apps and the disk all the time**, also when nobody has
-  the dashboard open. Activity shows when an app stopped working and why, and
-  when it ran again. It also shows when the disk is almost full, before that
-  stops your deploys.
-
-### Changed
-
-- The place where backups go is called a bucket on every screen. "Storage" is now
-  only the folders that apps keep.
-- **Build logs older than 90 days are deleted**, and the log of an app stays below
-  100 MB from its next deploy on. Before, both could grow until the disk was full.
-  Settings > Cleanup changes the limits or turns them off. New databases get the
-  same 100 MB limit for their log.
-- A new logo in the app and on the website: an H made of blocks. The browser tab
-  of the dashboard has an icon now.
-- Settings shows the uptime of HostForge as "3 days, 4 hours". Before, it showed the
-  date and time of the start.
-- The website has the look of the dashboard: a new landing page and docs that match.
-  On a phone, the docs have a menu now, so every page is within reach.
-- **Railpack goes from 0.23.0 to 0.46.2, and with it some default versions.** An
-  app that does not name its Node.js version moves from 22 to the current
-  long-term version (26 today) on its next deploy. Go moves from 1.25 to 1.26 and
-  Rust from 1.89 to 1.98. To stay on a version, name it in the repository, such as
-  `"engines": { "node": "22" }` in `package.json`.
-- Railpack comes with HostForge now. It no longer uses the one on the server, and
-  `HOSTFORGE_RAILPACK_BIN`, `HOSTFORGE_RAILPACK_VERSION` and
-  `HOSTFORGE_RAILPACK_FRONTEND_IMAGE` do nothing. You can delete these lines from
-  `/etc/hostforge/hostforge.env`. The first deploy after the update takes a little
-  longer.
-
-### Fixed
-
-- **A backup no longer hangs when the bucket stops answering.** If the upload broke
-  in the middle, the backup waited forever, and so did every later backup of that
-  database. Now it fails with a message, and the next one can start.
-- **Deploys work after a force push.** After one, every later deploy of the app
-  failed. The same happened to a repository that has a link to an absolute path.
-- **You can roll back to a version that is not on the branch any more**, for
-  example after a force push, or when the app now uses another branch.
-- **Two apps can deploy at the same time without a clash.** Both could get the
-  same port, for example after one push to a repository with two apps. Then the
-  second deploy failed.
-- **The last backup that worked is never deleted because of its age.** When new
-  backups kept failing, the old ones still went after their days, until none was
-  left. Now the newest good one stays until there is a newer one.
-- **Replacing the data of a database stops the right apps.** Apps that have its
-  address in a variable kept writing during the restore. Now they stop for that
-  time too, and an app that you stopped yourself stays off.
-- **A cleanup no longer stops the command before a deploy.** When both ran at the
-  same time, the command ended in the middle and the deploy failed.
-- **HostForge refuses a backup schedule whose date never comes**, such as 31
-  February. It saved the schedule, and then no backup ever ran.
-- **A database backup that a restore used goes on its date.** It stayed for ever,
-  with the backup from before the restore, and you could not delete them.
-- **A deploy that HostForge could not finish never says that it worked.** When
-  HostForge stopped in the last moment of a deploy, the page could show success
-  while the old version was live.
-- **Scheduled jobs wait while the data of their database is replaced.** A job
-  could write to the database in the middle of the restore. When a job already
-  runs, the restore does not start, and the page tells you to wait or stop it.
-- **A deploy waits while the data of its database is replaced.** The new version
-  could start in the middle of the restore and write to the database.
-- **You cannot start an app while the data of its database is replaced.** The
-  start, stop and restart buttons say so now. A restore of the app's files waits
-  too, because it starts the app at its end.
-- **The first two deploys of an environment can start together.** Both made its
-  network at the same moment, and then one of them failed.
-
-### Security
-
-- **Only the browser that starts the connection to GitHub can finish it.** A link
-  from somebody else cannot connect their GitHub App to your HostForge.
-- **A new token for scripts.** `sudo hostforge new-api-token` replaces the token
-  that scripts use for the API. Use it when somebody else may have seen the old one.
-- **Apps are kept further apart.** A Docker Compose file cannot use the image that
-  HostForge built for another app. Apps can no longer reach the address where some
-  cloud providers keep data and keys of the server. If an app of yours needs it,
-  such as for a role on AWS, run
-  `sudo systemctl disable --now hostforge-block-metadata`. An update keeps that
-  choice.
-- **HostForge works out how to build an app in a closed container.** The container
-  has no rights, no secrets and no access to Docker or to the files of the server.
-- **The root folder of an app must be in its repository, also when it is a link.**
-  Otherwise the deploy stops before the build, and the old version stays.
-- **Only the dashboard itself can use your sign-in.** HostForge refuses changes and
-  live logs that another site asks for in your browser, also an app on the same
-  domain. No other site can show the dashboard in a frame, and the browser runs
-  only scripts of HostForge. On your own domain, it always uses HTTPS. API clients
-  and GitHub work as before. If you put your own proxy in front of HostForge, it
-  must pass on the `Host` header.
-- HostForge is built with Go 1.27.5 and with current versions of its packages for
-  Git, encryption and networking. The scan for known security problems finds none
-  that HostForge can reach. GitHub now repeats this scan on every change and once a
-  week.
-- The dashboard uses `react-router` 7.18.8, which fixes known security problems.
-  Most of them are in server features that HostForge does not use.
-- **The list of requests keeps only callers that HostForge knows.** Requests from
-  strangers are in the server log and no longer push out your own.
-- **Password guesses from many addresses do not slow down your apps.** HostForge
-  checks one password at a time. If you cannot get in during such an attack, use
-  GitHub or `sudo hostforge login`.
-- **The installer checks what it downloads.** Railpack must have a known checksum,
-  and Node.js comes from signed packages. From the next release on, GitHub signs
-  a proof of how the release files were built.
-
-## [0.10.0] - 2026-12-30
+## [0.10.0] - 2026-12-31
 
 A new dashboard from the first screen to the last, a guided setup, and a sign-in
-with a password or GitHub. Apps get a working address without a domain.
+with a password or GitHub. Apps get a working address without a domain, and can
+keep files, run on a schedule, or come from a Docker Compose file. This release
+also fixes security problems, so update soon.
 
 **Before you update from 0.9.8**
 
-- This release changes the database. HostForge saves a copy first, and going
-  back to 0.9.8 needs that copy (`docs/vps-update.md`).
-- Run the update as before: `cd /opt/hostforge && sudo
-  ./scripts/vps-update-and-smoke.sh`. After that, `sudo hostforge update` does it.
-- Everyone signs in once more, with the admin secret you have now. Then set a
-  password or link GitHub in Settings > Access.
-- Open the HTTP port for the free addresses: `sudo ufw allow 80/tcp`.
+1. Name the versions that your apps need. An app that does not name its Node.js
+   version moves from 22 to 26 on its next deploy. To stay on 22, add
+   `"engines": { "node": "22" }` to its `package.json`. Go moves from 1.25 to 1.26,
+   and Rust from 1.89 to 1.98.
+2. Let running deploys and backups finish.
+3. Run the update: `cd /opt/hostforge && sudo ./scripts/vps-update-and-smoke.sh`.
+   From then on, `sudo hostforge update` does it.
+
+**After the update**
+
+1. Sign in again, with the admin secret that you have now. Then set a password or
+   link GitHub in Settings > Access.
+2. Open the HTTP port for the free addresses: `sudo ufw allow 80/tcp`.
+3. If you put your own proxy in front of HostForge, let it pass on the `Host`
+   header.
+4. If an app gets its keys from the cloud provider, such as with a role on AWS,
+   run `sudo systemctl disable --now hostforge-block-metadata`.
+
+This release changes the database. HostForge saves a copy first, and going back to
+0.9.8 needs that copy. `docs/vps-update.md` has the steps.
 
 ### Added
 
@@ -215,8 +76,8 @@ with a password or GitHub. Apps get a working address without a domain.
   or link an account.
 - **Your name on the dashboard.** The setup asks for it. The sign-in page shows
   it only in a browser that signed in before.
-- **Access settings.** Change your name, password and GitHub account, see every browser that is
-  signed in, and sign out one or all others.
+- **Access settings.** Change your name, password and GitHub account, see every
+  browser that is signed in, and sign out one or all others.
 - **`sudo hostforge login`.** It prints a link that signs you in once, for 15
   minutes, such as when you lost the password. The link signs out every other
   browser.
@@ -245,10 +106,10 @@ with a password or GitHub. Apps get a working address without a domain.
   first and a link to the fix.
 - **Free addresses while you develop.** `scripts/dev-server-wsl.sh` now gives
   every deployed app an address such as `http://web-shop.localhost`.
-- **A Backups page.** It shows the last and the next backup of every database,
-  with failed ones and databases without a schedule first. You add, test and
-  remove backup storage there, no longer in Settings. It also keeps
-  the backups of deleted databases, and makes a new database from one.
+- **A Backups page.** It shows the last and the next backup of every database and
+  of the files of apps, with failed ones and databases without a schedule first.
+  You add, test and remove the bucket for backups there, no longer in Settings. It
+  also keeps the backups of deleted databases, and makes a new database from one.
 - **A clearer Health page.** Each server check says what it does and how to fix
   it. You check and sync routes there, no longer in Settings. It shows what uses
   the disk, and has a report to copy into a bug report.
@@ -260,15 +121,87 @@ with a password or GitHub. Apps get a working address without a domain.
   goes back 30 days and survives a restart. Before, it was 30 minutes. The page
   also shows how long deploys take, how many fail and the slowest step, and the
   requests to HostForge itself with their response time.
-
+- **Scheduled jobs.** The new Jobs page lists the jobs of every app, and an app
+  has a Jobs tab with its own. A job runs a command of the app at
+  fixed times, such as `npm run cleanup` every night. It runs in its own
+  container of the live version, with the variables, databases and storage of the
+  app. The page of a job shows its output live and keeps the last 50 runs. "Run
+  now" starts it at once. When a job starts to fail, Overview shows it and
+  HostForge can send a message. Docker Compose apps have no jobs yet.
+- **Backups for the files of apps.** An app with a storage folder has a Backups
+  tab. Turn on a schedule, and HostForge copies all its folders to your bucket,
+  encrypted, while the app keeps running. SQLite files are copied safely. You
+  can download the files of a backup, or put them back. Before it puts them
+  back, HostForge backs up the files that you have now. The Backups page lists
+  databases and app files together. The volumes of Docker Compose apps have no
+  backups yet.
+- **Actions for a project on the Projects page.** The three dots on a project
+  rename, archive or delete it, or open its shared variables and the page to add a
+  service. When a project still has databases, the menu lists them, because they
+  must be deleted first.
+- **A command before each deploy.** The settings of an app have a field for a
+  command that runs once in the new version before it goes live, such as
+  `npx prisma migrate deploy`. It has the variables, databases and storage of the
+  app, and its output is in the deploy log. If it fails, or takes more than 10
+  minutes, the deploy stops and the old version stays. A rollback does not run it.
+- **Docker Compose.** Choose it when you add an app, and HostForge reads the
+  `docker-compose.yml` in your repository, or the file that you name, and shows
+  what will run before anything starts. You choose which part gets the address.
+  The other parts open no port. The page of the app shows each part with its
+  status, and its logs show all parts together or one of them. Named volumes
+  keep their files after a deploy. If one part fails, the old version comes back
+  with all its parts. HostForge refuses a file that asks for control of the
+  server or for its folders, and names the lines to change. It does not back up
+  a database inside a Compose file.
+- **Storage for apps.** Add a folder such as `/data` to an app, and its files
+  stay after a deploy. The new Storage page lists the folders of every app with
+  their size, and the settings of an app show its own. Each environment has its
+  own files. A deploy of an app with storage stops the old version before the
+  new one starts, so the app is offline for a moment. If the new version fails,
+  the old one starts again. Other apps still have no downtime.
+- **Automatic cleanup.** Settings has a Cleanup tab. Choose how often HostForge
+  cleans up, and how much it keeps of app images, build cache, build logs and app
+  logs. "Clean up now" starts one at once, and the page shows how much space came
+  free. A cleanup also deletes the code of deleted apps. It never touches
+  databases, backups or running apps.
+- **Messages in Slack, Discord, Telegram or by email.** Settings has a
+  Notifications tab. Pick a service, fill in its form and choose the messages: a
+  deploy failed or worked, an app stopped working, a backup failed, and the disk
+  is almost full. A problem sends one message when it starts and one when it is
+  over.
+- **HostForge watches your apps and the disk all the time**, also when nobody has
+  the dashboard open. Activity shows when an app stopped working and why, and
+  when it ran again. It also shows when the disk is almost full, before that
+  stops your deploys.
+- **A new token for scripts.** `sudo hostforge new-api-token` replaces the token
+  that scripts use for the API. Use it when somebody else may have seen the old
+  one. 
 ### Changed
 
+- **Build logs older than 90 days are deleted**, and the log of an app stays below
+  100 MB from its next deploy on. Before, both could grow until the disk was full.
+  Settings > Cleanup changes the limits or turns them off. New databases get the
+  same 100 MB limit for their log.
+- A new logo in the app and on the website: an H made of blocks. The browser tab
+  of the dashboard has an icon now.
+- The website has the look of the dashboard: a new landing page and docs that
+  match. On a phone, the docs have a menu now, so every page is within reach.
+- **Railpack goes from 0.23.0 to 0.46.2, and with it some default versions.** An
+  app that does not name its Node.js version moves from 22 to the current
+  long-term version (26 today) on its next deploy. Go moves from 1.25 to 1.26 and
+  Rust from 1.89 to 1.98. To stay on a version, name it in the repository, such as
+  `"engines": { "node": "22" }` in `package.json`.
+- Railpack comes with HostForge now. It no longer uses the one on the server, and
+  `HOSTFORGE_RAILPACK_BIN`, `HOSTFORGE_RAILPACK_VERSION` and
+  `HOSTFORGE_RAILPACK_FRONTEND_IMAGE` do nothing. You can delete these lines from
+  `/etc/hostforge/hostforge.env`. The first deploy after the update takes a little
+  longer.
 - **Logs wrap long lines by default.** The "Wrap" button turns it off.
 - **"Add a database" is shorter.** It starts with one environment and a name,
   and no longer asks which apps to connect: the database page has a URL that
   works in every app. It always shows the project, and can make a new one. A
   custom size has sliders that stop at what the server has left. Daily
-  backups start on when there is backup storage.
+  backups start on when there is a bucket.
 - **The pages that add a project or a service sit in the middle** of a wide
   screen.
 - **Deleting a database frees its space at once.** Before, the data stayed for
@@ -294,6 +227,37 @@ with a password or GitHub. Apps get a working address without a domain.
 
 ### Fixed
 
+- **An update no longer looks failed on a server with a database.** The check at the
+  end of `vps-update-and-smoke.sh` stopped there without a message.
+- **A backup no longer hangs when the bucket stops answering.** If the upload
+  broke in the middle, the backup waited forever, and so did every later backup
+  of that database. Now it fails with a message, and the next one can start.
+- **Deploys work after a force push.** After one, every later deploy of the app
+  failed. The same happened to a repository that has a link to an absolute path.
+- **You can roll back to a version that is not on the branch any more**, for
+  example after a force push, or when the app now uses another branch.
+- **Two apps can deploy at the same time without a clash.** Both could get the
+  same port, for example after one push to a repository with two apps. Then the
+  second deploy failed.
+- **The last backup that worked is never deleted because of its age.** When new
+  backups kept failing, the old ones still went after their days, until none was
+  left. Now the newest good one stays until there is a newer one.
+- **Replacing the data of a database stops the right apps.** Apps that have its
+  address in a variable kept writing during the restore. Now they stop for that
+  time too, and an app that you stopped yourself stays off.
+- **HostForge refuses a backup schedule whose date never comes**, such as 31
+  February. It saved the schedule, and then no backup ever ran.
+- **A database backup that a restore used goes on its date.** It stayed for ever,
+  with the backup from before the restore, and you could not delete them.
+- **A deploy that HostForge could not finish never says that it worked.** When
+  HostForge stopped in the last moment of a deploy, the page could show success
+  while the old version was live.
+- **A deploy waits while the data of its database is replaced.** The new version
+  could start in the middle of the restore and write to the database.
+- **You cannot start an app while the data of its database is replaced.** The
+  start, stop and restart buttons say so now.
+- **The first two deploys of an environment can start together.** Both made its
+  network at the same moment, and then one of them failed.
 - **Pop-up messages work over plain HTTP.** On a new server without HTTPS each
   one threw an error, so an action that worked looked as if it had failed.
 - **The page of a database shows its real state.** It said "Running" while the
@@ -315,6 +279,42 @@ with a password or GitHub. Apps get a working address without a domain.
 - **"Sync routes" repairs a changed route file.** It did nothing when no route
   had changed in HostForge, even if somebody had edited or deleted the Caddy
   file. It now always writes the file and reloads Caddy.
+
+### Security
+
+- **Only the browser that starts the connection to GitHub can finish it.** A link
+  from somebody else cannot connect their GitHub App to your HostForge.
+- **Apps are kept further apart.** A Docker Compose file cannot use the image that
+  HostForge built for another app. Apps can no longer reach the address where some
+  cloud providers keep data and keys of the server. If an app of yours needs it,
+  such as for a role on AWS, run
+  `sudo systemctl disable --now hostforge-block-metadata`. An update keeps that
+  choice.
+- **HostForge works out how to build an app in a closed container.** The container
+  has no rights, no secrets and no access to Docker or to the files of the server.
+- **The root folder of an app must be in its repository, also when it is a link.**
+  Otherwise the deploy stops before the build, and the old version stays.
+- **Only the dashboard itself can use your sign-in.** HostForge refuses changes
+  and live logs that another site asks for in your browser, also an app on the
+  same domain. No other site can show the dashboard in a frame, and the browser
+  runs only scripts of HostForge. On your own domain, it always uses HTTPS. API
+  clients and GitHub work as before. If you put your own proxy in front of
+  HostForge, it must pass on the `Host` header.
+- HostForge is built with Go 1.27.5 and with current versions of its packages
+  for Git, encryption and networking. The scan for known security problems finds
+  none that HostForge can reach. GitHub now repeats this scan on every change
+  and once a week.
+- The dashboard uses `react-router` 7.18.8, which fixes known security problems.
+  Most of them are in server features that HostForge does not use.
+- **The list of requests keeps only callers that HostForge knows.** Requests from
+  strangers are in the server log and no longer push out your own.
+- **Password guesses from many addresses do not slow down your apps.** HostForge
+  checks one password at a time. If you cannot get in during such an attack, use
+  GitHub or `sudo hostforge login`.
+- **The installer checks what it downloads.** Railpack must have a known checksum,
+  and Node.js comes from signed packages. GitHub signs a proof of how
+  the release files were built. Check it with
+  `gh attestation verify FILE --repo furious-fury/HostForge`.
 
 ## [0.9.8] - 2026-12-29
 
