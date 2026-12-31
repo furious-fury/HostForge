@@ -54,6 +54,31 @@ func TestEnsureEnvironmentNetworkCreatesOwnedBridge(t *testing.T) {
 	}
 }
 
+// The first two deploys of an environment both find no network, and then both
+// create it.
+func TestEnsureEnvironmentNetworkCreatedByAnotherDeploy(t *testing.T) {
+	for environment, works := range map[string]bool{"env-1": true, "env-2": false} {
+		created := false
+		cli := newDockerHTTPTestClient(t, func(request *http.Request) (*http.Response, error) {
+			if request.Method == http.MethodPost {
+				created = true
+				return dockerResponse(request, http.StatusConflict, `{"message":"network with name hostforge-env-env-1 already exists"}`), nil
+			}
+			if !created {
+				return dockerResponse(request, http.StatusNotFound, `{"message":"network not found"}`), nil
+			}
+			return dockerResponse(request, http.StatusOK, `{"Id":"network-1","Labels":{"dev.hostforge.managed":"true","dev.hostforge.environment-id":"`+environment+`"}}`), nil
+		})
+		id, err := EnsureEnvironmentNetwork(context.Background(), cli, "app-1", "env-1")
+		if works && (err != nil || id != "network-1") {
+			t.Fatalf("id=%q err=%v", id, err)
+		}
+		if !works && err == nil {
+			t.Fatal("a network of another environment must be refused")
+		}
+	}
+}
+
 func TestRemoveEnvironmentNetworkIfEmptyRequiresOwnershipAndNoContainers(t *testing.T) {
 	var calls atomic.Int32
 	dockerClient := newDockerHTTPTestClient(t, func(request *http.Request) (*http.Response, error) {
