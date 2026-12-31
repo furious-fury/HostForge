@@ -481,8 +481,12 @@ func (s *Store) MarkDatabaseBackupRunning(ctx context.Context, id string) error 
 	return nil
 }
 
-// ListExpiredDatabaseBackups returns the backups whose date passed, but not the
-// last good one of a database that still exists.
+// restoreUsesBackup is about the backup b.
+const restoreUsesBackup = `SELECT 1 FROM database_restore_jobs r JOIN database_operations o ON o.id=r.operation_id
+	WHERE o.status IN ('queued','running') AND (r.backup_id=b.id OR r.safety_backup_id=b.id)`
+
+// ListExpiredDatabaseBackups returns the backups whose date passed, but not one
+// that a restore uses now, or the last good one of a database that still exists.
 func (s *Store) ListExpiredDatabaseBackups(ctx context.Context, at time.Time, limit int) ([]DatabaseBackup, error) {
 	if limit <= 0 || limit > 200 {
 		limit = 100
@@ -490,7 +494,7 @@ func (s *Store) ListExpiredDatabaseBackups(ctx context.Context, at time.Time, li
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT `+databaseBackupColumns+` FROM database_backups b
 		WHERE status IN ('success','deleting') AND expires_at<>'' AND expires_at<=?
-		  AND NOT EXISTS (SELECT 1 FROM database_restore_jobs r WHERE r.backup_id=b.id OR r.safety_backup_id=b.id)
+		  AND NOT EXISTS (`+restoreUsesBackup+`)
 		  AND (b.status='deleting' OR b.database_instance_id IS NULL OR EXISTS (
 		      SELECT 1 FROM database_backups newer
 		      WHERE newer.database_instance_id=b.database_instance_id AND newer.status='success' AND (newer.created_at,newer.id)>(b.created_at,b.id)))
@@ -523,14 +527,12 @@ func (s *Store) PrepareDatabaseBackupDeletion(ctx context.Context, id string) (D
 	if backup.Status == "queued" || backup.Status == "running" {
 		return DatabaseBackup{}, fmt.Errorf("active database backup cannot be deleted")
 	}
-	var references int
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT COUNT(*) FROM database_restore_jobs WHERE backup_id=? OR safety_backup_id=?`,
-		backup.ID, backup.ID).Scan(&references); err != nil {
+	var inUse bool
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(`+restoreUsesBackup+`) FROM database_backups b WHERE b.id=?`, backup.ID).Scan(&inUse); err != nil {
 		return DatabaseBackup{}, err
 	}
-	if references > 0 {
-		return DatabaseBackup{}, fmt.Errorf("database backup is referenced by restore history")
+	if inUse {
+		return DatabaseBackup{}, fmt.Errorf("a restore uses the database backup")
 	}
 	if backup.Status == "success" {
 		if err := s.MarkDatabaseBackupDeleting(ctx, backup.ID); err != nil {
@@ -544,15 +546,28 @@ func (s *Store) PrepareDatabaseBackupDeletion(ctx context.Context, id string) (D
 	return backup, nil
 }
 
+// DeleteDatabaseBackupRecord also forgets which finished restores used the
+// backup. It fails while a restore uses it.
 func (s *Store) DeleteDatabaseBackupRecord(ctx context.Context, id string) error {
-	result, err := s.db.ExecContext(ctx, `DELETE FROM database_backups WHERE id=? AND status IN ('deleting','failed','cancelled')`, strings.TrimSpace(id))
+	id = strings.TrimSpace(id)
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `
+		DELETE FROM database_restore_jobs WHERE (backup_id=? OR safety_backup_id=?)
+		  AND operation_id NOT IN (SELECT id FROM database_operations WHERE status IN ('queued','running'))`, id, id); err != nil {
+		return err
+	}
+	result, err := tx.ExecContext(ctx, `DELETE FROM database_backups WHERE id=? AND status IN ('deleting','failed','cancelled')`, id)
 	if err != nil {
 		return err
 	}
 	if count, _ := result.RowsAffected(); count != 1 {
 		return sql.ErrNoRows
 	}
-	return nil
+	return tx.Commit()
 }
 
 type DatabaseRestoreJob struct {

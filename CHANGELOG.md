@@ -110,6 +110,8 @@ changes, since the API has not yet reached 1.0 stability.
   same time, the command ended in the middle and the deploy failed.
 - **HostForge refuses a backup schedule whose date never comes**, such as 31
   February. It saved the schedule, and then no backup ever ran.
+- **A database backup that a restore used goes on its date.** It stayed for ever,
+  with the backup from before the restore, and you could not delete them.
 
 ### Security
 
