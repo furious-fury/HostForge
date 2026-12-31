@@ -277,7 +277,13 @@ type packageJSON struct {
 }
 
 func refineNodeStack(worktree, fallbackKind, fallbackLabel string) (string, string) {
-	raw, err := os.ReadFile(filepath.Join(worktree, "package.json"))
+	// The file can be a link. os.Root follows none that leads out of the code.
+	code, err := os.OpenRoot(worktree)
+	if err != nil {
+		return fallbackKind, fallbackLabel
+	}
+	defer code.Close()
+	raw, err := code.ReadFile("package.json")
 	if err != nil {
 		return fallbackKind, fallbackLabel
 	}

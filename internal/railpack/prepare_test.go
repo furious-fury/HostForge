@@ -274,3 +274,21 @@ func TestPrepare_RefusesAHugePlan(t *testing.T) {
 		t.Fatal("a huge plan was read")
 	}
 }
+
+func TestRefineNodeStack_FollowsNoLinkOutOfTheCode(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	worktree := filepath.Join(dir, "app")
+	if err := os.Mkdir(worktree, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(`{"dependencies":{"next":"1"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "package.json"), filepath.Join(worktree, "package.json")); err != nil {
+		t.Skipf("no links on this system: %v", err)
+	}
+	if kind, label := refineNodeStack(worktree, "node", "Node.js"); kind != "node" || label != "Node.js" {
+		t.Fatalf("got %s %s", kind, label)
+	}
+}

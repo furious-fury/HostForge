@@ -157,6 +157,7 @@ function likelyFix(deployment: DeploymentDTO) {
   switch (deployment.error_message) {
     case "clone_failed":
     case "git_auth_prepare_failed": return { label: "Check GitHub", href: "/settings/git" }
+    case "invalid_root_directory": return { label: "Check the root folder", href: tab("settings") }
     case "health_check_failed": return { label: "Check the health path", href: tab("settings") }
     case "database_binding_variable_conflict": return { label: "Edit variables", href: tab("variables") }
     case "low_disk_space": return { label: "See server storage", href: "/health" }

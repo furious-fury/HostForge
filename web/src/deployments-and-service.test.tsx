@@ -248,6 +248,7 @@ describe("deployment", () => {
   it.each([
     ["health_check_failed", "Check the health path", `${servicePage}/settings`],
     ["clone_failed", "Check GitHub", "/settings/git"],
+    ["invalid_root_directory", "Check the root folder", `${servicePage}/settings`],
     ["database_binding_variable_conflict", "Edit variables", `${servicePage}/variables`],
     ["low_disk_space", "See server storage", "/health"],
   ])("offers the fix for %s", async (code, label, href) => {

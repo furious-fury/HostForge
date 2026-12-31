@@ -255,6 +255,11 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	recordDeployObs(ctx, log, job, "clone", "ok", t0, msClone, "")
 
 	if job.Target.Service.DeployRuntime != ComposeRuntime {
+		if err := checkBuildDirectory(job.Worktree, job.Target.Service.RootDirectory); err != nil {
+			markFailed(err)
+			_, _ = fmt.Fprintf(combinedOut, "hostforge: %v\n", err)
+			return DeployResult{}, err
+		}
 		_, _ = fmt.Fprint(combinedOut, "\nhostforge: Railpack/BuildKit builder selected.\n\n")
 		log.Info("deploy step", "step", "railpack_prepare", "status", "selected")
 	}

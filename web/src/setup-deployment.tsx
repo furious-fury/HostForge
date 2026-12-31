@@ -83,6 +83,7 @@ function Running({ deployment }: { deployment: DeploymentDTO }) {
 const advice: Record<string, { text: string; variables?: true }> = {
   clone_failed: { text: "Check on GitHub that HostForge can use this repository." },
   git_auth_prepare_failed: { text: "Check on GitHub that HostForge can use this repository." },
+  invalid_root_directory: { text: "Check that the root folder is in the repository, and that it is not a link to another place." },
   railpack_build_failed: { text: "The lines below say why. A build can also stop when a variable is missing.", variables: true },
   pre_deploy_failed: { text: "The lines below say why. The command can have changed your database before it stopped. It can also stop when a variable is missing.", variables: true },
   run_container_failed: { text: "Many apps stop at the start when a variable is missing.", variables: true },
