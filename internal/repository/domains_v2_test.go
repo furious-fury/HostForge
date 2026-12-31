@@ -291,7 +291,9 @@ func TestPublishBookkeepingDoesNotMoveTheDefinitionTimestamp(t *testing.T) {
 	}
 
 	// Renaming the domain is a definition change, and the one that readmits a
-	// quarantined domain to the fleet -- it must move.
+	// quarantined domain to the fleet -- it must move. The clock of Windows
+	// moves in steps of half a millisecond, so wait for the next one.
+	time.Sleep(2 * time.Millisecond)
 	if _, err := store.UpdateServiceDomain(ctx, app.ID, env.ID, domain.ID, "renamed.customer.example", service.ID); err != nil {
 		t.Fatal(err)
 	}
