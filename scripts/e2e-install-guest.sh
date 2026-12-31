@@ -132,6 +132,28 @@ check_login_link() {
   [[ "${code}" == 401 ]] || fail "the sign-in link left another browser signed in"
 }
 
+# check_new_api_token replaces the token of scripts. The old one must stop, and a
+# browser must stay signed in.
+check_new_api_token() {
+  local old="/root/e2e-old-token" code
+  env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' >"${old}"
+  code="$(status_of /api/system/status -H "@${old}")"
+  [[ "${code}" == 200 ]] || fail "the API token got status ${code}, want 200"
+  sed 's/^HOSTFORGE_API_TOKEN=.*//' "${ENV_FILE}" | sed '/^$/d' | sort >/root/e2e-env-before
+  /usr/local/bin/hostforge new-api-token >/dev/null
+  for _ in $(seq 1 30); do
+    [[ "$(status_of /api/version)" != 200 ]] || break
+    sleep 1
+  done
+  code="$(status_of /api/system/status -H "@${old}")"
+  [[ "${code}" == 401 ]] || fail "the old API token got status ${code}, want 401"
+  code="$(env_value HOSTFORGE_API_TOKEN | sed 's/^/Authorization: Bearer /' | status_of /api/system/status -H @-)"
+  [[ "${code}" == 200 ]] || fail "the new API token got status ${code}, want 200"
+  code="$(status_of /api/system/status --cookie /root/e2e-link-cookies)"
+  [[ "${code}" == 200 ]] || fail "a new API token signed the browser out (status ${code})"
+  sed 's/^HOSTFORGE_API_TOKEN=.*//' "${ENV_FILE}" | sed '/^$/d' | sort | cmp -s - /root/e2e-env-before || fail "a new API token changed other settings"
+}
+
 check() {
   local ready=0 code unit listeners
   for _ in $(seq 1 60); do
@@ -169,6 +191,9 @@ check() {
   [[ "${code}" == 200 ]] || fail "the API with a session got status ${code}, want 200"
   if [[ -x /usr/local/bin/hostforge ]]; then
     check_login_link
+  fi
+  if grep -q new-api-token /usr/local/bin/hostforge 2>/dev/null; then
+    check_new_api_token
   fi
 
   [[ "$(stat -c '%U:%G %a' "${ENV_FILE}")" == "root:hostforge 640" ]] || fail "${ENV_FILE} is not private"

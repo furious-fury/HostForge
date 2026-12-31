@@ -376,10 +376,12 @@ cat >"${command_tmp}" <<COMMAND
 # Created by the HostForge installer.
 set -euo pipefail
 # The installer adds --new-server, which prints the first password.
-if [[ "\$*" != update && "\$*" != login && "\$*" != "login --new-server" ]]; then
+if [[ "\$*" != update && "\$*" != login && "\$*" != new-api-token && "\$*" != "login --new-server" ]]; then
   echo "usage: sudo hostforge <command>" >&2
   echo "  login    Print a link that signs you in to HostForge once." >&2
   echo "  update   Install the newest release and restart HostForge." >&2
+  echo "  new-api-token" >&2
+  echo "           Replace the token that scripts use, and restart HostForge." >&2
   exit 2
 fi
 if [[ "\$(id -u)" -ne 0 ]]; then
@@ -394,6 +396,20 @@ if [[ "\$1" == update ]]; then
     export HF_FROM_SOURCE=1
   fi
   exec "\${HF_REPO_DIR}/scripts/vps-update-and-smoke.sh"
+fi
+if [[ "\$1" == new-api-token ]]; then
+  # Written beside the file and moved over it, so a full disk cannot leave half
+  # of it.
+  new_env="\$(mktemp "${ENV_FILE}.XXXXXX")"
+  trap 'rm -f "\${new_env}"' EXIT
+  grep -v '^[[:space:]]*HOSTFORGE_API_TOKEN=' "${ENV_FILE}" >"\${new_env}"
+  echo "HOSTFORGE_API_TOKEN=\$(openssl rand -hex 32)" >>"\${new_env}"
+  chown --reference="${ENV_FILE}" "\${new_env}"
+  chmod --reference="${ENV_FILE}" "\${new_env}"
+  mv "\${new_env}" "${ENV_FILE}"
+  systemctl restart hostforge-server
+  echo "The old token no longer works. The new one is HOSTFORGE_API_TOKEN in ${ENV_FILE}."
+  exit
 fi
 exec systemd-run --quiet --wait --pipe --collect -p User=hostforge -p Group=hostforge \\
   -p EnvironmentFile="${ENV_FILE}" "${BIN_DIR}/hostforge-server" "\$@" -data-dir "${DATA_DIR}"
