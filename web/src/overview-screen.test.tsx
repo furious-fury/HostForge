@@ -215,6 +215,14 @@ describe("Overview", () => {
     expect(await screen.findByText(/Could not restart web, Production. The server said: restart container failed./)).toBeInTheDocument()
   })
 
+  it("explains that an app cannot start during a restore of its database", async () => {
+    mockServer({ stopped: true })
+    vi.spyOn(api, "restartService").mockRejectedValue(new APIError(409, "service_database_restore_runs"))
+    await renderOverview()
+    await userEvent.setup().click(screen.getByRole("button", { name: "Start web, Production" }))
+    expect(await screen.findByText(/Could not start web, Production. A restore replaces the data of its database now./)).toBeInTheDocument()
+  })
+
   it("starts a stopped service at once", async () => {
     mockServer({ stopped: true })
     const user = userEvent.setup()

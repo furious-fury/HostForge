@@ -18,6 +18,10 @@ import { useToast } from "@/toast-provider"
 
 type Trigger = ReactElement<ComponentProps<typeof Button>>
 
+const whyNot = (error: Error) => error.message === "service_database_restore_runs"
+  ? "A restore replaces the data of its database now. Try again when that is done."
+  : errorText(error)
+
 /** Start runs at once. Restart asks first, because requests can fail while it runs. */
 export function RestartAction({ row, trigger }: { row: ServiceRow; trigger: Trigger }) {
   const toast = useToast()
@@ -28,7 +32,7 @@ export function RestartAction({ row, trigger }: { row: ServiceRow; trigger: Trig
     mutationFn: () => row.instanceID ? api.databaseRuntimeAction(row.instanceID, start ? "start" : "restart") : api.restartService(row.serviceID, row.environmentID),
     // A database answers before the work is done. Its row shows the rest.
     onSuccess: async () => { toast(`${place}: ${start ? "start" : "restart"} ${row.instanceID ? "requested" : "done"}.`); await refresh() },
-    onError: (error) => toast(`Could not ${start ? "start" : "restart"} ${place}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
+    onError: (error) => toast(`Could not ${start ? "start" : "restart"} ${place}. ${whyNot(error)}`, { tone: "error", duration: 8000 }),
   })
   const button = <trigger.type {...trigger.props} busy={action.isPending} />
 
@@ -52,7 +56,7 @@ export function StopAction({ row, trigger }: { row: ServiceRow; trigger: Trigger
   const action = useMutation<unknown, Error>({
     mutationFn: () => row.instanceID ? api.databaseRuntimeAction(row.instanceID, "stop") : api.stopService(row.serviceID, row.environmentID),
     onSuccess: async () => { toast(`${place}: ${row.instanceID ? "stop requested" : "stopped"}.`); await refresh() },
-    onError: (error) => toast(`Could not stop ${place}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
+    onError: (error) => toast(`Could not stop ${place}. ${whyNot(error)}`, { tone: "error", duration: 8000 }),
   })
   return (
     <ConfirmationAction

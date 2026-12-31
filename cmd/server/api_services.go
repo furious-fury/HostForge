@@ -516,19 +516,19 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *server) handleServiceRuntimeActionV2(w http.ResponseWriter, r *http.Request, serviceID, environmentID, action string) {
-	var (
-		result platformservices.ServiceRuntimeResult
-		err    error
-	)
-	if action == "stop" {
+	var result platformservices.ServiceRuntimeResult
+	err := platformservices.RefuseDuringDatabaseRestore(r.Context(), s.store, s.envSealer, serviceID, environmentID)
+	switch {
+	case err != nil:
+	case action == "stop":
 		result, err = platformservices.StopServiceEnvironment(r.Context(), s.store, s.dockerClient, serviceID, environmentID)
-	} else {
+	default:
 		result, err = platformservices.RestartServiceEnvironment(r.Context(), s.store, s.dockerClient, serviceID, environmentID)
 	}
 	if err != nil {
 		code := publicAPIError(err, action+"_failed")
 		status := http.StatusBadGateway
-		if code == "runtime_no_active_deployment" || code == "runtime_active_container_lookup_failed" || code == "service_deploying" {
+		if code == "runtime_no_active_deployment" || code == "runtime_active_container_lookup_failed" || code == "service_deploying" || code == "service_database_restore_runs" {
 			status = http.StatusConflict
 		}
 		writeJSON(w, status, map[string]string{"status": "error", "error": code})
