@@ -10,9 +10,9 @@ import (
 )
 
 // SweepOrphanedDeployContainers removes application containers a killed deploy
-// left running. It runs once at startup, after operation recovery has settled
-// the deployment states and before the deploy runtime starts claiming work --
-// see the call site in cmd/server for why that ordering is load-bearing.
+// left running. It runs at startup, after operation recovery has settled the
+// deployment states, and in every cleanup. Deploys can run during a cleanup, so
+// it must not touch what a running deploy uses.
 //
 // It mirrors reconcileDatabaseInstances: iterate the rows the store selects,
 // inspect each container, and act only on what is positively identified as
@@ -25,11 +25,6 @@ import (
 // It is best-effort: a failure on one container is logged and the sweep moves
 // on, and a failure to list is returned but never fatal to startup.
 func SweepOrphanedDeployContainers(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client) (removed int, err error) {
-	// A command of a deploy that ended in the middle must not go on, while the
-	// old version starts again on the same files.
-	if err := docker.RemoveDeployCommands(ctx, dockerClient); err != nil {
-		log.Warn("could not remove the command of a broken deploy", "error", err)
-	}
 	candidates, err := store.ListSweepableDeployContainers(ctx)
 	if err != nil {
 		return 0, err
