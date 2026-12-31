@@ -123,6 +123,8 @@ changes, since the API has not yet reached 1.0 stability.
 - **You cannot start an app while the data of its database is replaced.** The
   start, stop and restart buttons say so now. A restore of the app's files waits
   too, because it starts the app at its end.
+- **The first two deploys of an environment can start together.** Both made its
+  network at the same moment, and then one of them failed.
 
 ### Security
 

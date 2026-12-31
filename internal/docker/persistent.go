@@ -40,16 +40,9 @@ func EnsureEnvironmentNetwork(ctx context.Context, cli *client.Client, applicati
 	if name == "hostforge-env-" {
 		return "", fmt.Errorf("environment id required")
 	}
-	inspected, err := cli.NetworkInspect(ctx, name, client.NetworkInspectOptions{})
-	if err == nil {
-		if inspected.Network.Labels[ManagedLabel] != "true" ||
-			inspected.Network.Labels[EnvironmentIDLabel] != strings.TrimSpace(environmentID) {
-			return "", fmt.Errorf("network %s exists without matching HostForge ownership labels", name)
-		}
-		return inspected.Network.ID, nil
-	}
+	id, err := inspectEnvironmentNetwork(ctx, cli, name, environmentID)
 	if !errdefs.IsNotFound(err) {
-		return "", fmt.Errorf("inspect environment network %s: %w", name, err)
+		return id, err
 	}
 	result, err := cli.NetworkCreate(ctx, name, client.NetworkCreateOptions{
 		Driver: "bridge",
@@ -60,10 +53,26 @@ func EnsureEnvironmentNetwork(ctx context.Context, cli *client.Client, applicati
 			EnvironmentIDLabel: strings.TrimSpace(environmentID),
 		},
 	})
+	if errdefs.IsConflict(err) {
+		// Another deploy or database of the environment created it at the same moment.
+		return inspectEnvironmentNetwork(ctx, cli, name, environmentID)
+	}
 	if err != nil {
 		return "", fmt.Errorf("create environment network %s: %w", name, err)
 	}
 	return result.ID, nil
+}
+
+func inspectEnvironmentNetwork(ctx context.Context, cli *client.Client, name, environmentID string) (string, error) {
+	inspected, err := cli.NetworkInspect(ctx, name, client.NetworkInspectOptions{})
+	if err != nil {
+		return "", fmt.Errorf("inspect environment network %s: %w", name, err)
+	}
+	if inspected.Network.Labels[ManagedLabel] != "true" ||
+		inspected.Network.Labels[EnvironmentIDLabel] != strings.TrimSpace(environmentID) {
+		return "", fmt.Errorf("network %s exists without matching HostForge ownership labels", name)
+	}
+	return inspected.Network.ID, nil
 }
 
 func ValidateEnvironmentNetwork(ctx context.Context, cli *client.Client, applicationID, environmentID string) error {
