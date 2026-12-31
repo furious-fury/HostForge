@@ -115,6 +115,9 @@ changes, since the API has not yet reached 1.0 stability.
 - **A deploy that HostForge could not finish never says that it worked.** When
   HostForge stopped in the last moment of a deploy, the page could show success
   while the old version was live.
+- **Scheduled jobs wait while the data of their database is replaced.** A job
+  could write to the database in the middle of the restore. When a job already
+  runs, the restore does not start, and the page tells you to wait or stop it.
 
 ### Security
 

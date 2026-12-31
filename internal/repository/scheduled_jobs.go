@@ -183,6 +183,17 @@ func (s *Store) DeleteScheduledJob(ctx context.Context, id string) error {
 
 const activeJobRun = `SELECT 1 FROM scheduled_job_runs r JOIN operations o ON o.id=r.operation_id WHERE r.job_id=? AND o.status IN ('queued','running')`
 
+// appRunsOperation takes a kind, an app and an environment.
+const appRunsOperation = `EXISTS(SELECT 1 FROM operations WHERE kind=? AND status IN ('queued','running') AND service_id=? AND environment_id=?)`
+
+// AppRunsScheduledJob is also true for a run that still waits.
+func (s *Store) AppRunsScheduledJob(ctx context.Context, serviceID, environmentID string) (runs bool, err error) {
+	if err := s.db.QueryRowContext(ctx, `SELECT `+appRunsOperation, ScheduledJobOperationKind, serviceID, environmentID).Scan(&runs); err != nil {
+		return false, fmt.Errorf("check for running jobs: %w", err)
+	}
+	return runs, nil
+}
+
 // QueueScheduledJobRun starts a run of a job. A job has one run at a time, and
 // none while the files of its app are replaced.
 func (s *Store) QueueScheduledJobRun(ctx context.Context, job ScheduledJob, trigger, actor string) (ScheduledJobRun, error) {
@@ -193,7 +204,7 @@ func (s *Store) QueueScheduledJobRun(ctx context.Context, job ScheduledJob, trig
 	defer tx.Rollback()
 	var busy, restores bool
 	if err := tx.QueryRowContext(ctx, `
-		SELECT EXISTS(`+activeJobRun+`),EXISTS(SELECT 1 FROM operations WHERE kind=? AND status IN ('queued','running') AND service_id=? AND environment_id=?)`,
+		SELECT EXISTS(`+activeJobRun+`),`+appRunsOperation,
 		job.ID, FileRestoreOperationKind, job.ServiceID, job.EnvironmentID).Scan(&busy, &restores); err != nil {
 		return ScheduledJobRun{}, fmt.Errorf("check for a running job: %w", err)
 	}
