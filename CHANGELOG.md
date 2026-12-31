@@ -130,6 +130,12 @@ changes, since the API has not yet reached 1.0 stability.
 
 - **A new token for scripts.** `sudo hostforge new-api-token` replaces the token
   that scripts use for the API. Use it when somebody else may have seen the old one.
+- **Apps are kept further apart.** A Docker Compose file cannot use the image that
+  HostForge built for another app. Apps can no longer reach the address where some
+  cloud providers keep data and keys of the server. If an app of yours needs it,
+  such as for a role on AWS, run
+  `sudo systemctl disable --now hostforge-block-metadata`. An update keeps that
+  choice.
 - **HostForge works out how to build an app in a closed container.** The container
   has no rights, no secrets and no access to Docker or to the files of the server.
 - **The root folder of an app must be in its repository, also when it is a link.**
