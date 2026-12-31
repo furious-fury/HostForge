@@ -53,6 +53,8 @@ The schedule says for how many days a backup stays. **The last backup that worke
 
 A backup can become a new database, or replace the data of the current one.
 
+**Replace data** first backs up the data that you have now. Then it stops every app that uses the database, in every project, and starts them again at the end. HostForge finds an app by the host of the database in its variables. An app that you stopped yourself stays off.
+
 ### Backups of the files of an app
 
 One backup has all storage folders of the app in one environment. Each backup is a full copy, and the page shows how much space all of them can take before you turn on the schedule.
