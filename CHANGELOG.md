@@ -11,6 +11,13 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Scheduled jobs.** An app has a Jobs tab. A job runs a command of the app at
+  fixed times, such as `npm run cleanup` every night. It runs in its own
+  container of the live version, with the variables, databases and storage of the
+  app. The page of a job shows its output live and keeps the last 50 runs. "Run
+  now" starts it at once. When a job starts to fail, Overview shows it and
+  HostForge can send a message. A channel that you added before needs the new
+  message turned on. Docker Compose apps have no jobs yet.
 - **Backups for the files of apps.** An app with a storage folder has a Backups tab.
   Turn on a schedule, and HostForge copies all its folders to your bucket,
   encrypted, while the app keeps running. SQLite files are copied safely. You can

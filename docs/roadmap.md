@@ -8,11 +8,11 @@ What comes after 0.10.0, in the order we plan to build it. This is a plan, not a
 
 ## Then
 
-2. **Scheduled jobs.** Run a command at a fixed time, such as every night.
-3. **Preview for each pull request.** A temporary address to try a change before it merges.
+2. **Preview for each pull request.** A temporary address to try a change before it merges.
 
 ## Later
 
+- **Scheduled jobs for Docker Compose apps.** Other apps have them.
 - **Backups of Docker Compose volumes.** Databases and the storage folders of other apps have backups.
 - **Users and roles**, and access tokens with fewer rights than the admin secret.
 - **GitLab and other Git providers.**

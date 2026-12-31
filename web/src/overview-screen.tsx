@@ -34,6 +34,7 @@ export function OverviewScreen() {
   const instanceIDs = rows.flatMap(({ instanceID }) => instanceID ?? [])
   const backupQueries = useQueries({ queries: instanceIDs.map((id) => ({ queryKey: ["database-backups", id], queryFn: ({ signal }: { signal: AbortSignal }) => api.databaseBackups(id, signal), refetchInterval: 60_000 })) })
   const files = useQuery({ queryKey: queryKeys.fileBackups, queryFn: ({ signal }) => api.fileBackups(signal), refetchInterval: 60_000 })
+  const jobs = useQuery({ queryKey: queryKeys.scheduledJobs, queryFn: ({ signal }) => api.scheduledJobs(signal), refetchInterval: 60_000 })
   const host = useQuery({ queryKey: queryKeys.hostSnapshot, queryFn: ({ signal }) => api.hostSnapshot(signal), refetchInterval: 5_000 })
   const status = useSystemStatus()
   const setup = useQuery({ queryKey: queryKeys.onboarding, queryFn: ({ signal }) => api.onboarding(signal) }).data?.onboarding
@@ -44,6 +45,7 @@ export function OverviewScreen() {
     rows,
     backups: new Map(instanceIDs.map((id, index) => [id, backupQueries[index].data?.backups ?? []])),
     files: files.data?.apps,
+    jobs: jobs.data?.jobs,
     sample: host.data?.sample,
     checks: status.data?.checks,
   })

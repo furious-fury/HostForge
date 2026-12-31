@@ -37,10 +37,11 @@ const loadBackups = () => import("@/backups-screen")
 const loadBackupStorage = () => import("@/backup-storage-screen")
 const loadDatabaseBackups = () => import("@/database-backups-screen")
 const loadFileBackups = () => import("@/file-backups-screen")
+const loadJobs = () => import("@/jobs-screens")
 const loadDatabaseSettings = () => import("@/database-settings-screen")
 const loadOldServiceAddress = () => import("@/old-service-address")
 const loadSettings = () => import("@/settings-screens")
-const routeModuleLoaders = [loadStorage, loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadFileBackups, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
+const routeModuleLoaders = [loadStorage, loadDomains, loadDatabases, loadAddDatabase, loadBackups, loadBackupStorage, loadOverview, loadAddService, loadActivity, loadNewProject, loadProject, loadProjects, loadDeployment, loadDeployments, loadService, loadServiceLogs, loadServiceMetrics, loadServiceVariables, loadServiceDomains, loadServiceSettings, loadProjectDomains, loadProjectVariables, loadProjectSettings, loadObservability, loadHealth, loadDatabase, loadDatabaseBackups, loadFileBackups, loadJobs, loadDatabaseSettings, loadOldServiceAddress, loadSettings]
 
 const StorageScreen = lazy(() => loadStorage().then((module) => ({ default: module.StorageScreen })))
 const OverviewScreen = lazy(() => loadOverview().then((module) => ({ default: module.OverviewScreen })))
@@ -71,6 +72,9 @@ const BackupsScreen = lazy(() => loadBackups().then((module) => ({ default: modu
 const BackupStorageScreen = lazy(() => loadBackupStorage().then((module) => ({ default: module.BackupStorageScreen })))
 const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => ({ default: module.DatabaseBackupsScreen })))
 const FileBackupsScreen = lazy(() => loadFileBackups().then((module) => ({ default: module.FileBackupsScreen })))
+const JobsScreen = lazy(() => loadJobs().then((module) => ({ default: module.JobsScreen })))
+const JobScreen = lazy(() => loadJobs().then((module) => ({ default: module.JobScreen })))
+const AddJobScreen = lazy(() => loadJobs().then((module) => ({ default: module.AddJobScreen })))
 const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
 const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
 const SettingsScreen = lazy(() => loadSettings().then((module) => ({ default: module.SettingsScreen })))
@@ -123,7 +127,7 @@ function screenAt(path: string) {
     return id && !rest.length ? <BackupStorageScreen id={id === "new" ? undefined : id} /> : undefined
   }
 
-  const [root, projectID, environmentID, serviceID, tab, deploymentID, ...more] = path.split("/").filter(Boolean)
+  const [root, projectID, environmentID, serviceID, tab, itemID, ...more] = path.split("/").filter(Boolean)
   if (root === "deployments" && !environmentID) return projectID ? <DeploymentScreen deploymentID={projectID} /> : <AllDeploymentsScreen />
   // The deployments and the activity of one project are a filter of the full list.
   if (root === "projects" && environmentID === "deployments" && !serviceID) return <Navigate replace to={`/deployments?project=${projectID}`} />
@@ -136,8 +140,8 @@ function screenAt(path: string) {
   if (environmentID === "services" && serviceID === "new" && !tab) return <AddServiceScreen projectID={projectID} />
   if (environmentID === "services") {
     if (!serviceID) return <Navigate replace to={`/projects/${projectID}`} />
-    if (tab === "deployments" && deploymentID) return <Navigate replace to={`/deployments/${deploymentID}`} />
-    return deploymentID ? undefined : <OldServiceAddress projectID={projectID} serviceID={serviceID} tab={tab} />
+    if (tab === "deployments" && itemID) return <Navigate replace to={`/deployments/${itemID}`} />
+    return itemID ? undefined : <OldServiceAddress projectID={projectID} serviceID={serviceID} tab={tab} />
   }
   if (!serviceID && environmentID === "settings") return <ProjectSettingsScreen projectID={projectID} />
   // These two had no environment in the address. They open the right one.
@@ -149,8 +153,9 @@ function screenAt(path: string) {
   if (!tab && serviceID === "variables") return <ProjectVariablesScreen projectID={projectID} environmentID={environmentID} />
   const place = { projectID, environmentID, serviceID }
   if (!tab) return <ServiceOrDatabase place={place} page="overview" />
-  if (tab === "deployments") return deploymentID ? <DeploymentScreen deploymentID={deploymentID} /> : <ServiceDeploymentsScreen place={place} />
-  if (deploymentID) return undefined
+  if (tab === "deployments") return itemID ? <DeploymentScreen deploymentID={itemID} /> : <ServiceDeploymentsScreen place={place} />
+  if (tab === "jobs") return itemID === "new" ? <AddJobScreen place={place} /> : itemID ? <JobScreen key={itemID} place={place} jobID={itemID} /> : <JobsScreen place={place} />
+  if (itemID) return undefined
   if (tab === "logs") return <ServiceLogsScreen place={place} />
   if (tab === "metrics") return <ServiceMetricsScreen place={place} />
   if (tab === "variables") return <ServiceVariablesScreen place={place} />

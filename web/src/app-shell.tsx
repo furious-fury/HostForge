@@ -230,6 +230,8 @@ function Breadcrumbs() {
   const serviceID = projectID && rest[1] && rest[1] !== "new" && !projectTab ? rest[1] : undefined
   const project = useQuery({ queryKey: queryKeys.application(projectID ?? ""), queryFn: ({ signal }) => api.application(projectID!, signal), enabled: Boolean(projectID) })
   const service = useQuery({ queryKey: queryKeys.service(serviceID ?? ""), queryFn: ({ signal }) => api.service(serviceID!, signal), enabled: Boolean(serviceID) })
+  const jobID = rebuilt && rest[2] === "jobs" ? rest[3] : undefined
+  const job = useQuery({ queryKey: queryKeys.appScheduledJobs(serviceID ?? "", rest[0] ?? ""), queryFn: ({ signal }) => api.appScheduledJobs(serviceID!, rest[0], signal), enabled: Boolean(jobID && jobID !== "new") }).data?.jobs.find((item) => item.id === jobID)
   // The tabs of Observability, and those of Settings, are one page.
   if (!id || root === "observability" || root === "settings") return null
 
@@ -251,7 +253,7 @@ function Breadcrumbs() {
   if (rest[1] === "new") crumbs.push({ label: "Add a service" })
   if (serviceID) crumbs.push({ label: service.data?.service.name ?? "Service", href: `${projectHref}/${rest[0]}/${serviceID}` })
   if (serviceID && rest[2]) crumbs.push({ label: name(rest[2]), href: `${projectHref}/${rest[0]}/${serviceID}/${rest[2]}` })
-  if (rebuilt && rest[3]) crumbs.push({ label: rest[3].slice(0, 8) })
+  if (rebuilt && rest[3]) crumbs.push({ label: jobID === "new" ? "Add a job" : jobID ? job?.name ?? "Job" : rest[3].slice(0, 8) })
 
   return (
     <nav aria-label="Breadcrumb" className="flex min-h-11 items-center gap-1 overflow-x-auto border-b px-3 text-body whitespace-nowrap [scrollbar-width:none] sm:px-5 lg:px-7">

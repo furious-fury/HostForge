@@ -1,6 +1,6 @@
 ---
 title: Notifications
-description: Get a message in Slack, Discord, Telegram or by email when a deploy, an app or a backup fails, or when the disk is almost full.
+description: Get a message in Slack, Discord, Telegram or by email when a deploy, an app, a job or a backup fails, or when the disk is almost full.
 slug: notifications
 group: The dashboard
 order: 17
@@ -42,6 +42,7 @@ HostForge never sends a password over a connection that is not encrypted.
 | A deploy failed | Each time. A cancelled deploy sends nothing | On |
 | An app stopped working | After it crashes or is down for two minutes, and again when it runs | On |
 | A backup of a database or of files failed | The first time, and again when a backup works | On |
+| A scheduled job failed | The first time, and again when it works | On |
 | The disk is almost full | 5 GB before HostForge stops new deploys, and again when there is space | On |
 | A deploy worked | Each time | Off |
 

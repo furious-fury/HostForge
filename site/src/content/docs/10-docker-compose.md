@@ -74,6 +74,8 @@ A **named volume** keeps its files after a deploy. Everything else is gone, also
 
 HostForge builds and starts the parts in the order of `depends_on`, and waits for health checks. The new version goes live when the part with the address answers and all other parts keep running. If one part fails, the old version comes back with all its parts, and the log shows the last lines of the part that failed.
 
+[Scheduled jobs](/docs/apps-and-variables#scheduled-jobs) do not work for these apps yet.
+
 A part that does its work and ends, such as a migration, needs one of these. Otherwise HostForge starts it again.
 
 - Another part waits for it with `condition: service_completed_successfully`.

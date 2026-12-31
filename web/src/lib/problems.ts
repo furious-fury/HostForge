@@ -1,7 +1,8 @@
-import type { AppWithFilesDTO, DatabaseBackupDTO, HostSampleDTO, SystemStatusDTO } from "@/api"
+import type { AppWithFilesDTO, DatabaseBackupDTO, HostSampleDTO, ScheduledJobDTO, SystemStatusDTO } from "@/api"
 import { deploymentFailure } from "@/lib/deployments"
 import { formatGigabytes, gibibyte, relativeTime } from "@/lib/format"
-import { databaseTabPath, deploymentPath, serviceTabPath } from "@/lib/links"
+import { databaseTabPath, deploymentPath, jobPath, serviceTabPath } from "@/lib/links"
+import { jobProblem } from "@/lib/scheduled-jobs"
 import type { ServiceRow } from "@/lib/services"
 
 export type Problem = {
@@ -19,6 +20,7 @@ type Facts = {
   backups: ReadonlyMap<string, readonly DatabaseBackupDTO[]>
   /** The apps with files, and the newest backup of each. */
   files?: readonly AppWithFilesDTO[]
+  jobs?: readonly ScheduledJobDTO[]
   sample?: HostSampleDTO
   checks?: SystemStatusDTO["checks"]
 }
@@ -41,7 +43,7 @@ export function failedChecks(checks: SystemStatusDTO["checks"]) {
 export const freeSpaceForBuilds = 10 * gibibyte
 
 /** Everything that is broken now, in the order of docs/ui-revamp-plan.md, screen 3. */
-export function findProblems({ rows, backups, files = [], sample, checks = [] }: Facts): Problem[] {
+export function findProblems({ rows, backups, files = [], jobs = [], sample, checks = [] }: Facts): Problem[] {
   const disk = sample && rootDisk(sample)
   const free = disk ? freeSpace(disk) : Infinity
 
@@ -87,6 +89,13 @@ export function findProblems({ rows, backups, files = [], sample, checks = [] }:
       title: `${app.application_name} / ${app.service_name}: last file backup failed`,
       detail: `${app.environment_name}, ${relativeTime(app.last_backup!.created_at)}.`,
       action: { label: "See backups", href: serviceTabPath({ projectID: app.application_id, environmentID: app.environment_id, serviceID: app.service_id }, "backups") },
+    })),
+    ...jobs.filter(({ enabled, failing }) => enabled && failing).map((job): Problem => ({
+      id: `job/${job.id}`,
+      tone: "bad",
+      title: `${job.application_name} / ${job.service_name}: the job "${job.name}" fails`,
+      detail: [`${job.environment_name}.`, job.last_run?.status === "failed" && jobProblem(job.last_run.error_code, job.last_run.exit_code)].filter(Boolean).join(" "),
+      action: { label: "See the job", href: jobPath({ projectID: job.application_id, environmentID: job.environment_id, serviceID: job.service_id }, job.id) },
     })),
     ...(disk && free < freeSpaceForBuilds ? [{
       id: "disk",

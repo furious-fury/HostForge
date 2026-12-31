@@ -49,6 +49,31 @@ Good to know:
 - A rollback does not run the command.
 - For an app with [Docker Compose](/docs/docker-compose), add a part to the file that runs first and ends.
 
+## Scheduled jobs
+
+A job runs a command of your app at fixed times, such as sending emails every morning.
+
+1. Open the app, then **Jobs**, and choose **Add a job**.
+2. Type a name and the command, such as `npm run cleanup`.
+3. Choose how often it runs, and check the time zone.
+4. Choose **Add job**, then **Run now** to try it.
+
+The output shows live while the command runs. HostForge keeps the output of the last 50 runs.
+
+Each run has its own container of the version that is live, with the variables, databases and storage of the app. It has the same memory and CPU limits as the app, on top of what the app itself uses.
+
+Good to know:
+
+- **If a job starts to fail, Overview shows it.** [Notifications](/docs/notifications) can tell you too.
+- A job runs once at a time. If it still runs at its next time, HostForge leaves that time out.
+- A run stops when it takes longer than its time limit. The limit is 60 minutes unless you change it.
+- When the app is stopped, its jobs wait. **Run now** still works.
+- If HostForge was off at the time of a job, the job runs once when HostForge is back.
+- A deploy does not stop a job. The run ends in the old version, and the next one uses the new version.
+- Four jobs run at the same time on the server. More jobs wait for their turn.
+- Production and staging have their own jobs.
+- An app with [Docker Compose](/docs/docker-compose) cannot have jobs yet.
+
 ## Branches and automatic deploys
 
 Each environment has its own branch, also in the **Settings** tab. With **Automatic deploy** on, every push to that branch goes live. With it off, only you start a deploy.

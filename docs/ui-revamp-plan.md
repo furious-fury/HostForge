@@ -43,7 +43,7 @@ The menu has three groups. Each item opens a page you can work on.
 - Below the menu: server health, the version, "Update available" when there is a newer release, and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
 
-**Room to grow.** These join when the feature exists: Schedules (cron jobs) in Workspace, and Sandboxes in Workspace. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
+**Room to grow.** Sandboxes join in Workspace when the feature exists. Scheduled jobs are a tab of the app they belong to (31), because a job is a command of that app. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
 
 **Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
@@ -76,6 +76,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/projects/:project/:env/:svc/metrics` | 16 Metrics | `.../metrics` |
 | `/projects/:project/:env/:svc/variables` | 17 Variables | `.../environment` |
 | `/projects/:project/:env/:svc/domains` | 18 Domains | `.../domains` |
+| `/projects/:project/:env/:svc/jobs`, `.../jobs/new`, `.../jobs/:job` | 31 Scheduled jobs | new |
 | `/projects/:project/:env/:svc/settings` | 19 Service settings | `.../settings` |
 | `/activity` | 21 Activity | `/applications/:id/activity` |
 | `/observability`, `/observability/deploys`, `/observability/requests` | 22 Observability | same |
@@ -147,7 +148,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 
 **Must have, in this order**
 1. **Totals.** Projects, services, deploys in the last seven days, and how many services run, failed or are idle.
-2. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
+2. **Problems.** Failed last deploys, services that should run but do not, domains with errors, failed backups, jobs that fail, low disk, failed server checks. Each has one button that helps. Hidden when there are none.
 3. **Running now.** Each running deploy with its steps. Hidden when nothing runs.
 4. **Setup.** One line with the next step, until the first app is live.
 5. **Recent services.** The five that you deployed or changed last: name, environment, what it does now, last deploy, address. Actions: logs, restart or start, deploy. "View all" opens Projects.
@@ -270,7 +271,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 
 ## A service
 
-Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Logs, Metrics, Variables, Domains, Settings.
+Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Logs, Metrics, Variables, Domains, Jobs, Backups, Settings. Jobs is not there for Docker Compose (31). Backups is there only for an app with files (30).
 
 **The header has:** name, environment switch, what it does now, how the last deploy ended, branch and commit, address with Copy, and the buttons Deploy, Restart, and Stop or Start.
 
@@ -606,6 +607,24 @@ A tab of an app (12), only when the app has a storage folder or still has backup
 **Must not:** choose folders per schedule, or offer this for Docker Compose. Say that it does not work there yet.
 
 **Phone:** works. **Server:** ready. `GET|POST|PUT /api/services/:id/file-backups/:environment`.
+
+### 31. Scheduled jobs
+
+**Job:** does the work that repeats get done?
+
+A tab of an app (12), in each environment on its own.
+
+**Must have**
+- Every job: name, command, when it runs, the next run, how the last run ended, on or off, and "Run now".
+- Add a job on its own page: name, command, when, time zone, time limit. "Every 5 minutes" to "Every week" need no cron knowledge.
+- The page of one job: its facts, "Run now" or "Stop this run", the output of a run, the last runs to choose from, and its settings with "Delete job".
+- The output is live while the job runs. After a failure it says why, such as the exit code.
+- When the app is stopped, say that its jobs wait.
+
+**Must not:** offer this for Docker Compose. Hide the tab there.
+
+**Empty:** what a job is for, and one button to add one.
+**Phone:** works. **Server:** ready. `GET|POST /api/services/:id/scheduled-jobs/:environment`.
 
 ### Everywhere: menu, search and theme
 

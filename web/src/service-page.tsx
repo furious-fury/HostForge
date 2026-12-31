@@ -37,7 +37,7 @@ export type ServicePageData = {
 
 const shownDeployments = 5
 
-const tabPaths = { Overview: "", Deployments: "/deployments", Logs: "/logs", Metrics: "/metrics", Variables: "/variables", Domains: "/domains", Backups: "/backups", Settings: "/settings" }
+const tabPaths = { Overview: "", Deployments: "/deployments", Logs: "/logs", Metrics: "/metrics", Variables: "/variables", Domains: "/domains", Jobs: "/jobs", Backups: "/backups", Settings: "/settings" }
 
 type ServicePageProps = {
   place: ServicePlace
@@ -83,7 +83,7 @@ export function ServicePage({ place, tab, children, notSetUp }: ServicePageProps
         actions={row && <ServiceActions row={row} />}
       />
       {row && <ServiceFacts row={row} live={state?.active_deployment} />}
-      <ServiceTabs active={tab} place={place} backups={serviceQuery.data!.has_files_to_back_up || tab === "Backups"} />
+      <ServiceTabs active={tab} place={place} detail={serviceQuery.data} />
       {row
         ? children({ ...data, row })
         : notSetUp?.(data) ?? (
