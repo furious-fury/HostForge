@@ -227,6 +227,8 @@ This release changes the database. HostForge saves a copy first, and going back 
 
 ### Fixed
 
+- **An update no longer looks failed on a server with a database.** The check at the
+  end of `vps-update-and-smoke.sh` stopped there without a message.
 - **A backup no longer hangs when the bucket stops answering.** If the upload
   broke in the middle, the backup waited forever, and so did every later backup
   of that database. Now it fails with a message, and the next one can start.
