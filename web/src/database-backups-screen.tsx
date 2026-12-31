@@ -30,7 +30,7 @@ const knownErrors: Record<string, string> = {
   backup_schedule_invalid: "This schedule or time zone does not work. Check that its date exists.",
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
   database_backup_unavailable: "The database must run, and no other job can run with it.",
-  database_backup_delete_unavailable: "A restore needs this backup, so it stays.",
+  database_backup_delete_unavailable: "A restore uses this backup now. Delete it when that is done.",
   database_backup_object_delete_failed: "The bucket did not delete the file. Check its keys on the Backups page.",
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
 }

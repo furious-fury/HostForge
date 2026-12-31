@@ -193,7 +193,7 @@ const knownErrors: Record<string, string> = {
   database_service_name_conflict: "The project already has a service with this name. Pick another name.",
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
-  database_backup_delete_unavailable: "A new database was made from this backup, so it stays.",
+  database_backup_delete_unavailable: "A restore uses this backup now. Delete it when that is done.",
   database_backup_object_delete_failed: "The bucket did not delete the file. Check its keys below.",
 }
 

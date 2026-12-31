@@ -169,7 +169,7 @@ func TestDatabaseRestoreQueueRequiresCompatibleTargetAndSafetyBackup(t *testing.
 		t.Fatalf("new-service restore not queued: %+v err=%v", copyOperation, err)
 	}
 	if _, err := store.PrepareDatabaseBackupDeletion(ctx, backup.ID); err == nil {
-		t.Fatal("backup referenced by restore history was prepared for deletion")
+		t.Fatal("a backup that a restore uses was prepared for deletion")
 	}
 	if _, err := store.db.ExecContext(ctx, `UPDATE database_backups SET expires_at=? WHERE id=?`, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), backup.ID); err != nil {
 		t.Fatal(err)
@@ -180,7 +180,7 @@ func TestDatabaseRestoreQueueRequiresCompatibleTargetAndSafetyBackup(t *testing.
 	}
 	for _, candidate := range expired {
 		if candidate.ID == backup.ID {
-			t.Fatal("backup referenced by restore history entered retention deletion")
+			t.Fatal("a backup that a restore uses expired")
 		}
 	}
 	_, _ = store.UpdateDatabaseOperation(ctx, copyOperation.ID, "cancelled", "cancelled", 0, "", "")
@@ -203,6 +203,67 @@ func TestDatabaseRestoreQueueRequiresCompatibleTargetAndSafetyBackup(t *testing.
 	if err != nil || claimed.ID != safetyOperation.ID {
 		t.Fatalf("restore ran before its safety backup: claimed=%+v safety=%+v err=%v", claimed, safetyOperation, err)
 	}
+}
+
+// A finished restore kept its backups for ever.
+func TestBackupsOfFinishedRestoresExpire(t *testing.T) {
+	store := newTestStore(t)
+	ctx := t.Context()
+	seed := func(query string, args ...any) {
+		t.Helper()
+		if _, err := store.db.ExecContext(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stamp := time.Now().UTC().Add(-time.Hour).Format(time.RFC3339)
+	app, err := store.CreateApplication(ctx, "Restores", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := store.ListApplicationEnvironments(ctx, app.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	created, err := store.CreateDatabaseService(ctx, CreateDatabaseServiceInput{ApplicationID: app.ID, Name: "db", Engine: "postgresql", DefaultVersion: "18", Instances: []CreateDatabaseInstanceInput{{EnvironmentID: environments[0].ID, EngineVersion: "18", ImageRef: "postgres@sha256:test", NetworkAlias: "db", InternalPort: 5432, VolumeName: "db", ResourcePreset: "standard", CPULimitMillis: 1000, MemoryLimitBytes: 1 << 30, DatabaseName: "db", Username: "db", PasswordCT: []byte("sealed"), AdminPasswordCT: []byte("admin")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	operation, instance := created.Operations[0].ID, created.Instances[0]
+	for _, id := range []string{"source", "safety"} {
+		seed(`INSERT INTO database_backups(id,database_name,engine,engine_version,trigger_kind,status,object_key,expires_at,created_at,updated_at)
+			VALUES(?,'db','postgresql','18','manual','success',?,?,?,?)`, id, id, stamp, stamp, stamp)
+	}
+	seed(`INSERT INTO database_restore_jobs(operation_id,backup_id,target_instance_id,safety_backup_id,mode,status,created_at,updated_at)
+		VALUES(?,'source',?,'safety','replace_current','queued',?,?)`, operation, instance.ID, stamp, stamp)
+	check := func(want int) {
+		t.Helper()
+		expired, err := store.ListExpiredDatabaseBackups(ctx, time.Now(), 100)
+		if err != nil || len(expired) != want {
+			t.Fatalf("expired = %d, %v, want %d", len(expired), err, want)
+		}
+	}
+	for _, status := range []string{"queued", "running"} {
+		seed(`UPDATE database_operations SET status=? WHERE id=?`, status, operation)
+		check(0)
+		if _, err := store.PrepareDatabaseBackupDeletion(ctx, "safety"); err == nil {
+			t.Fatalf("a %s restore lost its safety backup", status)
+		}
+	}
+	seed(`UPDATE database_backups SET status='deleting' WHERE id='source'`)
+	if err := store.DeleteDatabaseBackupRecord(ctx, "source"); err == nil {
+		t.Fatal("a running restore lost its backup")
+	}
+	seed(`UPDATE database_operations SET status='success' WHERE id=?`, operation)
+	check(2)
+	for _, id := range []string{"source", "safety"} {
+		if _, err := store.PrepareDatabaseBackupDeletion(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.DeleteDatabaseBackupRecord(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check(0)
 }
 
 func TestTheLastGoodDatabaseBackupDoesNotExpire(t *testing.T) {
