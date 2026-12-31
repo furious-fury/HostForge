@@ -184,6 +184,15 @@ func (s *server) handleReplaceCurrentDatabaseRestore(w http.ResponseWriter, r *h
 		writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_restore_safety_destination_required"})
 		return
 	}
+	if err := platformservices.CheckDatabaseCanBeReplaced(r.Context(), s.store, s.envSealer, target); err != nil {
+		if errors.Is(err, platformservices.ErrDatabaseRestoreJobRuns) {
+			writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": err.Error()})
+			return
+		}
+		s.requestLog(r).Error("check for running jobs before a restore failed", "instance_id", target.ID, "error", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "database_restore_queue_failed"})
+		return
+	}
 	safetyBackup, safetyOperation, err := s.store.QueueDatabaseBackup(r.Context(), target.ID, policy.DestinationID, "safety", "operator", max(policy.RetentionDays, 7), s.cfg.DatabaseTransferMaxPerHour)
 	if err != nil {
 		if errors.Is(err, repository.ErrDatabaseTransferLimited) {

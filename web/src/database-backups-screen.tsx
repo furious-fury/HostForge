@@ -32,6 +32,7 @@ const knownErrors: Record<string, string> = {
   database_backup_unavailable: "The database must run, and no other job can run with it.",
   database_backup_delete_unavailable: "A restore uses this backup now. Delete it when that is done.",
   database_backup_object_delete_failed: "The bucket did not delete the file. Check its keys on the Backups page.",
+  database_restore_job_runs: "A scheduled job of an app that uses this database runs now. Wait until it ends, or stop it on the Jobs page.",
   database_restore_target_creation_failed: "The server could not make the new database. It can be out of free CPU or memory.",
 }
 

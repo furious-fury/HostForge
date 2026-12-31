@@ -11,7 +11,7 @@ const problems: Record<string, string> = {
   scheduled_job_schedule_invalid: "This schedule or time zone does not work. Check that its date exists.",
   scheduled_job_timeout_invalid: "Use a time limit from 1 to 1440 minutes.",
   scheduled_job_busy: "This job runs now. Wait until it ends, or stop it.",
-  scheduled_job_restore_runs: "The files of this app are being replaced. Try again when that is done.",
+  scheduled_job_restore_runs: "A restore replaces the files or a database of this app now. Try again when that is done.",
   scheduled_job_compose: "Docker Compose apps cannot have scheduled jobs yet.",
   scheduled_job_start_failed: "The command could not start. The output says why.",
   scheduled_job_no_version: "The app has no live version yet. Deploy it first.",

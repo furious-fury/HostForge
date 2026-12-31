@@ -74,6 +74,7 @@ Good to know:
 - A job runs once at a time. If it still runs at its next time, HostForge leaves that time out.
 - A run stops when it takes longer than its time limit. The limit is 60 minutes unless you change it.
 - When the app is stopped, its jobs wait. **Run now** still works.
+- During a restore of the app's files or of a database that it uses, its jobs wait too. A restore cannot start while such a job runs.
 - If HostForge was off at the time of a job, the job runs once when HostForge is back.
 - A deploy does not stop a job. The run ends in the old version, and the next one uses the new version.
 - Four jobs run at the same time on the server. More jobs wait for their turn.

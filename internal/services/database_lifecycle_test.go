@@ -135,6 +135,54 @@ func TestAppsThatUseDatabaseFindsItsAddressInAnyProject(t *testing.T) {
 	}
 }
 
+// A job can start between the request for a restore and the restore itself. The
+// restore then ends before it touches Docker, so its client is nil here.
+func TestRestoreDoesNotStartDuringAJob(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, created := deletableDatabase(t)
+	sealer := newWorkerTestSealer(t)
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	places, err := store.ListBackupDestinations(ctx)
+	must(err)
+	finished := func(kind string) string {
+		t.Helper()
+		backup, _, err := store.QueueDatabaseBackup(ctx, created.Instances[0].ID, places[0].ID, kind, "operator", 30, 60)
+		must(err)
+		_, err = store.CompleteDatabaseBackup(ctx, backup.ID, repository.CompleteDatabaseBackupInput{Status: "success", ObjectKey: "k", ArchiveFormat: "custom", Checksum: "c", CompressedSize: 1, EncryptionAlgorithm: "aead", EncryptedDataKey: []byte("k")})
+		must(err)
+		return backup.ID
+	}
+	restore, err := store.QueueDatabaseRestore(ctx, finished("manual"), created.Instances[0].ID, finished("safety"), "replace_current", "operator", 60)
+	must(err)
+
+	project, err := store.CreateApplication(ctx, "Shop", "")
+	must(err)
+	environments, err := store.ListApplicationEnvironments(ctx, project.ID)
+	must(err)
+	app, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: "api", RepoURL: "https://github.com/acme/api.git"})
+	must(err)
+	value, err := sealer.Seal([]byte("postgresql://user:secret@orders-production-ab12cd34:5432/app"))
+	must(err)
+	_, err = store.UpsertEnvironmentVariable(ctx, project.ID, environments[0].ID, app.ID, "DATABASE_URL", value, "last")
+	must(err)
+	job, err := store.SaveScheduledJob(ctx, repository.ScheduledJob{ServiceID: app.ID, EnvironmentID: environments[0].ID, Name: "a", Command: "a", Schedule: "0 3 * * *", Timezone: "UTC", TimeoutMinutes: 5, Enabled: true})
+	must(err)
+	_, err = store.QueueScheduledJobRun(ctx, job, "manual", "operator")
+	must(err)
+
+	code := ""
+	processDatabaseRestore(ctx, nil, store, sealer, nil, restore, func(failed string, _ error) { code = failed })
+	if code != "database_restore_job_runs" {
+		t.Fatalf("code = %q", code)
+	}
+}
+
 // A restore stops the apps that use the database, and starts exactly those
 // again.
 func TestStopDatabaseConsumers(t *testing.T) {

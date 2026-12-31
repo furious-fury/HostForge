@@ -664,6 +664,38 @@ func (s *Store) GetDatabaseRestoreJob(ctx context.Context, operationID string) (
 	return item, err
 }
 
+// ListDatabasesBeingReplaced returns the databases whose data a restore
+// replaces, also when the restore still waits.
+func (s *Store) ListDatabasesBeingReplaced(ctx context.Context) ([]DatabaseInstance, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT DISTINCT r.target_instance_id FROM database_restore_jobs r JOIN database_operations o ON o.id=r.operation_id
+		WHERE r.mode='replace_current' AND o.status IN ('queued','running')`)
+	if err != nil {
+		return nil, fmt.Errorf("list databases that a restore replaces: %w", err)
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	instances := make([]DatabaseInstance, 0, len(ids))
+	for _, id := range ids {
+		instance, err := s.GetDatabaseInstance(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		instances = append(instances, instance)
+	}
+	return instances, nil
+}
+
 func (s *Store) UpdateDatabaseRestoreJobStatus(ctx context.Context, operationID, status string) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE database_restore_jobs SET status=?,updated_at=? WHERE operation_id=?`, strings.TrimSpace(status), time.Now().UTC().Format(time.RFC3339), strings.TrimSpace(operationID))
 	return err

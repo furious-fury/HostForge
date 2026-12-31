@@ -424,7 +424,7 @@ func (s *Store) QueueFileRestore(ctx context.Context, backup FileBackup, lockKey
 	}
 	// A job writes to the same files.
 	var jobRuns bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM operations WHERE kind=? AND status IN ('queued','running') AND service_id=? AND environment_id=?)`,
+	if err := tx.QueryRowContext(ctx, `SELECT `+appRunsOperation,
 		ScheduledJobOperationKind, backup.ServiceID, backup.EnvironmentID).Scan(&jobRuns); err != nil {
 		return fmt.Errorf("check for running jobs: %w", err)
 	}

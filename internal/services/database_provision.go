@@ -643,6 +643,32 @@ func requireDatabaseDiskReserveAtPath(path string, minFreeBytes int64) error {
 	return nil
 }
 
+var ErrDatabaseRestoreJobRuns = errors.New("database_restore_job_runs")
+
+// CheckDatabaseCanBeReplaced returns ErrDatabaseRestoreJobRuns while a scheduled
+// job of an app that uses the database runs. A job writes to the database, and
+// stopping it could leave its work half done.
+func CheckDatabaseCanBeReplaced(ctx context.Context, store *repository.Store, sealer *envcrypt.Sealer, database repository.DatabaseInstance) error {
+	apps, err := appsThatUseInstances(ctx, store, sealer, []repository.DatabaseInstance{database})
+	if err != nil {
+		return err
+	}
+	return requireNoScheduledJob(ctx, store, apps)
+}
+
+func requireNoScheduledJob(ctx context.Context, store *repository.Store, apps []repository.DatabaseUser) error {
+	for _, app := range apps {
+		runs, err := store.AppRunsScheduledJob(ctx, app.ServiceID, app.EnvironmentID)
+		if err != nil {
+			return err
+		}
+		if runs {
+			return ErrDatabaseRestoreJobRuns
+		}
+	}
+	return nil
+}
+
 func processDatabaseRestore(
 	ctx context.Context,
 	log *slog.Logger,
@@ -693,6 +719,14 @@ func processDatabaseRestore(
 	if job.Mode == "replace_current" {
 		// Every app that can write must stop, in every project.
 		consumers, err := appsThatUseInstances(ctx, store, sealer, []repository.DatabaseInstance{target})
+		if err == nil {
+			err = requireNoScheduledJob(ctx, store, consumers)
+		}
+		// A job can start in the moment between the request and its restore.
+		if errors.Is(err, ErrDatabaseRestoreJobRuns) {
+			failRestore(ErrDatabaseRestoreJobRuns.Error(), fmt.Errorf("a scheduled job of an app that uses the database runs"))
+			return
+		}
 		if err == nil {
 			stoppedConsumers, err = stopDatabaseConsumers(ctx, store, client, consumers)
 		}

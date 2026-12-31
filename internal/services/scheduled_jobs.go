@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -173,6 +174,27 @@ func (j *ScheduledJobs) Start(ctx context.Context) {
 	})
 }
 
+// Queue starts a run of a job, but not while a restore replaces the files or a
+// database of its app.
+func (j *ScheduledJobs) Queue(ctx context.Context, job repository.ScheduledJob, trigger, actor string) (repository.ScheduledJobRun, error) {
+	databases, err := j.store.ListDatabasesBeingReplaced(ctx)
+	if err != nil {
+		return repository.ScheduledJobRun{}, err
+	}
+	if len(databases) > 0 {
+		apps, err := appsThatUseInstances(ctx, j.store, j.sealer, databases)
+		if err != nil {
+			return repository.ScheduledJobRun{}, err
+		}
+		if slices.ContainsFunc(apps, func(app repository.DatabaseUser) bool {
+			return app.ServiceID == job.ServiceID && app.EnvironmentID == job.EnvironmentID
+		}) {
+			return repository.ScheduledJobRun{}, repository.ErrScheduledJobRestore
+		}
+	}
+	return j.store.QueueScheduledJobRun(ctx, job, trigger, actor)
+}
+
 func (j *ScheduledJobs) queueDue(ctx context.Context, now time.Time) {
 	due, err := j.store.ListDueScheduledJobs(ctx, now)
 	if err != nil {
@@ -193,10 +215,10 @@ func (j *ScheduledJobs) queueDue(ctx context.Context, now time.Time) {
 		}
 		// An app that the operator stopped runs nothing.
 		if app.ActiveDeploymentID != "" && app.DesiredState != "stopped" {
-			_, err = j.store.QueueScheduledJobRun(ctx, job, "scheduled", "scheduler")
+			_, err = j.Queue(ctx, job, "scheduled", "scheduler")
 		}
 		if errors.Is(err, repository.ErrScheduledJobRestore) {
-			// Its turn comes when the files are back.
+			// Its turn comes when the restore is done.
 			continue
 		}
 		// A job that still runs misses this time.

@@ -111,7 +111,7 @@ func (s *server) handleScheduledJobs(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"runs": runs})
 	case r.Method == http.MethodPost && action == "runs":
-		run, err := s.store.QueueScheduledJobRun(r.Context(), job, "manual", "operator")
+		run, err := s.scheduledJobs.Queue(r.Context(), job, "manual", "operator")
 		if err != nil {
 			s.writeScheduledJobError(w, r, err)
 			return
