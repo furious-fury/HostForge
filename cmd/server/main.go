@@ -810,7 +810,7 @@ func (rw *responseWriterStatus) Flush() {
 
 func (s *server) withRequestContext(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rid := strings.TrimSpace(r.Header.Get("X-Request-ID"))
+		rid := cutText(strings.TrimSpace(r.Header.Get("X-Request-ID")), maxRequestIDLength)
 		if rid == "" {
 			rid = newRequestID()
 		}
@@ -821,21 +821,46 @@ func (s *server) withRequestContext(next http.HandlerFunc) http.HandlerFunc {
 		rw := &responseWriterStatus{ResponseWriter: w, status: http.StatusOK}
 		next(rw, r)
 		dur := time.Since(start).Milliseconds()
-		applicationID, serviceID, environmentID := s.requestResourceScope(r.Context(), r.URL.Path)
-		s.log.Info("http_request", "request_id", rid, "method", r.Method, "path", r.URL.Path, "status", rw.status, "duration_ms", dur)
-		if r.Method == http.MethodGet && r.URL.Path == s.cfg.WebhookBasePath {
-			// The health check of HostForge. Its expected answer is an error.
+		method, path := cutText(r.Method, maxRequestIDLength), cutText(r.URL.Path, maxRequestPathLength)
+		s.log.Info("http_request", "request_id", rid, "method", method, "path", path, "status", rw.status, "duration_ms", dur)
+		if !s.keepsRequest(r, rw.status) {
 			return
 		}
 		if rw.status >= http.StatusInternalServerError && errors.Is(r.Context().Err(), context.Canceled) {
 			// The browser left before the answer, which stops the work. Nothing failed.
 			return
 		}
+		applicationID, serviceID, environmentID := s.requestResourceScope(r.Context(), r.URL.Path)
 		obs.RecordHTTPRequest(r.Context(), s.log, models.HTTPRequestRecord{
 			RequestID: rid, ApplicationID: applicationID, ServiceID: serviceID, EnvironmentID: environmentID,
-			Method: r.Method, Path: r.URL.Path, Status: rw.status, DurationMS: dur, StartedAt: start.UTC(),
+			Method: method, Path: path, Status: rw.status, DurationMS: dur, StartedAt: start.UTC(),
 		})
 	}
+}
+
+// The caller chooses these texts, so they have a limit.
+const (
+	maxRequestIDLength   = 64
+	maxRequestPathLength = 512
+)
+
+func cutText(value string, limit int) string {
+	if len(value) > limit {
+		value = value[:limit]
+	}
+	return strings.ToValidUTF8(value, "")
+}
+
+// keepsRequest says whether a request belongs in the list of requests. Anybody
+// can call the open addresses, and that must not push out the requests of the
+// owner. The server log has every request.
+func (s *server) keepsRequest(r *http.Request, status int) bool {
+	path := r.URL.Path
+	if path == s.cfg.WebhookBasePath || path == "/api/version" || !strings.HasPrefix(path, "/api/") {
+		// A webhook or a sign-in that was accepted, or that failed in HostForge.
+		return r.Method == http.MethodPost && (status < http.StatusBadRequest || status >= http.StatusInternalServerError)
+	}
+	return status != http.StatusUnauthorized
 }
 
 func (s *server) requestResourceScope(ctx context.Context, path string) (applicationID, serviceID, environmentID string) {

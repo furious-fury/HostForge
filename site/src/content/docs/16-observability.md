@@ -37,7 +37,7 @@ The list below shows each request. Each one has an ID, which finds the matching 
 sudo journalctl -u hostforge-server | grep <the ID>
 ```
 
-HostForge keeps the last 5,000 requests in the list. The charts go back 30 days.
+Requests from strangers, such as a wrong password or a webhook with a wrong signature, are only in that log. HostForge keeps the last 5,000 requests in the list. The charts go back 30 days.
 
 ## One app or database
 
