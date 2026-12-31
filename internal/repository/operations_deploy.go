@@ -95,12 +95,9 @@ func projectDeployClaimTx(ctx context.Context, tx *sql.Tx, deploymentID, now str
 // projectDeployDeferTx returns a deployment to QUEUED when its operation is
 // deferred.
 //
-// Nothing takes this path today — ExecuteDeploy's handler has no
-// ReadinessChecker, so a deploy is never deferred. Implemented anyway:
-// leaving a hole in the mapping is how the next person who adds one
-// reintroduces a hang, and BUILDING→QUEUED is already a status the UI
-// treats identically to QUEUED (every gate in deployment-screens.tsx checks
-// both together).
+// A deploy waits like this while a restore replaces a database of its app, and
+// is claimed again every few seconds. It has not started, so the event of the
+// claim goes too: the timeline shows one start, when the deploy really starts.
 func projectDeployDeferTx(ctx context.Context, tx *sql.Tx, deploymentID, now string) error {
 	result, err := tx.ExecContext(ctx,
 		`UPDATE deployments SET status=?,updated_at=? WHERE id=? AND status=?`,
@@ -111,7 +108,11 @@ func projectDeployDeferTx(ctx context.Context, tx *sql.Tx, deploymentID, now str
 	if count, _ := result.RowsAffected(); count == 0 {
 		return nil
 	}
-	return recordDeploymentStatusEventTx(ctx, tx, deploymentID, models.DeploymentQueued, "", now)
+	if _, err := tx.ExecContext(ctx, `DELETE FROM platform_events WHERE deployment_id=? AND event_type='deployment' AND status=?`,
+		deploymentID, models.DeploymentBuilding); err != nil {
+		return fmt.Errorf("remove the event of a deferred deploy: %w", err)
+	}
+	return nil
 }
 
 // projectDeployCompleteTx records a terminal transition, translating from

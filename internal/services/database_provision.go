@@ -656,6 +656,19 @@ func CheckDatabaseCanBeReplaced(ctx context.Context, store *repository.Store, se
 	return requireNoScheduledJob(ctx, store, apps)
 }
 
+// restoreReplacesDatabaseOf reports whether a restore replaces the data of a
+// database that the app uses, also when the restore still waits.
+func restoreReplacesDatabaseOf(ctx context.Context, store *repository.Store, sealer *envcrypt.Sealer, serviceID, environmentID string) (bool, error) {
+	databases, err := store.ListDatabasesBeingReplaced(ctx)
+	if err != nil || len(databases) == 0 {
+		return false, err
+	}
+	apps, err := appsThatUseInstances(ctx, store, sealer, databases)
+	return slices.ContainsFunc(apps, func(app repository.DatabaseUser) bool {
+		return app.ServiceID == serviceID && app.EnvironmentID == environmentID
+	}), err
+}
+
 func requireNoScheduledJob(ctx context.Context, store *repository.Store, apps []repository.DatabaseUser) error {
 	for _, app := range apps {
 		runs, err := store.AppRunsScheduledJob(ctx, app.ServiceID, app.EnvironmentID)

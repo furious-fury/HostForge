@@ -177,8 +177,23 @@ func (h *databaseOperationHandler) restoreReadiness(ctx context.Context, operati
 	}
 	switch safety.Status {
 	case "success", "failed", "cancelled":
-		return 0, nil
 	default:
 		return databaseRestoreRetryAfter, nil
 	}
+	// A deploy that already runs goes first, and later ones wait for this
+	// restore. So the two never wait for each other.
+	apps, err := appsThatUseInstances(ctx, h.store, h.sealer, []repository.DatabaseInstance{instance})
+	if err != nil {
+		return 0, fmt.Errorf("list the apps that use the database: %w", err)
+	}
+	for _, app := range apps {
+		deploying, err := h.store.ServiceIsDeploying(ctx, app.ServiceID, app.EnvironmentID)
+		if err != nil {
+			return 0, err
+		}
+		if deploying {
+			return databaseRestoreRetryAfter, nil
+		}
+	}
+	return 0, nil
 }

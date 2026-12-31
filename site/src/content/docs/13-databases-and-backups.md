@@ -53,7 +53,7 @@ The schedule says for how many days a backup stays. **The last backup that worke
 
 A backup can become a new database, or replace the data of the current one.
 
-**Replace data** first backs up the data that you have now. Then it stops every app that uses the database, in every project, and starts them again at the end. HostForge finds an app by the host of the database in its variables. An app that you stopped yourself stays off. When a scheduled job of such an app runs, wait until it ends or stop it first. New runs wait for the restore.
+**Replace data** first backs up the data that you have now. Then it stops every app that uses the database, in every project, and starts them again at the end. HostForge finds an app by the host of the database in its variables. An app that you stopped yourself stays off. When a scheduled job of such an app runs, wait until it ends or stop it first. New runs wait for the restore. A deploy of such an app waits too, and shows as **Waiting** until the restore is over.
 
 ### Backups of the files of an app
 

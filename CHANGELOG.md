@@ -118,6 +118,8 @@ changes, since the API has not yet reached 1.0 stability.
 - **Scheduled jobs wait while the data of their database is replaced.** A job
   could write to the database in the middle of the restore. When a job already
   runs, the restore does not start, and the page tells you to wait or stop it.
+- **A deploy waits while the data of its database is replaced.** The new version
+  could start in the middle of the restore and write to the database.
 
 ### Security
 
