@@ -61,6 +61,11 @@ changes, since the API has not yet reached 1.0 stability.
 - The website has the look of the dashboard: a new landing page and docs that match.
   On a phone, the docs have a menu now, so every page is within reach.
 
+### Security
+
+- The dashboard uses `react-router` 7.18.8, which fixes known security problems.
+  Most of them are in server features that HostForge does not use.
+
 ## [0.10.0] - 2026-12-30
 
 A new dashboard from the first screen to the last, a guided setup, and a sign-in
