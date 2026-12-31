@@ -33,9 +33,6 @@ export HOSTFORGE_ENV_ENCRYPTION_KEY="${HOSTFORGE_ENV_ENCRYPTION_KEY:-MDEyMzQ1Njc
 export HOSTFORGE_LISTEN="127.0.0.1:8080"
 export HOSTFORGE_DATA_DIR="${LOCAL_DATA_DIR}"
 export HOSTFORGE_RAILPACK_ENABLED="true"
-export HOSTFORGE_RAILPACK_BIN="${HOSTFORGE_LOCAL_RAILPACK_BIN:-railpack}"
-export HOSTFORGE_RAILPACK_VERSION="${HOSTFORGE_LOCAL_RAILPACK_VERSION:-v0.23.0}"
-export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${HOSTFORGE_LOCAL_RAILPACK_FRONTEND_IMAGE:-ghcr.io/railwayapp/railpack-frontend@sha256:ba4c430961d9ee3215c64807727a4b11e2198daac31250e9db9eaf9cee4624d6}"
 # The buildctl that bootstrap-ubuntu.sh installs runs in a container that sees
 # only /var/lib/hostforge. This one sees the local data instead.
 BUILDKIT_IMAGE="$(sed -n 's/^BUILDKIT_IMAGE="\(.*\)"\r\{0,1\}$/\1/p' "${ROOT_DIR}/scripts/bootstrap-ubuntu.sh")"
@@ -84,7 +81,7 @@ else
   echo "Caddy is off: it is not running or not set up (see docs/development.md)"
 fi
 
-for tool in "${HOSTFORGE_RAILPACK_BIN}" "${HOSTFORGE_BUILDKIT_BIN}" docker; do
+for tool in "${HOSTFORGE_BUILDKIT_BIN}" docker; do
   if ! command -v "${tool}" >/dev/null 2>&1; then
     echo "error: required local deployment tool '${tool}' is not installed in WSL." >&2
     exit 1
@@ -94,7 +91,7 @@ done
 cd "${ROOT_DIR}"
 echo "starting HostForge backend on ${HOSTFORGE_LISTEN}"
 echo "using local data dir: ${HOSTFORGE_DATA_DIR}"
-echo "using Railpack ${HOSTFORGE_RAILPACK_VERSION} with BuildKit at ${HOSTFORGE_BUILDKIT_ADDRESS}"
+echo "using BuildKit at ${HOSTFORGE_BUILDKIT_ADDRESS}"
 echo "login username: admin"
 echo "login password: ${HOSTFORGE_API_TOKEN}"
 go run ./cmd/server

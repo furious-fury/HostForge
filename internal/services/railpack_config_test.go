@@ -12,9 +12,6 @@ import (
 func validRailpackConfig() *config.Config {
 	return &config.Config{
 		RailpackEnabled:          true,
-		RailpackBin:              "railpack",
-		RailpackVersion:          "v0.23.0",
-		RailpackFrontendImage:    "ghcr.io/railwayapp/railpack-frontend@sha256:abcdef",
 		BuildKitBin:              "buildctl",
 		BuildKitAddress:          "unix:///run/buildkit/buildkitd.sock",
 		RailpackArtifactsDir:     "/var/lib/hostforge/railpack",
@@ -29,22 +26,12 @@ func TestValidateRailpackConfig_DisabledIsRejected(t *testing.T) {
 	}
 }
 
-func TestValidateRailpackConfig_RequiresPinnedFrontend(t *testing.T) {
-	t.Parallel()
-	cfg := validRailpackConfig()
-	cfg.RailpackFrontendImage = "ghcr.io/railwayapp/railpack-frontend:latest"
-	err := ValidateRailpackConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "digest-pinned") {
-		t.Fatalf("got %v", err)
-	}
-}
-
 func TestValidateRailpackConfig_RequiresCompleteEnabledConfiguration(t *testing.T) {
 	t.Parallel()
 	cfg := validRailpackConfig()
-	cfg.RailpackVersion = ""
+	cfg.BuildKitAddress = ""
 	err := ValidateRailpackConfig(cfg)
-	if err == nil || !strings.Contains(err.Error(), "helper binary and version") {
+	if err == nil || !strings.Contains(err.Error(), "BuildKit binary and address") {
 		t.Fatalf("got %v", err)
 	}
 }

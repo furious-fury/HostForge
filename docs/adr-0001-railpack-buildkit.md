@@ -3,6 +3,11 @@
 **Status:** Accepted for implementation  
 **Date:** 2026-07-11
 
+> **Changed after 0.10.0:** `railpack prepare` no longer runs on the host. It runs
+> in a container without rights, made from the same pinned image as the BuildKit
+> frontend. The pin is in `internal/railpack/prepare.go`, not in the
+> configuration, so the two cannot differ (see `internal/docker/build_plan.go`).
+
 ## Context
 
 HostForge is replacing Nixpacks with Railpack while keeping Docker as the local

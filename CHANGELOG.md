@@ -77,6 +77,16 @@ changes, since the API has not yet reached 1.0 stability.
   date and time of the start.
 - The website has the look of the dashboard: a new landing page and docs that match.
   On a phone, the docs have a menu now, so every page is within reach.
+- **Railpack goes from 0.23.0 to 0.46.2, and with it some default versions.** An
+  app that does not name its Node.js version moves from 22 to the current
+  long-term version (26 today) on its next deploy. Go moves from 1.25 to 1.26 and
+  Rust from 1.89 to 1.98. To stay on a version, name it in the repository, such as
+  `"engines": { "node": "22" }` in `package.json`.
+- Railpack comes with HostForge now. It no longer uses the one on the server, and
+  `HOSTFORGE_RAILPACK_BIN`, `HOSTFORGE_RAILPACK_VERSION` and
+  `HOSTFORGE_RAILPACK_FRONTEND_IMAGE` do nothing. You can delete these lines from
+  `/etc/hostforge/hostforge.env`. The first deploy after the update takes a little
+  longer.
 
 ### Fixed
 
@@ -86,6 +96,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Security
 
+- **HostForge works out how to build an app in a closed container.** The container
+  has no rights, no secrets and no access to Docker or to the files of the server.
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.
   Most of them are in server features that HostForge does not use.
 

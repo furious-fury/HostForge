@@ -236,12 +236,8 @@ func validateBuildInput(request builder.Request, preparation Preparation, expect
 		return fmt.Errorf("prepared railpack version %s does not match BuildKit frontend version %s", preparation.Version, expectedVersion)
 	}
 	for _, path := range []string{preparation.PlanPath, preparation.InfoPath} {
-		info, err := os.Stat(path)
-		if err != nil {
-			return fmt.Errorf("stat prepared railpack artifact: %w", err)
-		}
-		if !info.Mode().IsRegular() || info.Size() == 0 {
-			return errors.New("prepared railpack artifact is invalid")
+		if err := checkArtifact(path); err != nil {
+			return err
 		}
 	}
 	return nil

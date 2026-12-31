@@ -25,6 +25,9 @@ set -euo pipefail
 REPOSITORY="https://github.com/furious-fury/HostForge.git"
 GITHUB_REPO="furious-fury/HostForge"
 INSTALL_DIR="/opt/hostforge"
+# Only HostForge up to 0.9.8 uses the Railpack that this script installs. Newer
+# releases bring their own. This script comes from main but installs the latest
+# release, so remove Railpack and mise from it only after 0.10.0 is out.
 RAILPACK_VERSION="v0.23.0"
 BUILDKIT_IMAGE="moby/buildkit@sha256:0168606be2315b7c807a03b3d8aa79beefdb31c98740cebdffdfeebf31190c9f"
 RAILPACK_FRONTEND="ghcr.io/railwayapp/railpack-frontend@sha256:ba4c430961d9ee3215c64807727a4b11e2198daac31250e9db9eaf9cee4624d6"

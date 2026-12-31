@@ -19,7 +19,7 @@ HostForge is one program with a web page, and it uses four other tools on the sa
 ## From a push to a live app
 
 1. GitHub tells HostForge about the push.
-2. HostForge gets the code. Railpack works out how to build it, and BuildKit builds the image.
+2. HostForge gets the code. Railpack works out how to build it, in a closed container without access to the server. BuildKit builds the image.
 3. Docker starts the new version beside the one that runs now.
 4. When the new version is healthy, Caddy sends visitors to it.
 

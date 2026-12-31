@@ -8,23 +8,16 @@ import (
 	"testing"
 
 	"github.com/furious-fury/HostForge/internal/builder"
+	"github.com/furious-fury/HostForge/internal/docker"
 )
 
 func TestAdapter_BuildsWithPrepareAndBuildKitThenCleansArtifacts(t *testing.T) {
 	t.Parallel()
 	worktree := t.TempDir()
 	artifactsRoot := t.TempDir()
-	plannerRunner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if len(args) == 1 && args[0] == "--version" {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		if err := os.WriteFile(args[3], []byte(`{"steps":{}}`), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(args[5], []byte(`{"detectedProviders":["go"]}`), 0o600)
-	}}
-	planner := newTestPlanner(t, plannerRunner)
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		return writePlan(job, `{"steps":{}}`, `{"detectedProviders":["go"]}`)
+	})
 	buildRunner := &fakeRunner{run: func(_ string, _ []string, _ string, stdout, _ io.Writer) error {
 		_, _ = io.WriteString(stdout, "docker image tar")
 		return nil
@@ -63,11 +56,7 @@ func TestAdapter_BuildsWithPrepareAndBuildKitThenCleansArtifacts(t *testing.T) {
 
 func TestNewAdapter_RequiresAllComponents(t *testing.T) {
 	t.Parallel()
-	planner, err := NewPlanner("railpack-test", DefaultVersion)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := NewAdapter(AdapterConfig{Planner: planner, ArtifactsRoot: filepath.Join(t.TempDir(), "artifacts")}); err == nil {
+	if _, err := NewAdapter(AdapterConfig{Planner: NewPlanner(nil), ArtifactsRoot: filepath.Join(t.TempDir(), "artifacts")}); err == nil {
 		t.Fatal("expected missing executor error")
 	}
 }

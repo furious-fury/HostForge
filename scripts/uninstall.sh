@@ -126,7 +126,7 @@ else
   docker ps -q --filter "${managed}" | xargs -r docker stop --time 60 >/dev/null
   docker ps -aq --filter "${managed}" | xargs -r docker rm -fv >/dev/null
   docker network ls -q --filter "${managed}" | xargs -r docker network rm >/dev/null
-  docker image ls --filter 'reference=hostforge/*' --format '{{.Repository}}:{{.Tag}}' | xargs -r docker image rm >/dev/null
+  docker image ls --filter 'reference=hostforge/*' --filter 'reference=hostforge-railpack' --format '{{.Repository}}:{{.Tag}}' | xargs -r docker image rm >/dev/null
   kept_volumes="$(docker volume ls -q --filter "${managed}")"
 fi
 

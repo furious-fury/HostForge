@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/furious-fury/HostForge/internal/builder"
+	"github.com/furious-fury/HostForge/internal/docker"
 )
 
 type runCall struct {
@@ -29,33 +30,30 @@ func (f *fakeRunner) Run(_ context.Context, name string, args []string, dir stri
 	return f.run(name, args, dir, stdout, stderr)
 }
 
-func newTestPlanner(t *testing.T, runner *fakeRunner) *Planner {
-	t.Helper()
-	planner, err := NewPlanner("railpack-test", DefaultVersion)
-	if err != nil {
-		t.Fatal(err)
+// newTestPlanner calls run in place of the container.
+func newTestPlanner(run func(docker.BuildPlanJob) error) *Planner {
+	return &Planner{run: func(_ context.Context, job docker.BuildPlanJob) error { return run(job) }}
+}
+
+// writePlan writes the two files of a good run.
+func writePlan(job docker.BuildPlanJob, plan, info string) error {
+	if err := os.WriteFile(filepath.Join(job.OutDir, "railpack-plan.json"), []byte(plan), 0o600); err != nil {
+		return err
 	}
-	planner.runner = runner
-	return planner
+	return os.WriteFile(filepath.Join(job.OutDir, "railpack-info.json"), []byte(info), 0o600)
 }
 
 func TestPrepare_WritesPlanAndInfoOutsideWorktree(t *testing.T) {
 	t.Parallel()
 	worktree := t.TempDir()
 	artifacts := t.TempDir()
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		planPath, infoPath := args[3], args[5]
-		if err := os.WriteFile(planPath, []byte(`{"steps":{}}`), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(infoPath, []byte(`{"detectedProviders":["node"]}`), 0o600)
-	}}
+	var got docker.BuildPlanJob
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		got = job
+		return writePlan(job, `{"steps":{}}`, `{"detectedProviders":["node"]}`)
+	})
 
-	preparation, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil, nil)
+	preparation, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,8 +63,12 @@ func TestPrepare_WritesPlanAndInfoOutsideWorktree(t *testing.T) {
 	if preparation.StackKind != "node" || preparation.StackLabel != "Node.js" {
 		t.Fatalf("unexpected stack metadata: %+v", preparation)
 	}
-	if len(runner.calls) != 2 || !reflect.DeepEqual(runner.calls[1].args[:2], []string{"prepare", worktree}) {
-		t.Fatalf("unexpected calls: %+v", runner.calls)
+	want := docker.BuildPlanJob{Image: DefaultImage, SourceDir: worktree, OutDir: artifacts, Args: []string{
+		"prepare", "/app", "--plan-out", "/out/railpack-plan.json", "--info-out", "/out/railpack-info.json",
+	}}
+	got.Output = nil
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got job %+v, want %+v", got, want)
 	}
 }
 
@@ -102,31 +104,13 @@ func TestStackFromInfoPathAndWorktree_RefinesViteProject(t *testing.T) {
 	}
 }
 
-func TestPrepare_RejectsVersionMismatchBeforePrepare(t *testing.T) {
-	t.Parallel()
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.22.0\n")
-		}
-		return nil
-	}}
-	_, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: t.TempDir(), ArtifactsDir: t.TempDir()}, nil, nil)
-	if err == nil || len(runner.calls) != 1 {
-		t.Fatalf("got err=%v calls=%+v", err, runner.calls)
-	}
-}
-
 func TestPrepare_ClassifiesUnsupportedSource(t *testing.T) {
 	t.Parallel()
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, stderr io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		_, _ = io.WriteString(stderr, "No providers found for this repository\n")
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		_, _ = io.WriteString(job.Output, "No providers found for this repository\n")
 		return errors.New("exit status 1")
-	}}
-	_, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: t.TempDir(), ArtifactsDir: t.TempDir()}, nil, nil)
+	})
+	_, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: t.TempDir(), ArtifactsDir: t.TempDir()}, nil)
 	if !errors.Is(err, builder.ErrUnsupported) {
 		t.Fatalf("got %v, want unsupported", err)
 	}
@@ -135,11 +119,11 @@ func TestPrepare_ClassifiesUnsupportedSource(t *testing.T) {
 func TestPrepare_RejectsArtifactsInsideWorktree(t *testing.T) {
 	t.Parallel()
 	worktree := t.TempDir()
-	runner := &fakeRunner{run: func(_ string, _ []string, _ string, _, _ io.Writer) error {
-		t.Fatal("runner must not be called")
+	planner := newTestPlanner(func(docker.BuildPlanJob) error {
+		t.Fatal("the container must not start")
 		return nil
-	}}
-	_, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: filepath.Join(worktree, ".hostforge")}, nil, nil)
+	})
+	_, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: filepath.Join(worktree, ".hostforge")}, nil)
 	if err == nil {
 		t.Fatal("expected an error")
 	}
@@ -149,27 +133,21 @@ func TestPrepare_PassesServiceCommandOverrides(t *testing.T) {
 	t.Parallel()
 	worktree := t.TempDir()
 	artifacts := t.TempDir()
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		if err := os.WriteFile(args[3], []byte(`{"steps":{}}`), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(args[5], []byte(`{"detectedProviders":["node"]}`), 0o600)
-	}}
-	_, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{
+	var args []string
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		args = job.Args
+		return writePlan(job, `{"steps":{}}`, `{"detectedProviders":["node"]}`)
+	})
+	_, err := planner.Prepare(context.Background(), PrepareRequest{
 		Worktree: worktree, ArtifactsDir: artifacts, Runtime: "bun",
 		InstallCmd: "bun install --frozen-lockfile", BuildCmd: "bun run build", StartCmd: "bun run start",
-	}, nil, nil)
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := runner.calls[1].args
 	wantTail := []string{"--env", "RAILPACK_INSTALL_CMD=bun install --frozen-lockfile", "--build-cmd", "bun run build", "--start-cmd", "bun run start", "--env", "RAILPACK_PACKAGES=bun"}
-	if !reflect.DeepEqual(got[len(got)-len(wantTail):], wantTail) {
-		t.Fatalf("override args=%q want suffix=%q", got, wantTail)
+	if !reflect.DeepEqual(args[len(args)-len(wantTail):], wantTail) {
+		t.Fatalf("override args=%q want suffix=%q", args, wantTail)
 	}
 }
 
@@ -177,26 +155,18 @@ func TestPrepare_UsesRedactedEnvironmentPlaceholders(t *testing.T) {
 	t.Parallel()
 	worktree := t.TempDir()
 	artifacts := t.TempDir()
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		if strings.Contains(strings.Join(args, " "), "actual-secret") {
-			t.Fatal("secret value reached planner arguments")
-		}
-		if err := os.WriteFile(args[3], []byte(`{"steps":{}}`), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(args[5], []byte(`{"detectedProviders":["node"]}`), 0o600)
-	}}
-	_, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{
+	var args []string
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		args = job.Args
+		return writePlan(job, `{"steps":{}}`, `{"detectedProviders":["node"]}`)
+	})
+	_, err := planner.Prepare(context.Background(), PrepareRequest{
 		Worktree: worktree, ArtifactsDir: artifacts, EnvironmentKeys: []string{"DATABASE_URL", "TOKEN"},
-	}, nil, nil)
+	}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	joined := strings.Join(runner.calls[1].args, " ")
+	joined := strings.Join(args, " ")
 	for _, expected := range []string{"DATABASE_URL=__HOSTFORGE_BUILD_SECRET__", "TOKEN=__HOSTFORGE_BUILD_SECRET__"} {
 		if !strings.Contains(joined, expected) {
 			t.Fatalf("missing %s in %s", expected, joined)
@@ -213,19 +183,11 @@ func TestPrepare_CapturesPlanAndInfoJSON(t *testing.T) {
 	artifacts := t.TempDir()
 	const planBody = `{"steps":{},"deploy":{"startCommand":"npm start"}}`
 	const infoBody = `{"detectedProviders":["node"],"resolvedPackages":{"node":{"resolvedVersion":"20.11.0"}}}`
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		planPath, infoPath := args[3], args[5]
-		if err := os.WriteFile(planPath, []byte(planBody), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(infoPath, []byte(infoBody), 0o600)
-	}}
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		return writePlan(job, planBody, infoBody)
+	})
 
-	preparation, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil, nil)
+	preparation, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -252,19 +214,11 @@ func TestPrepare_OmitsOversizePlanJSON(t *testing.T) {
 	artifacts := t.TempDir()
 	oversizePlan := strings.Repeat("a", maxProvenanceJSONBytes+1)
 	const infoBody = `{"detectedProviders":["go"]}`
-	runner := &fakeRunner{run: func(_ string, args []string, _ string, stdout, _ io.Writer) error {
-		if reflect.DeepEqual(args, []string{"--version"}) {
-			_, _ = io.WriteString(stdout, "railpack 0.23.0\n")
-			return nil
-		}
-		planPath, infoPath := args[3], args[5]
-		if err := os.WriteFile(planPath, []byte(oversizePlan), 0o600); err != nil {
-			return err
-		}
-		return os.WriteFile(infoPath, []byte(infoBody), 0o600)
-	}}
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		return writePlan(job, oversizePlan, infoBody)
+	})
 
-	preparation, err := newTestPlanner(t, runner).Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil, nil)
+	preparation, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: worktree, ArtifactsDir: artifacts}, nil)
 	if err != nil {
 		t.Fatalf("oversize provenance must not fail the build: %v", err)
 	}
@@ -276,5 +230,47 @@ func TestPrepare_OmitsOversizePlanJSON(t *testing.T) {
 	}
 	if preparation.StackKind != "go" {
 		t.Errorf("StackKind = %q, want go — oversize plan must not degrade stack detection", preparation.StackKind)
+	}
+}
+
+// Code of the repository can write to the artifacts directory. A link there
+// must not lead HostForge to a file of the server.
+func TestPrepare_RefusesALinkAsThePlan(t *testing.T) {
+	t.Parallel()
+	private := filepath.Join(t.TempDir(), "hostforge.env")
+	if err := os.WriteFile(private, []byte(`{"key":"private"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"railpack-plan.json", "railpack-info.json"} {
+		planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+			if err := writePlan(job, "{}", "{}"); err != nil {
+				return err
+			}
+			path := filepath.Join(job.OutDir, name)
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			if err := os.Symlink(private, path); err != nil {
+				t.Skipf("no links on this system: %v", err)
+			}
+			return nil
+		})
+		preparation, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: t.TempDir(), ArtifactsDir: t.TempDir()}, nil)
+		if err == nil {
+			t.Errorf("%s: a link was read: %+v", name, preparation)
+		}
+	}
+}
+
+func TestPrepare_RefusesAHugePlan(t *testing.T) {
+	t.Parallel()
+	planner := newTestPlanner(func(job docker.BuildPlanJob) error {
+		if err := writePlan(job, "{}", "{}"); err != nil {
+			return err
+		}
+		return os.Truncate(filepath.Join(job.OutDir, "railpack-plan.json"), maxArtifactBytes+1)
+	})
+	if _, err := planner.Prepare(context.Background(), PrepareRequest{Worktree: t.TempDir(), ArtifactsDir: t.TempDir()}, nil); err == nil {
+		t.Fatal("a huge plan was read")
 	}
 }
