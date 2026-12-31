@@ -85,7 +85,11 @@ func TestTheFirstLiveAppEndsTheSetup(t *testing.T) {
 	store := newTestStore(t)
 	ctx := context.Background()
 	service, domain := seedSslipService(t, store, "Shop")
-	if err := store.ActivateServiceDeployment(ctx, service.ID, domain.EnvironmentID, "deployment-1"); err != nil {
+	deployment, err := store.CreateServiceDeployment(ctx, CreateServiceDeploymentInput{ServiceID: service.ID, EnvironmentID: domain.EnvironmentID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.ActivateServiceDeployment(ctx, service.ID, domain.EnvironmentID, deployment.ID); err != nil {
 		t.Fatal(err)
 	}
 	state, err := store.GetOnboardingState(ctx)

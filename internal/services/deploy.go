@@ -515,7 +515,7 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	}
 
 	// This is the last point a cancel can still stop the deploy: once
-	// deployments flips to SUCCESS, cutover begins and there are no more
+	// ActivateServiceDeployment is done, cutover begins and there are no more
 	// boundaries. Without this check a cancel arriving after the health
 	// check but before this write was silently overwritten by SUCCESS —
 	// CancelDeployment's guard only matches a non-terminal row, so cancel
@@ -527,13 +527,6 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 	// Caddy resolves each domain to the latest SUCCESS deployment. Promote the
 	// healthy candidate before rendering routes so the generated upstream is the
 	// new container, not the one this deploy replaces.
-	if err := store.UpdateDeploymentStatus(ctx, job.Deployment.ID, models.DeploymentSuccess, ""); err != nil {
-		e := ErrCode("deployment_state_update_failed", fmt.Errorf("mark deployment success: %w", err))
-		markFailed(e)
-		cleanupCandidate("deployment success state failure")
-		return DeployResult{}, e
-	}
-
 	if err := store.ActivateServiceDeployment(ctx, job.Target.Service.ID, job.Target.Environment.ID, job.Deployment.ID); err != nil {
 		e := ErrCode("active_deployment_update_failed", err)
 		markFailed(e)

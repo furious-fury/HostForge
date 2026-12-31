@@ -34,14 +34,21 @@ type AttachContainerInput struct {
 }
 
 func (s *Store) UpdateDeploymentStatus(ctx context.Context, deploymentID, status, errorMessage string) error {
-	deploymentID = strings.TrimSpace(deploymentID)
-	errorMessage = strings.TrimSpace(errorMessage)
-	now := time.Now().UTC().Format(time.RFC3339)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := updateDeploymentStatusTx(ctx, tx, deploymentID, status, errorMessage); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func updateDeploymentStatusTx(ctx context.Context, tx *sql.Tx, deploymentID, status, errorMessage string) error {
+	deploymentID = strings.TrimSpace(deploymentID)
+	errorMessage = strings.TrimSpace(errorMessage)
+	now := time.Now().UTC().Format(time.RFC3339)
 	// CANCELLED is final. An operator's cancellation is written synchronously
 	// by CancelDeployment while the deploy is still running, and the deploy
 	// only learns it was cancelled at its next step boundary -- so without
@@ -61,10 +68,7 @@ func (s *Store) UpdateDeploymentStatus(ctx context.Context, deploymentID, status
 	if count == 0 {
 		return sql.ErrNoRows
 	}
-	if err := recordDeploymentStatusEventTx(ctx, tx, deploymentID, status, errorMessage, now); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return recordDeploymentStatusEventTx(ctx, tx, deploymentID, status, errorMessage, now)
 }
 
 func (s *Store) UpdateDeploymentCommit(ctx context.Context, deploymentID, commitHash, commitMessage string) error {
