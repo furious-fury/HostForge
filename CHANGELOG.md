@@ -100,6 +100,12 @@ changes, since the API has not yet reached 1.0 stability.
   has no rights, no secrets and no access to Docker or to the files of the server.
 - **The root folder of an app must be in its repository, also when it is a link.**
   Otherwise the deploy stops before the build, and the old version stays.
+- **Only the dashboard itself can use your sign-in.** HostForge refuses changes and
+  live logs that another site asks for in your browser, also an app on the same
+  domain. No other site can show the dashboard in a frame, and the browser runs
+  only scripts of HostForge. On your own domain, it always uses HTTPS. API clients
+  and GitHub work as before. If you put your own proxy in front of HostForge, it
+  must pass on the `Host` header.
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.
   Most of them are in server features that HostForge does not use.
 

@@ -23,7 +23,7 @@ func newDeploymentLogTestEndpoint(t *testing.T) (*server, *httptest.Server) {
 	s.cfg.SessionSecret = "test-session-secret-long-enough"
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/deployments/", s.withRequestContext(s.requireManagementAuth(s.handleDeploymentRoutes)))
-	httpServer := httptest.NewServer(mux)
+	httpServer := httptest.NewServer(s.protectBrowser(mux))
 	t.Cleanup(httpServer.Close)
 	return s, httpServer
 }

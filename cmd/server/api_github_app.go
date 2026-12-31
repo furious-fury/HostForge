@@ -480,11 +480,15 @@ func (s *server) syncInstallationsFromAPI(ctx context.Context) (int, error) {
 	return len(items), nil
 }
 
+func requestIsHTTPS(r *http.Request) bool {
+	return r.TLS != nil || strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
+}
+
 // inferBaseURL picks a reasonable base URL from the incoming request when the
 // UI does not supply one explicitly (e.g. for dev setups behind a reverse proxy).
 func inferBaseURL(r *http.Request) string {
 	scheme := "http"
-	if strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https") || r.TLS != nil {
+	if requestIsHTTPS(r) {
 		scheme = "https"
 	}
 	host := strings.TrimSpace(r.Host)

@@ -27,7 +27,9 @@ A copy of the database without that key does not restore your variables and pass
 
 ## Your own proxy in front of HostForge
 
-Forward **WebSocket upgrade** headers for `/api/deployments/*/logs/live`. Allow connections to stay quiet for a few minutes, because a build can print nothing for a while.
+Pass on the `Host` header as the browser sent it. HostForge refuses changes and live logs that seem to come from another site.
+
+Set `X-Forwarded-Proto` to `https`, and forward **WebSocket upgrade** headers for `/api/deployments/*/logs/live`. Allow connections to stay quiet for a few minutes, because a build can print nothing for a while.
 
 ## When an app does not answer
 

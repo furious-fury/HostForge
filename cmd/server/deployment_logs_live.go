@@ -148,7 +148,9 @@ func (s *server) handleDeploymentLogsLive(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	upgrader := websocket.Upgrader{CheckOrigin: s.checkWSOrigin}
+	// Without a CheckOrigin of our own, only the address of the dashboard itself
+	// may read the log in a browser.
+	upgrader := websocket.Upgrader{}
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		reqLog.Warn("deployment log ws upgrade failed", "deployment_id", deploymentID, "remote_ip", remoteIP, "err", err)

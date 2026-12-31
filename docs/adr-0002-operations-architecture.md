@@ -369,6 +369,8 @@ There are 26 `docker.NewClient` call sites outside tests, each constructing and 
 
 `CheckOrigin: func(_ *http.Request) bool { return true }` accepts upgrades from any origin. Restrict to the configured platform domain and loopback.
 
+> **Changed after 0.10.0:** only the address of the dashboard itself may connect. Apps have names under the platform domain, so that domain is not safe to trust (`cmd/server/browser_protection.go`).
+
 ### 8.4 Login rate limiting
 
 `/auth/session` trades the API token for a session cookie and has no rate limit, while the webhook endpoint does. Apply the existing `fixedWindowLimiter` to it.
