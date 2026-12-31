@@ -118,6 +118,8 @@ func (h *deployOperationHandler) Handle(ctx context.Context, op workers.Operatio
 // operations. If it commits between claim and dispatch, the operations row
 // is still 'queued'/'running' and would be claimed and run with no other
 // check in its way; this is what stops that.
+//
+// It also makes a deploy wait while a restore replaces a database of its app.
 func (h *deployOperationHandler) Ready(ctx context.Context, op workers.Operation) (time.Duration, error) {
 	deployment, err := h.store.GetServiceDeployment(ctx, op.ID)
 	if err != nil {
@@ -128,6 +130,15 @@ func (h *deployOperationHandler) Ready(ctx context.Context, op workers.Operation
 	}
 	switch deployment.Status {
 	case models.DeploymentQueued, models.DeploymentBuilding:
+		// The new version would write to the database in the middle of the
+		// restore.
+		restores, err := restoreReplacesDatabaseOf(ctx, h.store, h.sealer, deployment.ServiceID, deployment.EnvironmentID)
+		if err != nil {
+			return 0, fmt.Errorf("check for a restore of a database: %w", err)
+		}
+		if restores {
+			return databaseRestoreRetryAfter, nil
+		}
 		return 0, nil
 	default:
 		return 0, workers.ErrOperationObsolete

@@ -89,9 +89,7 @@ func TestClaimProjectsDeployToBuilding(t *testing.T) {
 	}
 }
 
-// --- defer: BUILDING -> QUEUED (unreachable in production for deploys, see
-// the comment on projectDeployDeferTx, but must not corrupt the row if it
-// ever fires) ---
+// --- defer: BUILDING -> QUEUED ---
 
 func TestDeferProjectsDeployBackToQueued(t *testing.T) {
 	t.Parallel()
@@ -107,6 +105,10 @@ func TestDeferProjectsDeployBackToQueued(t *testing.T) {
 	got := f.deploymentStatus(t)
 	if got.Status != models.DeploymentQueued {
 		t.Fatalf("status = %q, want QUEUED", got.Status)
+	}
+	// A deploy can wait for minutes, and must not fill the timeline.
+	if count := f.deploymentEventCount(t); count != 1 {
+		t.Fatalf("event count = %d, want only the first QUEUED", count)
 	}
 }
 

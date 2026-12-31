@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/furious-fury/HostForge/internal/config"
+	"github.com/furious-fury/HostForge/internal/crypto/envcrypt"
 	"github.com/furious-fury/HostForge/internal/dockertest"
 	"github.com/furious-fury/HostForge/internal/repository"
 	"github.com/furious-fury/HostForge/internal/workers"
@@ -135,10 +137,10 @@ func TestAppsThatUseDatabaseFindsItsAddressInAnyProject(t *testing.T) {
 	}
 }
 
-// A job can start between the request for a restore and the restore itself. The
-// restore then ends before it touches Docker, so its client is nil here.
-func TestRestoreDoesNotStartDuringAJob(t *testing.T) {
-	t.Parallel()
+// restoreOfUsedDatabase queues a restore into a running database, and an app
+// that has its address.
+func restoreOfUsedDatabase(t *testing.T) (*repository.Store, *envcrypt.Sealer, repository.DatabaseOperation, DeployTarget) {
+	t.Helper()
 	ctx := t.Context()
 	store, created := deletableDatabase(t)
 	sealer := newWorkerTestSealer(t)
@@ -165,16 +167,68 @@ func TestRestoreDoesNotStartDuringAJob(t *testing.T) {
 	must(err)
 	environments, err := store.ListApplicationEnvironments(ctx, project.ID)
 	must(err)
-	app, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: "api", RepoURL: "https://github.com/acme/api.git"})
+	app, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: "api", RepoURL: "https://github.com/acme/api.git", InternalPort: 3000, InitialEnvironmentID: environments[0].ID, InitialBranch: "main"})
 	must(err)
 	value, err := sealer.Seal([]byte("postgresql://user:secret@orders-production-ab12cd34:5432/app"))
 	must(err)
 	_, err = store.UpsertEnvironmentVariable(ctx, project.ID, environments[0].ID, app.ID, "DATABASE_URL", value, "last")
 	must(err)
-	job, err := store.SaveScheduledJob(ctx, repository.ScheduledJob{ServiceID: app.ID, EnvironmentID: environments[0].ID, Name: "a", Command: "a", Schedule: "0 3 * * *", Timezone: "UTC", TimeoutMinutes: 5, Enabled: true})
+	target, err := ResolveDeployTarget(ctx, store, app.ID, environments[0].ID)
 	must(err)
-	_, err = store.QueueScheduledJobRun(ctx, job, "manual", "operator")
-	must(err)
+	return store, sealer, restore, target
+}
+
+// A deploy that waits for the restore must not hold up the restore, and one
+// that already runs must not be overtaken.
+func TestDeploysAndRestoresOfTheirDatabaseTakeTurns(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, sealer, restore, app := restoreOfUsedDatabase(t)
+	job, err := PrepareServiceDeploy(ctx, &config.Config{DataDir: t.TempDir()}, store, app, "manual", "operator", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	deploys := &deployOperationHandler{log: discardLogger(), store: store, sealer: sealer}
+	restores := newTestHandler(t, store, "restore")
+	restores.sealer = sealer
+	waits := func(handler workers.ReadinessChecker, id string) bool {
+		t.Helper()
+		wait, err := handler.Ready(ctx, workers.Operation{ID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return wait > 0
+	}
+	if !waits(deploys, job.Deployment.ID) || waits(restores, restore.ID) {
+		t.Fatal("a queued deploy must wait, and its restore must not")
+	}
+	if err := store.UpdateDeploymentStatus(ctx, job.Deployment.ID, "BUILDING", ""); err != nil {
+		t.Fatal(err)
+	}
+	if !waits(restores, restore.ID) {
+		t.Fatal("the restore does not wait for a running deploy")
+	}
+	if _, err := store.UpdateDatabaseOperation(ctx, restore.ID, "success", "restore_complete", 100, "", ""); err != nil {
+		t.Fatal(err)
+	}
+	if waits(deploys, job.Deployment.ID) {
+		t.Fatal("the deploy waits for a restore that is over")
+	}
+}
+
+// A job can start between the request for a restore and the restore itself. The
+// restore then ends before it touches Docker, so its client is nil here.
+func TestRestoreDoesNotStartDuringAJob(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, sealer, restore, app := restoreOfUsedDatabase(t)
+	job, err := store.SaveScheduledJob(ctx, repository.ScheduledJob{ServiceID: app.Service.ID, EnvironmentID: app.Environment.ID, Name: "a", Command: "a", Schedule: "0 3 * * *", Timezone: "UTC", TimeoutMinutes: 5, Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.QueueScheduledJobRun(ctx, job, "manual", "operator"); err != nil {
+		t.Fatal(err)
+	}
 
 	code := ""
 	processDatabaseRestore(ctx, nil, store, sealer, nil, restore, func(failed string, _ error) { code = failed })
