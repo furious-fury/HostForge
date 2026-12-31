@@ -2,8 +2,12 @@ package services
 
 import (
 	"context"
+	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
+	"github.com/furious-fury/HostForge/internal/dockertest"
 	"github.com/furious-fury/HostForge/internal/repository"
 	"github.com/furious-fury/HostForge/internal/workers"
 )
@@ -128,5 +132,81 @@ func TestAppsThatUseDatabaseFindsItsAddressInAnyProject(t *testing.T) {
 	set("", "", address)
 	if got := names(); len(got) != 2 {
 		t.Fatalf("users with a shared variable = %v", got)
+	}
+}
+
+// A restore stops the apps that use the database, and starts exactly those
+// again.
+func TestStopDatabaseConsumers(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	store, created := deletableDatabase(t)
+	sealer := newWorkerTestSealer(t)
+	project, err := store.CreateApplication(ctx, "Shop", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	environments, err := store.ListApplicationEnvironments(ctx, project.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	environment := environments[0].ID
+	add := func(name, address, desiredState string) {
+		t.Helper()
+		app, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: name, RepoURL: "https://github.com/acme/" + name + ".git", InternalPort: 3000, HealthCheckPath: "/", InitialEnvironmentID: environment, InitialBranch: "main"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		value, err := sealer.Seal([]byte(address))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.UpsertEnvironmentVariable(ctx, project.ID, environment, app.ID, "DATABASE_URL", value, "last"); err != nil {
+			t.Fatal(err)
+		}
+		deployment, err := store.CreateServiceDeployment(ctx, repository.CreateServiceDeploymentInput{ServiceID: app.ID, EnvironmentID: environment})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateDeploymentStatus(ctx, deployment.ID, "SUCCESS", ""); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AttachContainer(ctx, repository.AttachContainerInput{DeploymentID: deployment.ID, DockerContainerID: name, InternalPort: 3000, HostPort: 18080, Status: "RUNNING"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ActivateServiceDeployment(ctx, app.ID, environment, deployment.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetServiceDesiredState(ctx, app.ID, environment, desiredState); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const address = "postgresql://user:secret@orders-production-ab12cd34:5432/app"
+	add("runs", address, "running")
+	add("stopped-by-operator", address, "stopped")
+	add("other-database", "postgresql://user:secret@other-production-ffffffff:5432/app", "running")
+	add("container-is-gone", address, "running")
+
+	var calls []string
+	client := dockertest.NewClient(t, func(request *http.Request) (*http.Response, error) {
+		_, call, _ := strings.Cut(request.URL.Path, "/containers/")
+		calls = append(calls, call)
+		if strings.HasPrefix(call, "container-is-gone/") {
+			return dockertest.Response(request, http.StatusNotFound, `{"message":"no such container"}`), nil
+		}
+		return dockertest.Response(request, http.StatusNoContent, ""), nil
+	})
+	apps, err := AppsThatUseDatabase(ctx, store, sealer, created.Service.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stopped, err := stopDatabaseConsumers(ctx, store, client, apps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	restartDatabaseConsumers(ctx, client, stopped)
+	slices.Sort(calls)
+	if want := []string{"container-is-gone/stop", "runs/start", "runs/stop"}; !slices.Equal(calls, want) {
+		t.Errorf("calls = %v, want %v", calls, want)
 	}
 }

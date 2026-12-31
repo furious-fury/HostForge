@@ -30,7 +30,8 @@ import (
 
 // TestDatabaseDeleteEndToEnd deletes a real database. A last backup that fails
 // must leave it running. After a good one its container and volume are gone at
-// once, and the backup still makes a new database with the same data.
+// once, and the backup still makes a new database with the same data. Then the
+// backup goes into that running database.
 func TestDatabaseDeleteEndToEnd(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	dir := t.TempDir()
@@ -197,6 +198,78 @@ func TestDatabaseDeleteEndToEnd(t *testing.T) {
 	}
 	if got := query(again.Instances[0], "SELECT note FROM orders"); got != "still here" {
 		t.Fatalf("the data in the new database = %q", got)
+	}
+
+	// Put the backup back into the running database. An app with its address in
+	// a variable stops for that, and an app that the operator stopped stays off.
+	target := again.Instances[0]
+	query(target, "UPDATE orders SET note='changed'")
+	appContainer := func(name, desiredState string) func() string {
+		t.Helper()
+		service, err := store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: app.ID, Name: name, RepoURL: "https://github.com/acme/" + name, InternalPort: 3000, HealthCheckPath: "/", InitialEnvironmentID: environments[0].ID, InitialBranch: "main"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.UpsertEnvironmentVariable(ctx, app.ID, environments[0].ID, service.ID, "DATABASE_URL", seal("postgresql://u:p@"+target.NetworkAlias+":5432/app"), "/app"); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("docker", "run", "-d", "--init", "--entrypoint", "sleep", target.ImageRef, "600").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := strings.TrimSpace(string(out))
+		t.Cleanup(func() { _ = exec.Command("docker", "rm", "-fv", id).Run() })
+		deployment, err := store.CreateServiceDeployment(ctx, repository.CreateServiceDeploymentInput{ServiceID: service.ID, EnvironmentID: environments[0].ID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AttachContainer(ctx, repository.AttachContainerInput{DeploymentID: deployment.ID, DockerContainerID: id, Status: "RUNNING"}); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateDeploymentStatus(ctx, deployment.ID, "SUCCESS", ""); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.ActivateServiceDeployment(ctx, service.ID, environments[0].ID, deployment.ID); err != nil {
+			t.Fatal(err)
+		}
+		if desiredState == "stopped" {
+			if _, err := services.StopServiceEnvironment(ctx, store, client, service.ID, environments[0].ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return func() string {
+			t.Helper()
+			out, err := exec.Command("docker", "inspect", "-f", "{{.State.Running}} {{.State.StartedAt}}", id).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			return strings.TrimSpace(string(out))
+		}
+	}
+	runs, stopped := appContainer("runs", "running"), appContainer("stopped", "stopped")
+	runsBefore, stoppedBefore := runs(), stopped()
+	safety, _, err := store.QueueDatabaseBackup(ctx, target.ID, backups[0].DestinationID, "safety", "e2e", 7, 60)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if restore, err = store.QueueDatabaseRestore(ctx, backups[0].ID, target.ID, safety.ID, "replace_current", "e2e", 60); err != nil {
+		t.Fatal(err)
+	}
+	if got := ends(restore.ID); got.Status != "success" {
+		t.Fatalf("restore into the running database: %s %s %s", got.Status, got.ErrorCode, got.ErrorMessage)
+	}
+	if got := query(target, "SELECT note FROM orders"); got != "still here" {
+		t.Errorf("the data after the restore = %q", got)
+	}
+	// The apps start right after the job has its result.
+	waitUntil(t, "the app to run again", func() error {
+		if got := runs(); got == runsBefore || !strings.HasPrefix(got, "true ") {
+			return fmt.Errorf("the app is %q, and it was %q before", got, runsBefore)
+		}
+		return nil
+	})
+	if got := stopped(); got != stoppedBefore {
+		t.Errorf("the stopped app is %q, and it was %q before", got, stoppedBefore)
 	}
 }
 

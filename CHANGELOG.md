@@ -103,6 +103,9 @@ changes, since the API has not yet reached 1.0 stability.
 - **The last backup that worked is never deleted because of its age.** When new
   backups kept failing, the old ones still went after their days, until none was
   left. Now the newest good one stays until there is a newer one.
+- **Replacing the data of a database stops the right apps.** Apps that have its
+  address in a variable kept writing during the restore. Now they stop for that
+  time too, and an app that you stopped yourself stays off.
 
 ### Security
 

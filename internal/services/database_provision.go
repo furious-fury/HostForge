@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -122,7 +123,12 @@ func processDatabaseUpgrade(ctx context.Context, log *slog.Logger, store *reposi
 			return
 		}
 	}
-	stoppedConsumers, err := stopDatabaseConsumers(ctx, store, client, instance)
+	// Apps that have the address in a variable connect again by themselves.
+	consumers, err := store.ListDatabaseBindingUsers(ctx, instance.ID)
+	var stoppedConsumers []string
+	if err == nil {
+		stoppedConsumers, err = stopDatabaseConsumers(ctx, store, client, consumers)
+	}
 	if err != nil {
 		_ = store.UpdateDatabaseUpgradeJobStatus(ctx, operation.ID, "failed")
 		fail("database_upgrade_consumer_stop_failed", err)
@@ -685,7 +691,11 @@ func processDatabaseRestore(
 	client := dockerClient
 	stoppedConsumers := []string{}
 	if job.Mode == "replace_current" {
-		stoppedConsumers, err = stopDatabaseConsumers(ctx, store, client, target)
+		// Every app that can write must stop, in every project.
+		consumers, err := appsThatUseInstances(ctx, store, sealer, []repository.DatabaseInstance{target})
+		if err == nil {
+			stoppedConsumers, err = stopDatabaseConsumers(ctx, store, client, consumers)
+		}
 		if err != nil {
 			failRestore("database_restore_consumer_stop_failed", err)
 			return
@@ -719,32 +729,39 @@ func processDatabaseRestore(
 	}
 }
 
-func stopDatabaseConsumers(ctx context.Context, store *repository.Store, client *mobyclient.Client, instance repository.DatabaseInstance) ([]string, error) {
-	bindings, err := store.ListDatabaseBindings(ctx, instance.ID)
-	if err != nil {
+// stopDatabaseConsumers stops the apps that use a database, and returns the
+// containers to start again. An app that the operator
+// stopped is not touched. What counts is that choice, and not if a container
+// runs: an operation that starts again after HostForge ended in the middle must
+// also start the apps that it stopped the first time.
+func stopDatabaseConsumers(ctx context.Context, store *repository.Store, client *mobyclient.Client, apps []repository.DatabaseUser) ([]string, error) {
+	stopped := []string{}
+	fail := func(err error) ([]string, error) {
+		restartDatabaseConsumers(context.WithoutCancel(ctx), client, stopped)
 		return nil, err
 	}
-	stopped := []string{}
-	seen := map[string]bool{}
-	for _, binding := range bindings {
-		environment, err := store.GetServiceEnvironment(ctx, binding.ConsumerServiceID, instance.EnvironmentID)
-		if err != nil || strings.TrimSpace(environment.ActiveDeploymentID) == "" {
+	for _, app := range apps {
+		environment, err := store.GetServiceEnvironment(ctx, app.ServiceID, app.EnvironmentID)
+		if errors.Is(err, sql.ErrNoRows) || err == nil && (environment.ActiveDeploymentID == "" || environment.DesiredState == "stopped") {
 			continue
+		}
+		if err != nil {
+			return fail(fmt.Errorf("read the app %s: %w", app.ServiceName, err))
 		}
 		containers, err := partsOf(ctx, store, environment.ActiveDeploymentID)
 		if err != nil {
-			continue
+			return fail(fmt.Errorf("read the containers of the app %s: %w", app.ServiceName, err))
 		}
 		for _, container := range slices.Backward(containers) {
-			if strings.TrimSpace(container.DockerContainerID) == "" || seen[container.DockerContainerID] {
+			err := docker.StopContainer(ctx, client, container.DockerContainerID)
+			if docker.IsNotFound(err) {
 				continue
 			}
-			if err := docker.StopContainer(ctx, client, container.DockerContainerID); err != nil {
-				restartDatabaseConsumers(context.WithoutCancel(ctx), client, stopped)
-				return nil, err
-			}
-			seen[container.DockerContainerID] = true
+			// Docker may stop it when only the answer gets lost.
 			stopped = append(stopped, container.DockerContainerID)
+			if err != nil {
+				return fail(err)
+			}
 		}
 	}
 	return stopped, nil

@@ -212,6 +212,10 @@ func AppsThatUseDatabase(ctx context.Context, store *repository.Store, sealer *e
 	if err != nil {
 		return nil, err
 	}
+	return appsThatUseInstances(ctx, store, sealer, instances)
+}
+
+func appsThatUseInstances(ctx context.Context, store *repository.Store, sealer *envcrypt.Sealer, instances []repository.DatabaseInstance) ([]repository.DatabaseUser, error) {
 	users := []repository.DatabaseUser{}
 	seen := map[repository.DatabaseUser]bool{}
 	add := func(user repository.DatabaseUser) {
