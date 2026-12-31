@@ -14,7 +14,6 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"strconv"
@@ -453,7 +452,7 @@ func runServer(log *slog.Logger, args []string) int {
 
 	httpServer := &http.Server{
 		Addr:              cfg.ListenAddr,
-		Handler:           mux,
+		Handler:           handler.protectBrowser(mux),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       0,
 		WriteTimeout:      0,
@@ -1016,43 +1015,6 @@ func (s *server) handleDeploymentLogsTail(w http.ResponseWriter, r *http.Request
 	w.Header().Set("X-Log-EOF-Offset", strconv.FormatInt(eof, 10))
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write(content)
-}
-
-// checkWSOrigin rejects a cross-origin WebSocket upgrade unless the Origin is
-// the configured platform domain (or a subdomain of it) or loopback. An
-// absent Origin header is allowed: browsers always send Origin on a
-// cross-origin upgrade, so its absence means a non-browser client (curl,
-// internal tooling), not a spoofed browser request.
-func (s *server) checkWSOrigin(r *http.Request) bool {
-	origin := strings.TrimSpace(r.Header.Get("Origin"))
-	if origin == "" {
-		return true
-	}
-	parsed, err := url.Parse(origin)
-	if err != nil {
-		return false
-	}
-	host := strings.ToLower(parsed.Hostname())
-	if host == "" {
-		return false
-	}
-	if reqHost := strings.ToLower(strings.TrimSpace(r.Host)); reqHost != "" {
-		if h, _, splitErr := net.SplitHostPort(reqHost); splitErr == nil {
-			reqHost = h
-		}
-		if host == reqHost {
-			return true
-		}
-	}
-	if host == "localhost" || host == "127.0.0.1" || host == "::1" {
-		return true
-	}
-	if base := strings.TrimSpace(s.cfg.PlatformDomainBase); base != "" {
-		if host == base || strings.HasSuffix(host, "."+base) {
-			return true
-		}
-	}
-	return false
 }
 
 func errorsIsNoRows(err error) bool {

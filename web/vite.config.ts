@@ -14,7 +14,7 @@ export default defineConfig({
   server: {
     proxy: {
       // The live logs use a WebSocket.
-      "/api": { target: "http://127.0.0.1:8080", changeOrigin: true, ws: true },
+      "/api": { target: "http://127.0.0.1:8080", ws: true },
       "/auth": "http://127.0.0.1:8080",
       "/hooks": "http://127.0.0.1:8080",
     },
