@@ -22,6 +22,7 @@ export function deploymentResult(deployment: DeploymentDTO): { tone: Tone; label
 const failures = new Map([
   ["clone_failed", "HostForge could not get the code from GitHub."],
   ["git_auth_prepare_failed", "HostForge could not get the code from GitHub."],
+  ["invalid_root_directory", "The root folder is not a folder of the repository."],
   ["railpack_build_failed", "The build stopped."],
   ["health_check_failed", "The app started but did not answer on its health path."],
   ["pre_deploy_failed", "The command before the deploy failed."],

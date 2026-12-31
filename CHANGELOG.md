@@ -98,6 +98,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 - **HostForge works out how to build an app in a closed container.** The container
   has no rights, no secrets and no access to Docker or to the files of the server.
+- **The root folder of an app must be in its repository, also when it is a link.**
+  Otherwise the deploy stops before the build, and the old version stays.
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.
   Most of them are in server features that HostForge does not use.
 

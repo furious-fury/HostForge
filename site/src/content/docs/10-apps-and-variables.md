@@ -25,6 +25,8 @@ You can change these in the **Settings** tab of the app. They are the same in pr
 | Command before each deploy | Your app needs [something done first](#a-command-before-each-deploy) |
 | Health check path | `/` does not answer with a normal page |
 
+The root folder can be a link to another folder of the same repository. HostForge does not build a link that leads out of it.
+
 Your app must listen on the port that HostForge gives it as `PORT`.
 
 Name the version of your language in the repository, such as `"engines": { "node": "22" }` in `package.json`. Without it, an update of HostForge can move the app to a newer version on its next deploy.

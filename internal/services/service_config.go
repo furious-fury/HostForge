@@ -1,8 +1,10 @@
 package services
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -63,4 +65,24 @@ func ResolveServiceBuildDirectory(worktree, rootDirectory string) (string, error
 		return "", ErrCode("invalid_root_directory", fmt.Errorf("root directory must stay within the repository"))
 	}
 	return filepath.Join(worktree, clean), nil
+}
+
+// checkBuildDirectory looks at the root directory in the code that was checked
+// out. A link in the repository must not lead the build to the code of another
+// app, or to other files of the server.
+func checkBuildDirectory(worktree, rootDirectory string) error {
+	repo, err := os.OpenRoot(worktree)
+	if err != nil {
+		return err
+	}
+	defer repo.Close()
+	// os.Root follows no link that leads out of the repository.
+	info, err := repo.Stat(filepath.Clean(strings.TrimSpace(rootDirectory)))
+	if err == nil && !info.IsDir() {
+		err = errors.New("it is a file")
+	}
+	if err != nil {
+		return ErrCode("invalid_root_directory", fmt.Errorf("the root folder %q is not a folder of this repository: %w", rootDirectory, err))
+	}
+	return nil
 }
