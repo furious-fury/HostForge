@@ -64,7 +64,11 @@ func TestCancelledRequestIsNotAFailure(t *testing.T) {
 func TestOwnWebhookCheckIsNotARequestRecord(t *testing.T) {
 	s := newAPITestServer(t)
 	s.cfg.WebhookBasePath = "/hooks/github"
-	handler := s.withRequestContext(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusMethodNotAllowed) })
+	handler := s.withRequestContext(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	})
 	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/hooks/github", nil))
 	handler(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/hooks/github", nil))
 	rows, _, err := s.store.ListHTTPRequestsFiltered(context.Background(), repository.HTTPRequestFilter{Path: "/HOOKS"})

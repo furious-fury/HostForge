@@ -142,6 +142,8 @@ changes, since the API has not yet reached 1.0 stability.
   week.
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.
   Most of them are in server features that HostForge does not use.
+- **The list of requests keeps only callers that HostForge knows.** Requests from
+  strangers are in the server log and no longer push out your own.
 
 ## [0.10.0] - 2026-12-30
 
