@@ -1,4 +1,4 @@
-import type { DatabaseBackupDTO, HostSampleDTO, SystemStatusDTO } from "@/api"
+import type { AppWithFilesDTO, DatabaseBackupDTO, HostSampleDTO, SystemStatusDTO } from "@/api"
 import { deploymentFailure } from "@/lib/deployments"
 import { formatGigabytes, gibibyte, relativeTime } from "@/lib/format"
 import { databaseTabPath, deploymentPath, serviceTabPath } from "@/lib/links"
@@ -17,6 +17,8 @@ type Facts = {
   rows: readonly ServiceRow[]
   /** The backups of each database, newest first, by instance ID. */
   backups: ReadonlyMap<string, readonly DatabaseBackupDTO[]>
+  /** The apps with files, and the newest backup of each. */
+  files?: readonly AppWithFilesDTO[]
   sample?: HostSampleDTO
   checks?: SystemStatusDTO["checks"]
 }
@@ -39,7 +41,7 @@ export function failedChecks(checks: SystemStatusDTO["checks"]) {
 export const freeSpaceForBuilds = 10 * gibibyte
 
 /** Everything that is broken now, in the order of docs/ui-revamp-plan.md, screen 3. */
-export function findProblems({ rows, backups, sample, checks = [] }: Facts): Problem[] {
+export function findProblems({ rows, backups, files = [], sample, checks = [] }: Facts): Problem[] {
   const disk = sample && rootDisk(sample)
   const free = disk ? freeSpace(disk) : Infinity
 
@@ -79,6 +81,13 @@ export function findProblems({ rows, backups, sample, checks = [] }: Facts): Pro
         action: { label: "See backups", href: databaseTabPath(row, "backups") },
       }]
     }),
+    ...files.filter(({ last_backup }) => last_backup?.status === "failed").map((app): Problem => ({
+      id: `files/${app.service_id}/${app.environment_id}`,
+      tone: "bad",
+      title: `${app.application_name} / ${app.service_name}: last file backup failed`,
+      detail: `${app.environment_name}, ${relativeTime(app.last_backup!.created_at)}.`,
+      action: { label: "See backups", href: serviceTabPath({ projectID: app.application_id, environmentID: app.environment_id, serviceID: app.service_id }, "backups") },
+    })),
     ...(disk && free < freeSpaceForBuilds ? [{
       id: "disk",
       tone: "warning" as const,

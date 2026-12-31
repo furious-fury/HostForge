@@ -38,7 +38,7 @@ export function ServiceStorage({ service, environment, environmentID, onSaved }:
             </ul>
           )}
       {service.runtime === "compose"
-        ? <p className="p-3.5 text-body text-muted-foreground">{folders.length ? "These are the volumes of the Compose file. HostForge does not back up their files." : "A volume in the Compose file keeps its files after a deploy. It shows here after the first deploy."}</p>
+        ? <p className="p-3.5 text-body text-muted-foreground">{folders.length ? "These are the volumes of the Compose file. HostForge cannot back up their files yet." : "A volume in the Compose file keeps its files after a deploy. It shows here after the first deploy."}</p>
         : <AddFolder apps={[{ id: service.id, name: service.name, project: "" }]} onSaved={onSaved} />}
     </Tray>
   )

@@ -1,4 +1,5 @@
 import type { PlatformEventDTO } from "@/api"
+import { fileBackupProblem } from "@/lib/file-backups"
 import { errorText } from "@/lib/format"
 import { databaseTabPath, servicePath, serviceTabPath } from "@/lib/links"
 
@@ -56,20 +57,23 @@ const plain: Record<string, string> = {
   "Database deleted; volumes retained": "Database deleted",
   "Database backup deleted": "Backup deleted",
   "Database backup policy updated": "Backup schedule changed",
+  "File backup schedule updated": "Backup schedule changed",
+  "Backup of files deleted": "Backup deleted",
+  "Backup of files downloaded": "Backup downloaded",
   "Database app connection created": "App connected to the database",
   "Database app connection updated": "App connection changed",
   "Database app connection deleted": "App connection removed",
-  "Backup destination connected": "Backup storage added",
-  "Backup destination connection failed": "Adding backup storage failed",
-  "Backup destination updated": "Backup storage changed",
-  "Backup destination update probe failed": "Changing backup storage failed",
-  "Backup destination verified": "Backup storage works",
-  "Backup destination verification failed": "Backup storage does not work",
-  "Backup destination deleted": "Backup storage removed",
+  "Backup destination connected": "Backup bucket added",
+  "Backup destination connection failed": "Adding a backup bucket failed",
+  "Backup destination updated": "Backup bucket changed",
+  "Backup destination update probe failed": "Changing a backup bucket failed",
+  "Backup destination verified": "Backup bucket works",
+  "Backup destination verification failed": "Backup bucket does not work",
+  "Backup destination deleted": "Backup bucket removed",
 }
 
 function finishedWork({ message }: PlatformEventDTO) {
-  const [, name = "", end] = message.match(/^Database (.+) (success|failed|cancelled)$/) ?? []
+  const [, name = "", end] = message.match(/^(?:Database|File) (.+) (success|failed|cancelled)$/) ?? []
   return work[name] ? { name, end, words: work[name] } : undefined
 }
 
@@ -77,7 +81,7 @@ export function activityKind(event: PlatformEventDTO): ActivityKind {
   const type = event.event_type
   if (type === "domain") return "domains"
   if (type === "configuration" || type === "integration" || type === "access" || type === "server_disk") return "settings"
-  if (/^database_(backup|restore)/.test(type) || ["backup", "restore"].includes(finishedWork(event)?.name ?? "")) return "backups"
+  if (/^(database|file)_(backup|restore)/.test(type) || ["backup", "restore"].includes(finishedWork(event)?.name ?? "")) return "backups"
   return type.startsWith("database") ? "databases" : "projects"
 }
 
@@ -116,7 +120,7 @@ export function activityPlace({ application_name, environment_name, service_name
 
 export function activityReason(event: PlatformEventDTO) {
   if (isWatched(event)) return event.detail ?? ""
-  if (event.error_code) return errorText(new Error(event.error_code))
+  if (event.error_code) return fileBackupProblem(event.error_code) ?? errorText(new Error(event.error_code))
   return activityFailed(event) && event.detail?.includes("caddy_sync_failed") ? "Its addresses could not be removed from Caddy. Sync the routes in Health." : ""
 }
 
@@ -142,6 +146,7 @@ export function activityHref(event: PlatformEventDTO) {
   if (!environmentID || !event.environment_name) return `${project}/services/${serviceID}`
   const place = { projectID, environmentID, serviceID }
   if (event.service_type === "database") return activityKind(event) === "backups" ? databaseTabPath(place, "backups") : servicePath(place)
+  if (type.startsWith("file_")) return serviceTabPath(place, "backups")
   if (type === "app_health") return serviceTabPath(place, "logs")
   if (type === "domain") return serviceTabPath(place, "domains")
   if (variable) return serviceTabPath(place, "variables")

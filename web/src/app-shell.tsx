@@ -242,7 +242,7 @@ function Breadcrumbs() {
       : root === "databases"
         ? [{ label: "Databases", href: "/databases" }, { label: "Add a database" }]
         : root === "backups"
-          ? [{ label: "Backups", href: "/backups" }, { label: rest[0] === "new" ? "Add backup storage" : "Edit backup storage" }]
+          ? [{ label: "Backups", href: "/backups" }, { label: rest[0] === "new" ? "Add a bucket" : "Edit bucket" }]
           : []
   if (root === "projects" && id === "new") crumbs.push({ label: "New project" })
   if (projectID) crumbs.push({ label: project.data?.application.name ?? "Project", href: rebuilt ? `${projectHref}/${rest[0]}` : projectHref })

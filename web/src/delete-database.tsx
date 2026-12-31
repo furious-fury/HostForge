@@ -99,7 +99,7 @@ export function DeleteDatabase({ project, place, detail, trigger, startWithBacku
                   <Switch id={switchID} aria-describedby={`${switchID}-hint`} checked={wantsBackup} onCheckedChange={setWantsBackup} />
                 </div>
                 <p id={`${switchID}-hint`} className={lastBackup ? "text-small text-muted-foreground" : "text-small text-bad"}>
-                  {lastBackup ? "It stays in your backup storage for 30 days or more, and you can make a new database from it. If the backup fails, nothing is deleted." : "Nobody can bring back the data that is newer than your last backup."}
+                  {lastBackup ? "It stays in your bucket for 30 days or more, and you can make a new database from it. If the backup fails, nothing is deleted." : "Nobody can bring back the data that is newer than your last backup."}
                 </p>
               </div>
             )
@@ -107,10 +107,10 @@ export function DeleteDatabase({ project, place, detail, trigger, startWithBacku
               <p className="font-medium text-bad">
                 {hasStorage
                   ? `It does not run in ${list.format(notRunning.map(nameOf))}, so HostForge cannot make a last backup. Nobody can bring back the data that is newer than your last backup.`
-                  : "You have no backup storage, so nothing can bring this data back."}
+                  : "You have no bucket for backups, so nothing can bring this data back."}
               </p>
             ))}
-          {places.isError && <p className="font-medium text-bad">HostForge could not check your backup storage, so it makes no last backup.</p>}
+          {places.isError && <p className="font-medium text-bad">HostForge could not check your buckets, so it makes no last backup.</p>}
           {instances.some(({ status }) => status === "healthy") && (
             <p className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-muted-foreground">
               <span>Stopping it keeps the data, and its space.</span>

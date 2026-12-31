@@ -76,15 +76,15 @@ func prepareAppVolume(ctx context.Context, store *repository.Store, dockerClient
 	return docker.VolumeMount{Name: volume.Name, Path: folder.Path}, nil
 }
 
-// pauseForStorage stops the version that runs now when it has the same files as
-// the new one. Two versions that write to one SQLite file can break it. The
-// returned function starts the old version again, for a deploy that fails.
-func pauseForStorage(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client, job DeployJob, volumes []docker.VolumeMount) (resume func(), err error) {
+// pauseForStorage stops the version that runs now when it has the files that a
+// deploy or a restore needs for itself. Two versions that write to one SQLite
+// file can break it. The returned function starts the old version again.
+func pauseForStorage(ctx context.Context, log *slog.Logger, store *repository.Store, dockerClient *mobyclient.Client, serviceID, environmentID string, volumes []docker.VolumeMount) (resume func(), err error) {
 	resume = func() {}
 	if len(volumes) == 0 {
 		return resume, nil
 	}
-	binding, err := store.GetServiceEnvironment(ctx, job.serviceID(), job.environmentID())
+	binding, err := store.GetServiceEnvironment(ctx, serviceID, environmentID)
 	if err != nil || binding.ActiveDeploymentID == "" {
 		return resume, err
 	}

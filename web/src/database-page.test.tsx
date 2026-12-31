@@ -184,7 +184,7 @@ describe("backups", () => {
   it("asks for a storage place first", async () => {
     mockServer({ destinations: [], policy: null })
     open("/backups")
-    expect(await screen.findByRole("link", { name: "Add backup storage" })).toHaveAttribute("href", "/backups/storage/new")
+    expect(await screen.findByRole("link", { name: "Add a bucket" })).toHaveAttribute("href", "/backups/storage/new")
     expect(screen.queryByRole("button", { name: "Back up now" })).not.toBeInTheDocument()
   })
 
@@ -374,12 +374,12 @@ describe("delete", () => {
     await waitFor(() => expect(address()).toBe("/projects/shop/production/db"))
   })
 
-  it("warns that nothing brings the data back without backup storage", async () => {
+  it("warns that nothing brings the data back without a bucket", async () => {
     mockServer({ instances: [measured], destinations: [], policy: null })
     const remove = mockDelete()
     const user = open("/settings")
     await user.click(await screen.findByRole("button", { name: "Delete database" }))
-    expect(await screen.findByText(/You have no backup storage/)).toBeInTheDocument()
+    expect(await screen.findByText(/You have no bucket for backups/)).toBeInTheDocument()
     expect(screen.queryByRole("switch")).not.toBeInTheDocument()
     await confirm(user, "Delete and free 1.5 GB", "orders-db")
     await waitFor(() => expect(remove).toHaveBeenCalledWith("db", { confirmation: "orders-db", last_backup: false }))

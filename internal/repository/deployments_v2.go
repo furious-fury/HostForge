@@ -137,10 +137,13 @@ func (s *Store) GetLatestSuccessfulServiceDeployment(ctx context.Context, servic
 	return scanServiceDeployment(s.db.QueryRowContext(ctx, `SELECT `+serviceDeploymentColumns+` FROM deployments WHERE service_id=? AND environment_id=? AND status=? ORDER BY created_at DESC LIMIT 1`, strings.TrimSpace(serviceID), strings.TrimSpace(environmentID), models.DeploymentSuccess))
 }
 
-// ServiceIsDeploying reports whether a deploy of the app runs now.
+// ServiceIsDeploying reports whether a deploy of the app runs now, or a restore
+// of its files. Both can stop the app for a moment.
 func (s *Store) ServiceIsDeploying(ctx context.Context, serviceID, environmentID string) (bool, error) {
 	var deploying bool
-	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deployments WHERE service_id=? AND environment_id=? AND status='BUILDING')`, serviceID, environmentID).Scan(&deploying); err != nil {
+	if err := s.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM deployments WHERE service_id=? AND environment_id=? AND status='BUILDING')
+		OR EXISTS(SELECT 1 FROM operations WHERE kind=? AND service_id=? AND environment_id=? AND status='running')`,
+		serviceID, environmentID, FileRestoreOperationKind, serviceID, environmentID).Scan(&deploying); err != nil {
 		return false, fmt.Errorf("check for a running deploy: %w", err)
 	}
 	return deploying, nil

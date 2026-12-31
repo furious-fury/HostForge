@@ -383,7 +383,12 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"status": "error", "error": "list_service_environments_failed"})
 				return
 			}
-			writeJSON(w, http.StatusOK, map[string]any{"service": service, "bindings": bindings, "environment_states": s.serviceEnvironmentStates(r, service, bindings)})
+			hasFiles, err := s.store.HasFilesToBackUp(r.Context(), service.ID)
+			if err != nil {
+				s.writeFileBackupError(w, r, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, map[string]any{"service": service, "bindings": bindings, "environment_states": s.serviceEnvironmentStates(r, service, bindings), "has_files_to_back_up": hasFiles})
 		case http.MethodPatch:
 			if service.ServiceType != "application" {
 				writeJSON(w, http.StatusConflict, map[string]string{"status": "error", "error": "database_service_settings_endpoint_required"})
@@ -422,6 +427,10 @@ func (s *server) handleServices(w http.ResponseWriter, r *http.Request) {
 	}
 	if (len(parts) == 2 || len(parts) == 3) && parts[1] == "storage" {
 		s.handleServiceStorage(w, r, service, strings.Join(parts[2:], ""))
+		return
+	}
+	if len(parts) == 3 && parts[1] == "file-backups" {
+		s.handleServiceFileBackups(w, r, service, parts[2])
 		return
 	}
 	if len(parts) == 4 && parts[1] == "environments" {

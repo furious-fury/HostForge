@@ -38,7 +38,7 @@ export function AddFolder({ apps, choose = false, onSaved, onCancel }: AddFolder
     onSuccess: async ({ folder }) => {
       setPath("")
       toast(choose ? `${folder.path} added. Deploy ${app?.name} to use it.` : `${folder.path} added.`)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.storage })
+      await Promise.all([queryKeys.storage, queryKeys.service(app!.id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
       onSaved()
     },
   })
@@ -61,7 +61,7 @@ export function AddFolder({ apps, choose = false, onSaved, onCancel }: AddFolder
       </Field>
       <div className={`flex flex-col gap-2 text-body text-muted-foreground ${choose ? "md:col-span-2" : ""}`}>
         <p>Files in this folder stay after a deploy. Use it for uploads or a SQLite file. Each environment has its own files.</p>
-        <p>With storage, a deploy stops the old version before the new one starts, so the app is offline for a moment. HostForge does not back up these files.</p>
+        <p>With storage, a deploy stops the old version before the new one starts, so the app is offline for a moment. Turn on backups on the Backups tab of the app.</p>
       </div>
       {choose && (
         <div className="flex flex-wrap gap-2 md:col-span-2">
@@ -81,7 +81,7 @@ export function RemoveFolder({ folder, onSaved }: { folder: StorageFolderDTO; on
     onSuccess: async () => {
       toast(`${folder.path} removed.`)
       onSaved?.()
-      await queryClient.invalidateQueries({ queryKey: queryKeys.storage })
+      await Promise.all([queryKeys.storage, queryKeys.service(folder.service_id)].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
     },
     onError: (error) => toast(`Could not remove ${folder.path}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
   })
@@ -92,7 +92,7 @@ export function RemoveFolder({ folder, onSaved }: { folder: StorageFolderDTO; on
     <ConfirmationAction
       destructive
       title={`Remove ${folder.path} from ${folder.service_name}?`}
-      description={places ? isVolume ? `The next deploy deletes its files in ${places}. Nobody can get them back. If the Compose file still has this volume, it starts empty.` : `The next deploy starts without this folder and deletes its files in ${places}. Nobody can get them back.` : "The app has not used this folder yet, so no files are lost."}
+      description={places ? isVolume ? `The next deploy deletes its files in ${places}. Nobody can get them back. If the Compose file still has this volume, it starts empty.` : `The next deploy starts without this folder and deletes its files in ${places}. Only a backup still has them.` : "The app has not used this folder yet, so no files are lost."}
       confirmLabel={isVolume ? "Remove volume" : "Remove folder"}
       confirmationText={places ? folder.path : undefined}
       onConfirm={() => remove.mutate()}

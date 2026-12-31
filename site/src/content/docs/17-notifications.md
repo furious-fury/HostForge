@@ -41,7 +41,7 @@ HostForge never sends a password over a connection that is not encrypted.
 |---|---|---|
 | A deploy failed | Each time. A cancelled deploy sends nothing | On |
 | An app stopped working | After it crashes or is down for two minutes, and again when it runs | On |
-| A database backup failed | The first time, and again when a backup works | On |
+| A backup of a database or of files failed | The first time, and again when a backup works | On |
 | The disk is almost full | 5 GB before HostForge stops new deploys, and again when there is space | On |
 | A deploy worked | Each time | Off |
 

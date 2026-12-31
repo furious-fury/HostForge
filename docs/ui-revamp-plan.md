@@ -260,7 +260,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - CPU and memory limits, with what the server has left. A custom size has two sliders with fixed steps.
 - No form to connect an app. The database page has the internal URL to copy.
 - No public address by itself. People turn on outside access later.
-- Daily backups, on by default if backup storage is set up.
+- Daily backups, on by default if a bucket for backups is set up.
 - A review with the total CPU, memory and storage it will use.
 - Progress after creating. It continues if you leave the page.
 
@@ -420,7 +420,7 @@ Screens 12 to 19 share one header and one row of tabs: Overview, Deployments, Lo
 - Name.
 - Build and run: build type (Automatic, Bun or Docker Compose), root folder, Compose file, port, commands, health check path. Empty means "work it out".
 - For each environment: branch, and automatic deploy.
-- Storage: the folders that keep their files after a deploy, with their size in each environment. Say that a deploy then makes the app go offline for a moment, and that these files have no backup. Removing a folder with files asks for its name.
+- Storage: the folders that keep their files after a deploy, with their size in each environment. Say that a deploy then makes the app go offline for a moment, and that the Backups tab can back up the files. Removing a folder with files asks for its name.
 - Connected databases, and the variable each one fills.
 - The repository, which cannot be changed. Say so.
 - Delete, with what goes with it.
@@ -451,7 +451,7 @@ It opens in place of the service page when the service is a database. Tabs: Over
 - Change the password. Say which services must deploy again.
 - Apps that HostForge connected before, with Disconnect. There is no form to connect an app: people copy the internal URL.
 - Delete is alone at the bottom. There is no waiting time: the space is free at once.
-  - The dialog shows the space per environment, the apps that use the database, and "Make a last backup first", which is on. Without backup storage it says that nothing can bring the data back. People type the name. "Stop it instead" is there too.
+  - The dialog shows the space per environment, the apps that use the database, and "Make a last backup first", which is on. Without a bucket for backups it says that nothing can bring the data back. People type the name. "Stop it instead" is there too.
   - The page shows the steps: Last backup, Close outside access, Remove the database, Free the space.
   - When the last backup fails, nothing is deleted. Offer "Try again" and "Delete without a backup".
   - Databases that an older version deleted show Restore and "Delete now" until their date.
@@ -550,15 +550,16 @@ The config file gives a new server its first values. A value that you save on Ge
 **Job:** know that the data can come back.
 
 **Must have**
-- Every scheduled backup: database, last result, next run, where it goes.
-- Failed backups and databases without a schedule first.
+- One list with every database, and every app that has files: last result, next run, where it goes. The files of an app have a folder icon and their size.
+- Failed backups first, then everything without a schedule.
 - The server time and time zone, because schedules depend on them.
-- Storage places, Cloudflare R2 and S3: add, test, edit, remove.
-- A row opens the Backups tab of its database. Restoring happens there.
+- Where backups go, Cloudflare R2 and S3: add, test, edit, remove. The word is "bucket", because "Storage" is the folders of apps (29).
+- A row opens the Backups tab of its database or app. Restoring happens there.
 - The backups that deleted databases left. "Make a new database" asks for a name, a project and an environment.
+- The backups that deleted apps left: download and delete.
 
-**Empty:** what backups need, and one button to add a storage place.
-**Phone:** works. **Server:** one request for the list, `GET /api/databases`.
+**Empty:** what backups need, and one button to add a bucket.
+**Phone:** works. **Server:** `GET /api/databases` and `GET /api/file-backups`.
 
 ### 28. Health
 
@@ -580,13 +581,31 @@ Health owns these. Settings only links here.
 
 **Must have**
 - Every storage folder of every app: folder, app, project, and the size in each environment.
-- Add a folder: choose the app, then type the folder. Say that a deploy then makes the app go offline for a moment, and that the files have no backup.
+- Add a folder: choose the app, then type the folder. Say that a deploy then makes the app go offline for a moment, and that the Backups tab of the app can back up the files.
 - Remove a folder. It asks for its name when it has files.
 - Each app links to its settings, which show the same folders for that app (19).
 
 **Must not:** list the volumes of databases, or any other Docker volume.
 
 **Phone:** works. **Server:** ready. `GET /api/storage`.
+
+### 30. App backups
+
+**Job:** the files of this app can come back.
+
+A tab of an app (12), only when the app has a storage folder or still has backups of one.
+
+**Must have**
+- The folders, the next backup, how big one can be, and how much space all of them can take. Say that space before the schedule is saved, because every backup is a full copy.
+- "Back up now". It says that the app keeps running.
+- The same schedule form as a database (20).
+- Every backup: when, result with the reason in words, why it was made, size. Download, Replace files, delete.
+- Replace files says which folders go back, to when, and which folders the backup does not have. People type the name of the app. HostForge backs up the files of now first.
+- While a restore runs, its three steps. When it fails, why, and that nothing changed.
+
+**Must not:** choose folders per schedule, or offer this for Docker Compose. Say that it does not work there yet.
+
+**Phone:** works. **Server:** ready. `GET|POST|PUT /api/services/:id/file-backups/:environment`.
 
 ### Everywhere: menu, search and theme
 

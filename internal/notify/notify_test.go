@@ -286,6 +286,20 @@ func TestAProblemAndItsEndAreEachOneMessage(t *testing.T) {
 	}
 }
 
+func TestAFailedFileBackupIsAMessageOfItsOwn(t *testing.T) {
+	test := newNotifyTest(t, BackupFailed)
+	// A database backup of the same service says nothing about its files.
+	test.event("database_operation", "failed", "Database backup failed", "")
+	test.work(time.Now())
+	test.event(services.FileBackupEvent, "failed", services.FileBackupMessage+"failed", "")
+	test.event(services.FileBackupEvent, "failed", services.FileBackupMessage+"failed", "")
+	test.event(services.FileBackupEvent, "deleted", "Backup of files deleted", "")
+	test.event(services.FileBackupEvent, "success", services.FileBackupMessage+"success", "")
+	if got, want := test.titles(), []string{"Backup failed: Shop / api (production)", "Backups work again: Shop / api (production)"}; !slices.Equal(got, want) {
+		t.Fatalf("sent=%q, want %q", got, want)
+	}
+}
+
 func TestAMessageThatDoesNotArriveIsTriedAgain(t *testing.T) {
 	test := newNotifyTest(t, DeployFailed)
 	test.deploy("FAILED", "clone_failed")

@@ -108,6 +108,17 @@ Deleting a database is final and has no waiting time. `DELETE /api/services/:ser
 - `GET /api/database-services/:serviceID/apps` lists the apps that have the address of the database in their variables.
 - `GET /api/database-backups/deleted` lists the backups of deleted databases. Restore one with `mode: "new_service"` plus `application_id`, `environment_id` and `name`.
 
+Backups of the files of an app (its storage folders, not the volumes of a Compose file):
+
+- `GET /api/file-backups` returns `apps`, every app and environment with files, with the same backup fields as `GET /api/databases` and `folders` (`path`, and `size_bytes` when Docker answered in time), and `deleted`, the backups that deleted apps left.
+- `GET /api/services/:serviceID/file-backups/:environmentID` returns `schedule` (`null` before the first save), `folders`, `backups` and `last_restore`.
+- `PUT` on the same address saves `{"destination_id", "enabled", "schedule", "timezone", "retention_days"}`. `POST` queues a backup and returns `202`. It needs a saved schedule, which can be off.
+- `GET /api/file-backups/:backupID/download` streams the files as `.tar.gz`. The connection breaks when the backup is damaged, so half a file never looks complete.
+- `POST /api/file-backups/:backupID/restore` takes `{"confirmation": "<service name>"}` and returns `202`. It makes a backup of the current files, unpacks the old ones next to them, stops the app and swaps the two. It takes turns with deploys.
+- `DELETE /api/file-backups/:backupID` deletes the object and the record.
+
+One app in one environment has one backup or restore at a time (`409 file_backup_busy`). `has_files_to_back_up` in `GET /api/services/:serviceID` says whether an app has storage folders or old backups.
+
 Cloudflare R2 destinations derive the provider endpoint from the account ID and use region `auto`; generic storage requires an HTTPS S3-compatible endpoint and region. Generic S3 additionally accepts `server_side_encryption` as empty, `AES256`, or `aws:kms`; `aws:kms` requires `sse_kms_key_id`. R2 clears these provider-specific fields. Both flows perform a write/read/delete bucket probe before encrypted credentials are persisted. Database policies validate standard five-field cron expressions and IANA timezones. Manual and scheduled backups run as short-lived, network-private containers, stream directly through gzip and chunked AES-256-GCM into multipart R2/S3 upload, verify the remote object size, and retain only the wrapped per-backup data key in SQLite. Expired objects are deleted by a retryable retention worker.
 
 Backup restore defaults to `new_service`, which provisions an isolated target with new credentials before applying the encrypted logical backup. `replace_current` requires `target_instance_id` and a `confirmation` exactly matching the target service name. HostForge queues a fresh safety backup first, stops bound application containers during replacement, and automatically restores the safety backup if the requested restore fails. Redis and Valkey use an offline retained-volume RDB replacement; the other engines use their logical restore clients. Both modes return `202` with a durable restore operation.

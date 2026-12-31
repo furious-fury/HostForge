@@ -13,7 +13,7 @@ What comes after 0.10.0, in the order we plan to build it. This is a plan, not a
 
 ## Later
 
-- **Backups of stored files.** Today only databases have backups.
+- **Backups of Docker Compose volumes.** Databases and the storage folders of other apps have backups.
 - **Users and roles**, and access tokens with fewer rights than the admin secret.
 - **GitLab and other Git providers.**
 - **New database versions** without waiting for a HostForge release.

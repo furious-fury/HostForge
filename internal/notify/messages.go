@@ -52,7 +52,22 @@ type eventStore interface {
 	LastEventResult(ctx context.Context, eventType, messageStart, serviceID, environmentID string, before int64) (repository.EventResult, error)
 }
 
-const backupMessage = "Database backup "
+const databaseBackupMessage = "Database backup "
+
+// backupMessageOf returns what the message of a backup result starts with. It
+// is empty for other events.
+func backupMessageOf(event repository.ListedPlatformEvent) string {
+	if event.Status != "failed" && event.Status != "success" {
+		return ""
+	}
+	switch {
+	case event.EventType == "database_operation" && strings.HasPrefix(event.Message, databaseBackupMessage):
+		return databaseBackupMessage
+	case event.EventType == services.FileBackupEvent:
+		return services.FileBackupMessage
+	}
+	return ""
+}
 
 // messageAbout turns an event into a message and its kind. The kind is empty
 // when nobody needs a message about the event.
@@ -81,9 +96,9 @@ func messageAbout(ctx context.Context, store eventStore, event repository.Listed
 		message.Title, message.Text = "Deploy failed: "+place, strings.TrimSpace(reason+"\n"+commitLine(deployment))
 		return DeployFailed, message, nil
 
-	case event.EventType == "database_operation" && strings.HasPrefix(event.Message, backupMessage) && (event.Status == "failed" || event.Status == "success"):
+	case backupMessageOf(event) != "":
 		// One message when backups start to fail, and one when they work again.
-		last, err := store.LastEventResult(ctx, event.EventType, backupMessage, event.ServiceID, event.EnvironmentID, event.ID)
+		last, err := store.LastEventResult(ctx, event.EventType, backupMessageOf(event), event.ServiceID, event.EnvironmentID, event.ID)
 		if err != nil || last.Failed == (event.Status == "failed") {
 			return "", none, err
 		}
@@ -93,7 +108,7 @@ func messageAbout(ctx context.Context, store eventStore, event repository.Listed
 			return BackupFailed, message, nil
 		}
 		message.Title = "Backup failed: " + place
-		message.Text = "The page of the database says why. HostForge tells you when a backup works again."
+		message.Text = "The Backups page of the service says why. HostForge tells you when a backup works again."
 		return BackupFailed, message, nil
 
 	case event.EventType == services.AppHealthEvent:

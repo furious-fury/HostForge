@@ -22,7 +22,7 @@ import { useToast } from "@/toast-provider"
 const kinds: { value: NotificationKind; label: string; detail: string }[] = [
   { value: "deploy_failed", label: "A deploy failed", detail: "With the reason and the commit." },
   { value: "app_crashed", label: "An app stopped working", detail: "After two minutes, and again when it runs." },
-  { value: "backup_failed", label: "A database backup failed", detail: "The first time, and again when backups work." },
+  { value: "backup_failed", label: "A backup failed", detail: "The first time, and again when backups work." },
   { value: "disk_low", label: "The disk is almost full", detail: "Before it blocks your deploys." },
   { value: "deploy_worked", label: "A deploy worked", detail: "One message for every deploy." },
 ]

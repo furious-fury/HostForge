@@ -390,6 +390,59 @@ export type ListedDatabaseDTO = {
   outside_access: boolean
 }
 
+export type FileBackupScheduleDTO = { destination_id: string; enabled: boolean; schedule: string; timezone: string; retention_days: number; next_scheduled_at?: string }
+
+/** One backup of all folders of an app in one environment. The names are from when it was made. */
+export type FileBackupDTO = {
+  id: string
+  service_id: string
+  service_name: string
+  application_id: string
+  application_name: string
+  environment_id: string
+  environment_name: string
+  destination_id: string
+  status: Exclude<DatabaseBackupDTO["status"], "cancelled">
+  trigger_kind: DatabaseBackupDTO["trigger_kind"]
+  folders: string[]
+  /** The size of the files. The bucket has them compressed. */
+  files_size: number
+  stored_size: number
+  error_code?: string
+  expires_at?: string
+  created_at: string
+}
+
+export type FileRestoreDTO = {
+  id: string
+  backup_id: string
+  safety_backup_id: string
+  status: "queued" | "running" | "success" | "failed" | "cancelled"
+  step: string
+  error_code?: string
+  backup_created_at: string
+  created_at: string
+}
+
+/** A folder without a size was not measured in time. */
+export type FileFolderDTO = { path: string; size_bytes?: number }
+
+/** One app in one environment that has files to back up. */
+export type AppWithFilesDTO = {
+  service_id: string
+  service_name: string
+  application_id: string
+  application_name: string
+  environment_id: string
+  environment_name: string
+  folders: FileFolderDTO[]
+  last_backup?: Pick<FileBackupDTO, "status" | "created_at">
+  backup_schedule?: string
+  backup_timezone?: string
+  backup_destination?: string
+  next_backup_at?: string
+}
+
 /** An app that has the address of a database in its variables. */
 export type DatabaseUserDTO = { service_id: string; service_name: string; application_id: string; application_name: string; environment_id: string; environment_name: string }
 
@@ -934,6 +987,8 @@ export const api = {
       service: ServiceDTO
       bindings: ServiceEnvironmentDTO[] | null
       environment_states: ServiceEnvironmentStateDTO[] | null
+      /** A storage folder, or backups from when it had one. Not the volumes of a Compose file. */
+      has_files_to_back_up?: boolean
       database?: { service_id: string; engine: DatabaseEngineDTO["id"]; default_version: string }
       database_instances?: DatabaseInstanceDTO[] | null
       database_bindings?: Record<string, Array<{ id: string; database_instance_id: string; environment_id: string; consumer_service_id: string; variable_key: string; replace_existing: boolean }>> | null
@@ -1016,6 +1071,14 @@ export const api = {
   databaseBackupPolicy: (instanceID: string, signal?: AbortSignal) => apiRequest<{ policy: DatabaseBackupPolicyDTO | null }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { signal }),
   saveDatabaseBackupPolicy: (instanceID: string, input: { destination_id: string; enabled: boolean; schedule: string; timezone: string; retention_days: number }) => apiRequest<{ policy: DatabaseBackupPolicyDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backup-policy`, { method: "PUT", body: JSON.stringify(input) }),
   databaseBackups: (instanceID: string, signal?: AbortSignal) => apiRequest<{ backups: DatabaseBackupDTO[] }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { signal }),
+  fileBackups: (signal?: AbortSignal) => apiRequest<{ apps: AppWithFilesDTO[]; deleted: FileBackupDTO[] }>("/api/file-backups", { signal }),
+  appFileBackups: (serviceID: string, environmentID: string, signal?: AbortSignal) =>
+    apiRequest<{ schedule: FileBackupScheduleDTO | null; folders: FileFolderDTO[]; backups: FileBackupDTO[]; last_restore: FileRestoreDTO | null }>(appFileBackupsPath(serviceID, environmentID), { signal }),
+  createFileBackup: (serviceID: string, environmentID: string) => apiRequest<{ status: "queued" }>(appFileBackupsPath(serviceID, environmentID), { method: "POST" }),
+  saveFileBackupSchedule: (serviceID: string, environmentID: string, input: Omit<FileBackupScheduleDTO, "next_scheduled_at">) =>
+    apiRequest<{ status: "saved" }>(appFileBackupsPath(serviceID, environmentID), { method: "PUT", body: JSON.stringify(input) }),
+  restoreFileBackup: (id: string, confirmation: string) => apiRequest<{ status: "queued" }>(`/api/file-backups/${encodeURIComponent(id)}/restore`, { method: "POST", body: JSON.stringify({ confirmation }) }),
+  deleteFileBackup: (id: string) => apiRequest<{ status: "deleted" }>(`/api/file-backups/${encodeURIComponent(id)}`, { method: "DELETE" }),
   databases: (signal?: AbortSignal) => apiRequest<{ databases: ListedDatabaseDTO[] }>("/api/databases", { signal }),
   deletedDatabaseBackups: (signal?: AbortSignal) => apiRequest<{ backups: DeletedDatabaseBackupDTO[] }>("/api/database-backups/deleted", { signal }),
   createDatabaseBackup: (instanceID: string) => apiRequest<{ backup: DatabaseBackupDTO; operation: DatabaseOperationDTO }>(`/api/database-instances/${encodeURIComponent(instanceID)}/backups`, { method: "POST" }),
@@ -1140,6 +1203,15 @@ export const api = {
   cancelDeployment: (id: string) => apiRequest<{ status: "cancelled" }>("/api/deployments/" + encodeURIComponent(id) + "/cancel", { method: "POST" }),
 }
 
+function appFileBackupsPath(serviceID: string, environmentID: string) {
+  return `/api/services/${encodeURIComponent(serviceID)}/file-backups/${encodeURIComponent(environmentID)}`
+}
+
+/** For a link, so the browser saves the file while it arrives. */
+export function fileBackupDownloadURL(id: string) {
+  return `/api/file-backups/${encodeURIComponent(id)}/download`
+}
+
 export const queryKeys = {
   session: ["session"] as const,
   signInMethods: ["sign-in-methods"] as const,
@@ -1172,6 +1244,8 @@ export const queryKeys = {
   repositoryBranchesRoot: ["repository-branches"] as const,
   compose: (repoURL: string, installationID: number, branch: string, folder: string, file: string) => ["compose", repoURL, installationID, branch, folder, file] as const,
   service: (id: string) => ["services", id] as const,
+  fileBackups: ["file-backups"] as const,
+  appFileBackups: (serviceID: string, environmentID: string) => ["file-backups", serviceID, environmentID] as const,
   storage: ["storage"] as const,
   serviceStorage: (id: string) => ["storage", id] as const,
   domains: (applicationID: string, environmentID: string, serviceID = "") => ["domains", applicationID, environmentID, serviceID] as const,
