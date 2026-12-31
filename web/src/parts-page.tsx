@@ -9,14 +9,17 @@ import {
   GearSixIcon,
   GlobeIcon,
   HeartbeatIcon,
+  PencilSimpleIcon,
   PlusIcon,
   SquaresFourIcon,
+  TrashIcon,
 } from "@/components/icons"
 import { useSearchParams } from "react-router-dom"
 
 import { Alert } from "@/components/alert"
 import { AppSelect } from "@/components/app-select"
 import { History, Meter } from "@/components/blocks"
+import { ActionMenu } from "@/components/action-menu"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { EnvironmentSwitch } from "@/components/environment-switch"
@@ -195,11 +198,12 @@ export function PartsPage() {
             <OptionCards label="Size" className="sm:col-span-2 sm:grid-cols-3" value={size} onChange={setSize} options={[{ value: "small", label: "Small", detail: "512 MB" }, { value: "large", label: "Large", detail: "4 GB" }, { value: "huge", label: "Huge", detail: "The server has too little left", disabled: true }]} />
           </Body>
         </Tray>
-        <Tray title="Dialogs">
+        <Tray title="Dialogs and menus">
           <Body>
             <Row>
               <ConfirmationAction trigger={<Button variant="outline">Restart</Button>} title="Restart shop / web?" description="It is offline for a few seconds." confirmLabel="Restart" />
               <ConfirmationAction destructive trigger={<Button variant="destructive">Delete database</Button>} title="Delete orders-db?" description="Its data is gone at once, and nobody can get it back." confirmLabel="Delete database" confirmationText="orders-db" />
+              <ActionMenu label="Actions for shop" actions={[{ label: "Rename", icon: PencilSimpleIcon, onSelect: () => {} }, { label: "Delete", icon: TrashIcon, destructive: true, onSelect: () => {} }]} />
             </Row>
           </Body>
         </Tray>

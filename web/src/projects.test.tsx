@@ -99,6 +99,75 @@ describe("the project folders", () => {
   })
 })
 
+describe("the actions of a project", () => {
+  const openMenu = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.click(await screen.findByRole("button", { name: `Actions for ${name}` }))
+    return within(await screen.findByRole("menu"))
+  }
+
+  it("has the actions, with links to the project", async () => {
+    mockServer()
+    const user = open("/projects")
+    const menu = await openMenu(user, "Shop")
+    expect(menu.getAllByRole("menuitem").map(({ textContent }) => textContent)).toEqual(["Rename", "Add a service", "Shared variables", "Archive", "Delete"])
+    expect(menu.getByRole("menuitem", { name: "Shared variables" })).toHaveAttribute("href", "/projects/shop/production/variables")
+    await user.click(menu.getByRole("menuitem", { name: "Add a service" }))
+    await waitFor(() => expect(address()).toBe("/projects/shop/services/new?environment=production"))
+  })
+
+  it("renames the project, and gives the focus back", async () => {
+    mockServer()
+    const update = vi.spyOn(api, "updateApplication").mockResolvedValue({ application: shop })
+    const user = open("/projects")
+    await user.click((await openMenu(user, "Shop")).getByRole("menuitem", { name: "Rename" }))
+    const dialog = within(await screen.findByRole("dialog", { name: "Rename Shop" }))
+    const name = dialog.getByLabelText("Name")
+    expect(dialog.getByRole("button", { name: "Rename" })).toBeDisabled()
+    await user.clear(name)
+    expect(name).toHaveAccessibleDescription("The project needs a name.")
+    await user.type(name, " Store {Enter}")
+    expect(update).toHaveBeenCalledWith("shop", { name: "Store" })
+    expect(await screen.findByText("Shop is now Store.")).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for Shop" })).toHaveFocus())
+  })
+
+  it("deletes the project after you type its name", async () => {
+    mockServer({ services: [web] })
+    const remove = vi.spyOn(api, "deleteApplication").mockResolvedValue({ status: "deleted" } as Awaited<ReturnType<typeof api.deleteApplication>>)
+    const user = open("/projects")
+    await user.click((await openMenu(user, "Shop")).getByRole("menuitem", { name: "Delete" }))
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete Shop?" }))
+    expect(dialog.getByText(/^web stops in Production and Staging/)).toBeInTheDocument()
+    expect(dialog.getByRole("button", { name: "Delete project" })).toBeDisabled()
+    await user.type(dialog.getByRole("textbox"), "Shop")
+    vi.mocked(api.applications).mockResolvedValue({ applications: [old] })
+    await user.click(dialog.getByRole("button", { name: "Delete project" }))
+    expect(remove).toHaveBeenCalledWith("shop")
+    expect(await screen.findByText("Shop deleted.")).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Shop" })).not.toBeInTheDocument())
+  })
+
+  it("names the databases that must go first", async () => {
+    mockServer()
+    const user = open("/projects")
+    await user.click((await openMenu(user, "Shop")).getByRole("menuitem", { name: "Delete" }))
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Delete the databases of Shop first" }))
+    expect(dialog.getByRole("link", { name: "Open orders-db" })).toHaveAttribute("href", "/projects/shop/services/orders-db/settings")
+    expect(dialog.queryByRole("textbox")).not.toBeInTheDocument()
+    expect(dialog.queryByRole("button", { name: "Delete project" })).not.toBeInTheDocument()
+  })
+
+  it("restores an archived project", async () => {
+    mockServer()
+    const update = vi.spyOn(api, "updateApplication").mockResolvedValue({ application: old })
+    const user = open("/projects?archived=1")
+    const menu = await openMenu(user, "Old blog")
+    expect(menu.getAllByRole("menuitem").map(({ textContent }) => textContent)).toEqual(["Rename", "Restore", "Delete"])
+    await user.click(menu.getByRole("menuitem", { name: "Restore" }))
+    expect(update).toHaveBeenCalledWith("old", { archived: false })
+  })
+})
+
 describe("the list of projects", () => {
   beforeEach(() => window.localStorage.setItem("hostforge-projects-view", "list"))
 

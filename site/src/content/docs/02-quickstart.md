@@ -31,3 +31,11 @@ If the deploy fails, the page says why. You can add variables there and try agai
 1. Choose **New project**, or open a project that you have.
 2. Choose **Add a service**, then the app.
 3. Pick the repository and the branch, check the [build settings](/docs/apps-and-variables), and deploy.
+
+## Rename, archive or delete a project
+
+On the **Projects** page, open the three dots on a project.
+
+- **Rename** changes only the name. Addresses that your apps have stay the same.
+- **Archive** hides the project from the list. Its apps keep running, and a push still deploys them. To get it back, choose **Archived** on the Projects page, then **Restore**.
+- **Delete** removes the project with its apps, deployments, logs, domains and variables. **You cannot undo this.** If the project has databases, delete those first. The menu shows which ones.

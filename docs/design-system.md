@@ -174,6 +174,7 @@ They are in `web/src/components`.
 | **Loading** | Grey shapes in the final layout, so nothing jumps. |
 | **Load error** | What could not load, a Retry button, and the request ID to copy when there is one. |
 | **Message page** | A whole page with one message, for when the menu cannot be shown: the server does not answer, or the page stopped working. It says if apps are affected, and has the button that helps. |
+| **Action menu** | Three dots for the actions of one item in a grid or list. Each action has an icon and says what it does. Delete is last, below a line, in the bad colour. An action that needs an answer opens a dialog, and the dots get the focus back. Not for a page with room for buttons. |
 | **Confirm dialog** | Names the thing and what is lost. Deleting data asks for the name to be typed. On a phone it asks twice instead. |
 | **Command search** | `Ctrl K` on desktop, a search button on a phone. It reaches every project, service and setting. |
 

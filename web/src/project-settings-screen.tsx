@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query"
+import { useMutation } from "@tanstack/react-query"
 import { type FormEvent, type ReactNode, useState } from "react"
 import { Link, useNavigate, useSearchParams } from "react-router-dom"
 
-import { api, type EnvironmentDTO, queryKeys } from "@/api"
+import { api, type EnvironmentDTO } from "@/api"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { Field } from "@/components/field"
 import { Page } from "@/components/page"
@@ -16,6 +16,7 @@ import { errorText } from "@/lib/format"
 import { textLink } from "@/lib/links"
 import type { ProjectDetail } from "@/lib/services"
 import { LoadedProject } from "@/project-page"
+import { deletionText, useArchiveProject, useDeleteProject, useRefreshProjects } from "@/project-mutations"
 import { SaveRow } from "@/save-row"
 import { useToast } from "@/toast-provider"
 
@@ -36,11 +37,6 @@ export function ProjectSettingsScreen({ projectID }: { projectID: string }) {
       )}
     </LoadedProject>
   )
-}
-
-function useRefreshProjects() {
-  const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: queryKeys.applications })
 }
 
 function Details({ project: { application } }: { project: ProjectDetail }) {
@@ -108,14 +104,8 @@ function Environments({ projectID, environments }: { projectID: string; environm
 }
 
 function Archive({ project: { application } }: { project: ProjectDetail }) {
-  const toast = useToast()
-  const refresh = useRefreshProjects()
   const { archived } = application
-  const change = useMutation({
-    mutationFn: () => api.updateApplication(application.id, { archived: !archived }),
-    onSuccess: async () => { toast(archived ? `${application.name} is back in the list.` : `${application.name} archived.`); await refresh() },
-    onError: (error) => toast(`Could not ${archived ? "restore" : "archive"} ${application.name}. ${errorText(error)}`, { tone: "error", duration: 8000 }),
-  })
+  const change = useArchiveProject(application)
   return (
     <Tray title={archived ? "Restore" : "Archive"}>
       <Row action={<Button variant="outline" busy={change.isPending} onClick={() => change.mutate()}>{archived ? "Restore project" : "Archive project"}</Button>}>
@@ -127,22 +117,12 @@ function Archive({ project: { application } }: { project: ProjectDetail }) {
   )
 }
 
-function Delete({ project: { application, environments, services } }: { project: ProjectDetail }) {
-  const toast = useToast()
+function Delete({ project }: { project: ProjectDetail }) {
+  const { application, services } = project
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const apps = services.filter(({ service_type }) => service_type === "application")
   const databases = services.filter(({ service_type }) => service_type === "database")
-  const remove = useMutation({
-    mutationFn: () => api.deleteApplication(application.id),
-    onSuccess: async () => {
-      toast(`${application.name} deleted.`)
-      navigate("/projects", { replace: true })
-      queryClient.removeQueries({ queryKey: queryKeys.application(application.id) })
-      await Promise.all([queryKeys.applications, ["deployments"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
-    },
-    onError: (error) => toast(`Could not delete ${application.name}. ${error.message === "application_has_database_services" ? "Delete its databases first." : errorText(error)}`, { tone: "error", duration: 8000 }),
-  })
+  const remove = useDeleteProject(application, () => navigate("/projects", { replace: true }))
 
   // The server refuses this, so say it before anyone tries.
   if (databases.length) return (
@@ -152,14 +132,13 @@ function Delete({ project: { application, environments, services } }: { project:
       </Row>
     </Tray>
   )
-  const what = apps.length ? `${apps.map(({ name }) => name).join(", ")} ${apps.length === 1 ? "stops" : "stop"} in ${environments.map(({ name }) => name).join(" and ")}. ` : ""
   return (
     <Tray title="Delete">
       <Row action={(
         <ConfirmationAction
           destructive
           title={`Delete ${application.name}?`}
-          description={`${what}The project, its deployments, logs, domains and variables are gone, and nobody can get them back.`}
+          description={deletionText(project)}
           confirmLabel="Delete project"
           confirmationText={application.name}
           onConfirm={() => remove.mutate()}

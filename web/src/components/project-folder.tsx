@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { Link } from "react-router-dom"
 
 import { StatusDot, type Tone } from "@/components/status"
@@ -10,10 +11,12 @@ type ProjectFolderProps = {
   detail: string
   /** Grey, for an archived project. */
   muted?: boolean
+  /** The three dots in the corner. */
+  menu?: ReactNode
 }
 
 /** A folder: the back and its tab in the accent, and a card as the front. */
-export function ProjectFolder({ name, href, status, detail, muted = false }: ProjectFolderProps) {
+export function ProjectFolder({ name, href, status, detail, muted = false, menu }: ProjectFolderProps) {
   return (
     <div className="group relative pt-11">
       {/* The back ends behind the middle of the front, so no colour shows around the lower corners. */}
@@ -22,7 +25,8 @@ export function ProjectFolder({ name, href, status, detail, muted = false }: Pro
         <div className="size-full rounded-tr-tray bg-current" />
       </div>
       <div className="relative flex h-28 flex-col justify-between rounded-tray border bg-card p-3.5 shadow-raised transition-[translate,border-color] duration-200 group-hover:translate-y-1 group-hover:border-muted-foreground motion-reduce:transition-none">
-        <Link to={href} className="focus-ring truncate rounded-sm text-heading font-semibold after:absolute after:inset-x-0 after:-top-11 after:bottom-0" title={name}>{name}</Link>
+        <Link to={href} className="focus-ring mr-9 truncate rounded-sm text-heading font-semibold after:absolute after:inset-x-0 after:-top-11 after:bottom-0" title={name}>{name}</Link>
+        {menu && <div className="absolute top-1 right-1">{menu}</div>}
         <p className="flex items-center justify-between gap-3 text-small text-muted-foreground">
           <span className="inline-flex min-w-0 items-center gap-2"><StatusDot tone={status.tone} /><span className="truncate">{status.label}</span></span>
           <span className="shrink-0">{detail}</span>

@@ -171,6 +171,7 @@ The title says "Welcome back" with your name, or "Overview" without one.
 - Name, health for each environment, last deploy, number of services and domains. Health comes from the services themselves, because the counts of the server miss a crash. An archived project has only the counts.
 - Search. A filter for archived projects.
 - **Two views, grid first.** In the grid each project is a folder in the theme colour. The front has the name, one status and the number of services. The list has the facts above. The browser remembers the view.
+- **Actions of a project**, behind three dots in both views: Rename, Add a service, Shared variables, Archive and Delete. An archived project has Rename, Restore and Delete. Rename and Delete do the same as Project settings (9). Delete names the databases that must go first.
 - "New project".
 
 **Phone:** made for. **Server:** ready.

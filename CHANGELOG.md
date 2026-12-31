@@ -11,6 +11,10 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
+- **Actions for a project on the Projects page.** The three dots on a project
+  rename, archive or delete it, or open its shared variables and the page to add a
+  service. When a project still has databases, the menu lists them, because they
+  must be deleted first.
 - **A command before each deploy.** The settings of an app have a field for a
   command that runs once in the new version before it goes live, such as
   `npx prisma migrate deploy`. It has the variables, databases and storage of the
