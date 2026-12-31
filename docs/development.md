@@ -4,7 +4,7 @@ The product surface is `cmd/server` plus the browser UI. There is no separate op
 
 ## Prerequisites
 
-- Go 1.25+
+- Go 1.27.5 or newer. An older `go` command downloads the right version by itself.
 - Git, Docker Engine, `buildctl`, and a running BuildKit daemon
 - Node.js/npm for `web/` and `site/`
 

@@ -1,0 +1,37 @@
+name: Known security problems
+
+# A new problem can be found in code that did not change, so this also runs
+# every Monday on main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: known-problems-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: Go and its packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      # Fails only for problems in code that HostForge calls.
+      - name: Scan
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...

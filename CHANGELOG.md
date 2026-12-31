@@ -106,6 +106,10 @@ changes, since the API has not yet reached 1.0 stability.
   only scripts of HostForge. On your own domain, it always uses HTTPS. API clients
   and GitHub work as before. If you put your own proxy in front of HostForge, it
   must pass on the `Host` header.
+- HostForge is built with Go 1.27.5 and with current versions of its packages for
+  Git, encryption and networking. The scan for known security problems finds none
+  that HostForge can reach. GitHub now repeats this scan on every change and once a
+  week.
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.
   Most of them are in server features that HostForge does not use.
 

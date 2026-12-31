@@ -11,7 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/docker/docker/pkg/stdcopy"
+	"github.com/moby/moby/api/pkg/stdcopy"
 )
 
 func TestEnsureEnvironmentNetworkCreatesOwnedBridge(t *testing.T) {
@@ -338,11 +338,10 @@ func TestRemoveDatabaseGatewayLinkNetworkTreatsMissingAsRemoved(t *testing.T) {
 }
 
 func TestReadContainerLogsReturnsBoundedDemultiplexedTail(t *testing.T) {
+	const line = "database system is ready\n"
 	var framed bytes.Buffer
-	writer := stdcopy.NewStdWriter(&framed, stdcopy.Stdout)
-	if _, err := writer.Write([]byte("database system is ready\n")); err != nil {
-		t.Fatal(err)
-	}
+	framed.Write([]byte{byte(stdcopy.Stdout), 0, 0, 0, 0, 0, 0, byte(len(line))})
+	framed.WriteString(line)
 	dockerClient := newDockerHTTPTestClient(t, func(request *http.Request) (*http.Response, error) {
 		if request.URL.Query().Get("tail") != "25" || request.URL.Query().Get("timestamps") != "1" {
 			t.Fatalf("unexpected log options: %s", request.URL.RawQuery)
