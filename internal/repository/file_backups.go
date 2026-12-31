@@ -528,9 +528,15 @@ func (s *Store) updateFileBackup(ctx context.Context, set, id, condition string,
 const fileBackupIsUsed = `EXISTS(SELECT 1 FROM file_restores r JOIN operations o ON o.id=r.operation_id WHERE (r.backup_id=b.id OR r.safety_backup_id=b.id) AND o.status IN ('queued','running'))`
 
 // ListExpiredFileBackups returns the backups whose date passed, and those whose
-// deletion did not get to its end.
+// deletion did not get to its end. The last good backup of an app that still
+// exists stays.
 func (s *Store) ListExpiredFileBackups(ctx context.Context, at time.Time) ([]FileBackup, error) {
-	return s.queryFileBackups(ctx, `WHERE (b.status='deleting' OR b.status IN ('success','failed') AND b.expires_at<=?) AND NOT `+fileBackupIsUsed+` ORDER BY b.expires_at,b.id LIMIT 100`, at.UTC().Format(time.RFC3339))
+	return s.queryFileBackups(ctx, `
+		WHERE (b.status='deleting' OR b.status='failed' AND b.expires_at<=?1 OR b.status='success' AND b.expires_at<=?1 AND (
+		    NOT EXISTS (SELECT 1 FROM service_environments se WHERE se.service_id=b.service_id AND se.environment_id=b.environment_id)
+		    OR EXISTS (SELECT 1 FROM file_backups newer
+		        WHERE newer.service_id=b.service_id AND newer.environment_id=b.environment_id AND newer.status='success' AND (newer.created_at,newer.id)>(b.created_at,b.id))))
+		  AND NOT `+fileBackupIsUsed+` ORDER BY b.expires_at,b.id LIMIT 100`, at.UTC().Format(time.RFC3339))
 }
 
 // StartFileBackupDeletion marks a backup, so that nobody restores it while its
