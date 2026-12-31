@@ -5,12 +5,14 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
 	gogit "github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 )
 
@@ -30,7 +32,8 @@ func WorktreeDir(scope, repoURL, branch string) string {
 	return hex.EncodeToString(h[:16])
 }
 
-// CloneOrUpdate clones repoURL into destDir, or opens and pulls if dest is already a repo.
+// CloneOrUpdate puts the newest code of a branch into destDir. It clones the
+// repository the first time, and fetches only what is new after that.
 func CloneOrUpdate(ctx context.Context, repoURL, branch, destDir string, auth AuthOptions) error {
 	if err := os.MkdirAll(filepath.Dir(destDir), 0o755); err != nil {
 		return fmt.Errorf("mkdir parent: %w", err)
@@ -38,7 +41,7 @@ func CloneOrUpdate(ctx context.Context, repoURL, branch, destDir string, auth Au
 
 	gitDir := filepath.Join(destDir, ".git")
 	if st, err := os.Stat(gitDir); err == nil && st.IsDir() {
-		return pull(ctx, repoURL, destDir, branch, auth)
+		return update(ctx, repoURL, destDir, branch, auth)
 	}
 	if _, err := os.Stat(destDir); err == nil {
 		if err := os.RemoveAll(destDir); err != nil {
@@ -63,25 +66,50 @@ func CloneOrUpdate(ctx context.Context, repoURL, branch, destDir string, auth Au
 	return nil
 }
 
-func pull(ctx context.Context, repoURL, repoPath, branch string, auth AuthOptions) error {
+// update makes the folder the same as the branch on GitHub. It does not pull: a
+// pull refuses a branch that was force pushed, and a folder that looks changed.
+func update(ctx context.Context, repoURL, repoPath, branch string, auth AuthOptions) error {
+	source := plumbing.HEAD
+	if branch != "" {
+		source = plumbing.NewBranchReferenceName(branch)
+	}
 	repo, err := gogit.PlainOpen(repoPath)
 	if err != nil {
 		return fmt.Errorf("git open: %w", err)
 	}
-	wt, err := repo.Worktree()
+	if err := fetch(ctx, repo, repoURL, source.String(), auth); err != nil {
+		return err
+	}
+	newest, err := repo.Reference(fetchedRef, true)
+	if err != nil {
+		return fmt.Errorf("git fetch: %w", err)
+	}
+	return checkout(repo, newest.Hash())
+}
+
+// fetchedRef points at what the last fetch got.
+const fetchedRef = plumbing.ReferenceName("refs/hostforge/fetched")
+
+// fetch gets a branch or a single commit from GitHub.
+func fetch(ctx context.Context, repo *gogit.Repository, repoURL, source string, auth AuthOptions) error {
+	err := repo.FetchContext(ctx, &gogit.FetchOptions{
+		RemoteName: "origin",
+		RefSpecs:   []config.RefSpec{config.RefSpec("+" + source + ":" + fetchedRef.String())},
+		Auth:       authMethodForRepo(repoURL, auth),
+	})
+	if err != nil && !errors.Is(err, gogit.NoErrAlreadyUpToDate) {
+		return fmt.Errorf("git fetch: %w", err)
+	}
+	return nil
+}
+
+func checkout(repo *gogit.Repository, commit plumbing.Hash) error {
+	worktree, err := repo.Worktree()
 	if err != nil {
 		return fmt.Errorf("worktree: %w", err)
 	}
-	pullOpts := &gogit.PullOptions{
-		RemoteName: "origin",
-		Auth:       authMethodForRepo(repoURL, auth),
-	}
-	if branch != "" {
-		pullOpts.ReferenceName = plumbing.NewBranchReferenceName(branch)
-		pullOpts.SingleBranch = true
-	}
-	if err := wt.PullContext(ctx, pullOpts); err != nil && err != gogit.NoErrAlreadyUpToDate {
-		return fmt.Errorf("git pull: %w", err)
+	if err := worktree.Checkout(&gogit.CheckoutOptions{Hash: commit, Force: true}); err != nil {
+		return fmt.Errorf("checkout commit %s: %w", commit, err)
 	}
 	return nil
 }
@@ -116,7 +144,9 @@ func commitSubject(message string) string {
 	return string(runes)
 }
 
-func CheckoutCommit(repoPath, commitHash string) error {
+// CheckoutCommit changes the folder to one commit. A commit that is not on the
+// branch any more comes from GitHub, which keeps it after a force push.
+func CheckoutCommit(ctx context.Context, repoURL, repoPath, commitHash string, auth AuthOptions) error {
 	hash := plumbing.NewHash(commitHash)
 	if hash.IsZero() {
 		return fmt.Errorf("invalid empty commit hash")
@@ -125,12 +155,10 @@ func CheckoutCommit(repoPath, commitHash string) error {
 	if err != nil {
 		return fmt.Errorf("git open: %w", err)
 	}
-	worktree, err := repo.Worktree()
-	if err != nil {
-		return fmt.Errorf("worktree: %w", err)
+	if _, err := repo.CommitObject(hash); errors.Is(err, plumbing.ErrObjectNotFound) {
+		if err := fetch(ctx, repo, repoURL, hash.String(), auth); err != nil {
+			return err
+		}
 	}
-	if err := worktree.Checkout(&gogit.CheckoutOptions{Hash: hash, Force: true}); err != nil {
-		return fmt.Errorf("checkout commit %s: %w", commitHash, err)
-	}
-	return nil
+	return checkout(repo, hash)
 }

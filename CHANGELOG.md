@@ -93,6 +93,10 @@ changes, since the API has not yet reached 1.0 stability.
 - **A backup no longer hangs when the bucket stops answering.** If the upload broke
   in the middle, the backup waited forever, and so did every later backup of that
   database. Now it fails with a message, and the next one can start.
+- **Deploys work after a force push.** After one, every later deploy of the app
+  failed. The same happened to a repository that has a link to an absolute path.
+- **You can roll back to a version that is not on the branch any more**, for
+  example after a force push, or when the app now uses another branch.
 
 ### Security
 
