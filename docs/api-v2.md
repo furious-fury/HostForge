@@ -199,7 +199,7 @@ Persisted HTTP request records include resolved `application_id`, `service_id`, 
 
 - `GET|DELETE /api/github/app`
 - `POST /api/github/app/manifest`
-- `POST /api/github/app/manifest/exchange`
+- `POST /api/github/app/manifest/exchange` with the `code` and `state` that GitHub sends back. Only the client that asked for the manifest can use it, because it needs the cookie of that answer. Without it: `400 github_setup_not_started_here`
 - `GET /api/github/installations`
 - `POST /api/github/installations/sync`
 - `GET /api/github/installations/:installationID/repositories`

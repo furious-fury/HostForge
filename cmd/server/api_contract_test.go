@@ -763,6 +763,43 @@ func TestGitHubManifestExchangeUsesDocumentedRoute(t *testing.T) {
 	assertAPIError(t, legacy, http.StatusNotFound, "route_not_found")
 }
 
+// A link with the code of somebody else must not connect their GitHub App.
+func TestGitHubSetupEndsInTheBrowserThatStartedIt(t *testing.T) {
+	s := newAPITestServer(t)
+	s.cfg.SessionSecret = "0123456789abcdef"
+	post := func(path, body string, cookies ...*http.Cookie) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		for _, cookie := range cookies {
+			request.AddCookie(cookie)
+		}
+		recorder := httptest.NewRecorder()
+		s.handleGitHubAppRoutes(recorder, request)
+		return recorder
+	}
+	started := post("/api/github/app/manifest", `{"url":"https://forge.example.com"}`)
+	cookies := started.Result().Cookies()
+	if len(cookies) != 1 || !cookies[0].HttpOnly {
+		t.Fatalf("cookies=%v", cookies)
+	}
+	payload := decodeResponse(t, started)
+	state, _ := payload["state"].(string)
+	if postURL, _ := payload["post_url"].(string); state == "" || !strings.HasSuffix(postURL, "?state="+state) {
+		t.Fatalf("state=%q post_url=%v", state, payload["post_url"])
+	}
+
+	const exchange = "/api/github/app/manifest/exchange"
+	assertAPIError(t, post(exchange, `{"code":"theirs"}`), http.StatusBadRequest, "github_setup_not_started_here")
+	assertAPIError(t, post(exchange, `{"code":"theirs","state":"`+state+`"}`), http.StatusBadRequest, "github_setup_not_started_here")
+	assertAPIError(t, post(exchange, `{"code":"theirs","state":"other"}`, cookies...), http.StatusBadRequest, "github_setup_not_started_here")
+
+	mine := httptest.NewRequest(http.MethodPost, exchange, nil)
+	mine.AddCookie(cookies[0])
+	if !s.startedGitHubSetup(mine, state) {
+		t.Fatal("the browser that started the setup cannot end it")
+	}
+}
+
 func TestObservabilityFeedsRejectInvalidPagination(t *testing.T) {
 	s := newAPITestServer(t)
 	for _, path := range []string{

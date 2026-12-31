@@ -1183,7 +1183,7 @@ export const api = {
   githubApp: (signal?: AbortSignal) => apiRequest<{ app: { configured: boolean; app_id?: number; slug?: string; html_url?: string; updated_at?: string } }>("/api/github/app", { signal }),
   deleteGitHubApp: () => apiRequest<{ status: "deleted" }>("/api/github/app", { method: "DELETE" }),
   githubManifest: (input: { name: string; url: string; callback_url: string; webhook_url?: string }) => apiRequest<{ manifest: Record<string, unknown>; post_url: string; callback_url: string; webhook_url: string }>("/api/github/app/manifest", { method: "POST", body: JSON.stringify(input) }),
-  githubManifestExchange: (code: string) => apiRequest<{ app: { configured: boolean; app_id: number; slug: string }; install_url: string }>("/api/github/app/manifest/exchange", { method: "POST", body: JSON.stringify({ code }) }),
+  githubManifestExchange: (code: string, state: string) => apiRequest<{ app: { configured: boolean; app_id: number; slug: string }; install_url: string }>("/api/github/app/manifest/exchange", { method: "POST", body: JSON.stringify({ code, state }) }),
   githubWebhook: (signal?: AbortSignal) => apiRequest<GitHubWebhookDTO>("/api/github/webhook", { signal }),
   githubInstallations: (signal?: AbortSignal) => apiRequest<{ installations: GitHubInstallationDTO[] | null }>("/api/github/installations", { signal }).then((payload) => ({ ...payload, installations: payload.installations ?? [] })),
   syncGitHubInstallations: () => apiRequest<{ installations: GitHubInstallationDTO[] | null }>("/api/github/installations/sync", { method: "POST" }).then((payload) => ({ ...payload, installations: payload.installations ?? [] })),

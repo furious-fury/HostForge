@@ -57,9 +57,9 @@ it("does not offer to stay when the old address stops", async () => {
 
 it("spends the code from GitHub before it moves", async () => {
   const exchange = vi.spyOn(api, "githubManifestExchange").mockRejectedValue(new Error("used"))
-  open(undefined, "/setup?code=abc")
+  open(undefined, "/setup?code=abc&state=xyz")
   expect(await screen.findByText("GitHub did not connect")).toBeInTheDocument()
-  expect(exchange).toHaveBeenCalledWith("abc")
+  expect(exchange).toHaveBeenCalledWith("abc", "xyz")
 })
 
 it("explains the browser warning on the sign-in page", () => {
