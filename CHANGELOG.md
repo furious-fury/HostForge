@@ -61,6 +61,12 @@ changes, since the API has not yet reached 1.0 stability.
 - The website has the look of the dashboard: a new landing page and docs that match.
   On a phone, the docs have a menu now, so every page is within reach.
 
+### Fixed
+
+- **A backup no longer hangs when the bucket stops answering.** If the upload broke
+  in the middle, the backup waited forever, and so did every later backup of that
+  database. Now it fails with a message, and the next one can start.
+
 ### Security
 
 - The dashboard uses `react-router` 7.18.8, which fixes known security problems.

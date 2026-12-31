@@ -1080,66 +1080,40 @@ func processDatabaseBackup(
 	objectKey := strings.Trim(strings.Join([]string{destination.ObjectPrefix, databaseService.Engine, service.ApplicationID, instance.EnvironmentID, instance.ID, datePath, backup.ID + ".hfbk"}, "/"), "/")
 	_, _ = store.UpdateDatabaseOperation(ctx, operation.ID, "running", "dump_stream", 25, "", "")
 
-	backupCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	rawReader, rawWriter := io.Pipe()
-	encryptedReader, encryptedWriter := io.Pipe()
-	type encryptionResult struct {
-		checksum string
-		size     int64
-		err      error
-	}
-	encryptionDone := make(chan encryptionResult, 1)
-	go func() {
-		checksum, size, encryptErr := backupstorage.CompressAndEncrypt(backupCtx, rawReader, encryptedWriter, dataKey)
-		_ = encryptedWriter.CloseWithError(encryptErr)
-		encryptionDone <- encryptionResult{checksum: checksum, size: size, err: encryptErr}
-	}()
-	uploadDone := make(chan error, 1)
-	go func() {
-		uploadErr := storage.Put(backupCtx, objectKey, encryptedReader, "application/vnd.hostforge.database-backup")
-		_ = encryptedReader.CloseWithError(uploadErr)
-		uploadDone <- uploadErr
-	}()
-	jobErr := docker.RunManagedJobAndStream(backupCtx, dockerClient, docker.ManagedJobOptions{
-		ImageRef: instance.ImageRef, ContainerName: "hostforge-backup-" + backup.ID[:12],
-		NetworkName: docker.EnvironmentNetworkName(instance.EnvironmentID), Command: command, Env: env,
-		Labels: map[string]string{docker.ApplicationIDLabel: service.ApplicationID, docker.EnvironmentIDLabel: instance.EnvironmentID, docker.ServiceIDLabel: service.ID, docker.InstanceIDLabel: instance.ID},
-	}, rawWriter)
-	_ = rawWriter.CloseWithError(jobErr)
-	encryption := <-encryptionDone
-	uploadErr := <-uploadDone
-	if jobErr != nil || encryption.err != nil || uploadErr != nil {
-		cancel()
+	checksum, size, err := uploadEncrypted(ctx, dataKey,
+		func(ctx context.Context, out io.Writer) error {
+			return docker.RunManagedJobAndStream(ctx, dockerClient, docker.ManagedJobOptions{
+				ImageRef: instance.ImageRef, ContainerName: "hostforge-backup-" + backup.ID[:12],
+				NetworkName: docker.EnvironmentNetworkName(instance.EnvironmentID), Command: command, Env: env,
+				Labels: map[string]string{docker.ApplicationIDLabel: service.ApplicationID, docker.EnvironmentIDLabel: instance.EnvironmentID, docker.ServiceIDLabel: service.ID, docker.InstanceIDLabel: instance.ID},
+			}, out)
+		},
+		func(ctx context.Context, in io.Reader) error {
+			return storage.Put(ctx, objectKey, in, "application/vnd.hostforge.database-backup")
+		})
+	if err != nil {
 		_ = storage.Delete(context.WithoutCancel(ctx), objectKey)
-		cause := jobErr
-		if cause == nil {
-			cause = encryption.err
-		}
-		if cause == nil {
-			cause = uploadErr
-		}
-		failBackup("database_backup_stream_failed", cause)
+		failBackup("database_backup_stream_failed", err)
 		return
 	}
 	_, _ = store.UpdateDatabaseOperation(ctx, operation.ID, "running", "verify_object", 90, "", "")
 	remoteSize, err := storage.Size(ctx, objectKey)
-	if err != nil || remoteSize != encryption.size {
+	if err != nil || remoteSize != size {
 		_ = storage.Delete(context.WithoutCancel(ctx), objectKey)
 		if err == nil {
-			err = fmt.Errorf("uploaded backup size mismatch: expected %d, got %d", encryption.size, remoteSize)
+			err = fmt.Errorf("uploaded backup size mismatch: expected %d, got %d", size, remoteSize)
 		}
 		failBackup("database_backup_verification_failed", err)
 		return
 	}
-	if _, err := store.CompleteDatabaseBackup(ctx, backup.ID, repository.CompleteDatabaseBackupInput{Status: "success", ObjectKey: objectKey, ArchiveFormat: archiveFormat, Checksum: encryption.checksum, CompressedSize: encryption.size, EncryptionAlgorithm: "AES-256-GCM-CHUNKED", EncryptedDataKey: encryptedDataKey}); err != nil {
+	if _, err := store.CompleteDatabaseBackup(ctx, backup.ID, repository.CompleteDatabaseBackupInput{Status: "success", ObjectKey: objectKey, ArchiveFormat: archiveFormat, Checksum: checksum, CompressedSize: size, EncryptionAlgorithm: "AES-256-GCM-CHUNKED", EncryptedDataKey: encryptedDataKey}); err != nil {
 		_ = storage.Delete(context.WithoutCancel(ctx), objectKey)
 		fail("database_backup_state_failed", err)
 		return
 	}
 	_, _ = store.UpdateDatabaseOperation(ctx, operation.ID, "success", "backup_complete", 100, "", "")
 	if log != nil {
-		log.Info("database backup completed", "backup_id", backup.ID, "instance_id", instance.ID, "engine", databaseService.Engine, "size", encryption.size)
+		log.Info("database backup completed", "backup_id", backup.ID, "instance_id", instance.ID, "engine", databaseService.Engine, "size", size)
 	}
 }
 
