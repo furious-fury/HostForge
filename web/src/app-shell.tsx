@@ -6,7 +6,7 @@ import { api, queryKeys } from "@/api"
 import { BrandMark } from "@/components/brand-mark"
 import { Alert } from "@/components/alert"
 import { BottomBar } from "@/components/bottom-bar"
-import { ActivityIcon, ArchiveIcon, CaretRightIcon, ChartBarIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon, StorageIcon } from "@/components/icons"
+import { ActivityIcon, ArchiveIcon, CaretRightIcon, ChartBarIcon, DatabaseIcon, DeployIcon, FolderIcon, GearSixIcon, GlobeIcon, HeartbeatIcon, JobsIcon, MagnifyingGlassIcon, PlusIcon, SidebarFoldIcon, SidebarOpenIcon, SignOutIcon, SquaresFourIcon, StorageIcon } from "@/components/icons"
 import { type MenuGroup, type MenuItem, SideMenu } from "@/components/side-menu"
 import { Status } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -52,12 +52,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const projects: MenuItem = { label: "Projects", href: "/projects", icon: FolderIcon }
   const databases: MenuItem = { label: "Databases", href: "/databases", icon: DatabaseIcon }
   const storage: MenuItem = { label: "Storage", href: "/storage", icon: StorageIcon }
+  const jobs: MenuItem = { label: "Jobs", href: "/jobs", icon: JobsIcon }
   const domains: MenuItem = { label: "Domains", href: "/domains", icon: GlobeIcon }
   const deployments: MenuItem = { label: "Deployments", href: "/deployments", icon: DeployIcon, count: running.length }
   const activity: MenuItem = { label: "Activity", href: "/activity", icon: ActivityIcon }
   // An item joins when its page works. The full list is in the plan.
   const menu: MenuGroup[] = [
-    { label: "Workspace", items: [overview, projects, databases, storage, domains] },
+    { label: "Workspace", items: [overview, projects, databases, storage, jobs, domains] },
     { label: "History", items: [deployments, activity] },
     { label: "Server", items: [
       { label: "Observability", href: "/observability", icon: ChartBarIcon },
@@ -243,6 +244,8 @@ function Breadcrumbs() {
       ? [{ label: "Projects", href: "/projects" }]
       : root === "databases"
         ? [{ label: "Databases", href: "/databases" }, { label: "Add a database" }]
+        : root === "jobs"
+          ? [{ label: "Jobs", href: "/jobs" }, { label: "Add a job" }]
         : root === "backups"
           ? [{ label: "Backups", href: "/backups" }, { label: rest[0] === "new" ? "Add a bucket" : "Edit bucket" }]
           : []

@@ -38,6 +38,7 @@ const pageWords: Record<string, { detail: string; words?: string }> = {
   "/projects": { detail: "What is deployed here" },
   "/databases": { detail: "Every database and its last backup", words: "postgres postgresql mysql mariadb mongodb redis valkey storage" },
   "/storage": { detail: "Folders that keep the files of your apps", words: "volumes files uploads sqlite disk persistent" },
+  "/jobs": { detail: "Commands that your apps run at fixed times", words: "scheduled schedule cron tasks timer" },
   "/domains": { detail: "Every address and if it works", words: "urls dns https ssl certificate sslip" },
   "/deployments": { detail: "What shipped, and if it worked", words: "deploys history" },
   "/activity": { detail: "What changed, and when", words: "events history log changes" },
