@@ -134,10 +134,10 @@ describe("the code from GitHub", () => {
   it("is used at once, and only once", async () => {
     mockServer()
     const exchange = vi.spyOn(api, "githubManifestExchange").mockResolvedValue(exchanged)
-    open("/setup?code=abc")
+    open("/setup?code=abc&state=xyz")
     await waitFor(() => expect(address()).toBe("/setup"))
     expect(exchange).toHaveBeenCalledTimes(1)
-    expect(exchange.mock.calls[0][0]).toBe("abc")
+    expect(exchange.mock.calls[0].slice(0, 2)).toEqual(["abc", "xyz"])
   })
 
   it("is not used again when GitHub is already connected", async () => {

@@ -128,6 +128,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Security
 
+- **Only the browser that starts the connection to GitHub can finish it.** A link
+  from somebody else cannot connect their GitHub App to your HostForge.
 - **A new token for scripts.** `sudo hostforge new-api-token` replaces the token
   that scripts use for the API. Use it when somebody else may have seen the old one.
 - **Apps are kept further apart.** A Docker Compose file cannot use the image that

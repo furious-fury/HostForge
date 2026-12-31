@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/furious-fury/HostForge/internal/auth"
 	githubapp "github.com/furious-fury/HostForge/internal/github/app"
 	"github.com/furious-fury/HostForge/internal/repository"
 )
@@ -206,7 +208,8 @@ func (s *server) handleGitHubAppManifest(w http.ResponseWriter, r *http.Request)
 	if name == "" {
 		name = "HostForge"
 	}
-	state := fmt.Sprintf("hf-%d", time.Now().UTC().UnixNano())
+	state := randomToken(16)
+	http.SetCookie(w, s.cookie(githubSetupCookie, githubSetupPath, auth.Sign(s.cfg.SessionSecret, signedGitHubSetup, state), githubSetupLifetime))
 
 	// setup_url is where GitHub redirects after the user installs the App.
 	setupURL := callback
@@ -244,8 +247,29 @@ func (s *server) handleGitHubAppManifest(w http.ResponseWriter, r *http.Request)
 	})
 }
 
+// While somebody creates the App on GitHub, their browser keeps the state in a
+// signed cookie. GitHub makes a code work for an hour.
+const (
+	githubSetupCookie   = "hostforge_github_setup"
+	githubSetupPath     = "/api/github/app/manifest"
+	signedGitHubSetup   = "github-setup"
+	githubSetupLifetime = time.Hour
+)
+
 type appExchangeRequest struct {
-	Code string `json:"code"`
+	Code  string `json:"code"`
+	State string `json:"state"`
+}
+
+// startedGitHubSetup says whether this browser asked for the App. Without it, a
+// link with the code of somebody else would connect their App.
+func (s *server) startedGitHubSetup(r *http.Request, state string) bool {
+	cookie, err := r.Cookie(githubSetupCookie)
+	if err != nil {
+		return false
+	}
+	want, ok := auth.Verify(s.cfg.SessionSecret, signedGitHubSetup, cookie.Value)
+	return ok && want != "" && subtle.ConstantTimeCompare([]byte(want), []byte(state)) == 1
 }
 
 // handleGitHubAppExchange redeems the one-time manifest code for App credentials
@@ -271,6 +295,11 @@ func (s *server) handleGitHubAppExchange(w http.ResponseWriter, r *http.Request)
 	code := strings.TrimSpace(req.Code)
 	if code == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "manifest_code_required"})
+		return
+	}
+
+	if !s.startedGitHubSetup(r, req.State) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"status": "error", "error": "github_setup_not_started_here"})
 		return
 	}
 
@@ -336,6 +365,7 @@ func (s *server) handleGitHubAppExchange(w http.ResponseWriter, r *http.Request)
 		installURL = fmt.Sprintf("https://github.com/apps/%s/installations/new", meta.Slug)
 	}
 
+	http.SetCookie(w, s.cookie(githubSetupCookie, githubSetupPath, "", -1))
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "app": apiGitHubApp{
 		Configured: true,
 		AppID:      meta.AppID,

@@ -188,12 +188,12 @@ describe("apiRequest", () => {
     }), { status: 200 }))
     vi.stubGlobal("fetch", fetchMock)
 
-    await api.githubManifestExchange("one-time-code")
+    await api.githubManifestExchange("one-time-code", "abc123")
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/github/app/manifest/exchange",
       expect.objectContaining({
         method: "POST",
-        body: JSON.stringify({ code: "one-time-code" }),
+        body: JSON.stringify({ code: "one-time-code", state: "abc123" }),
         credentials: "same-origin",
       }),
     )

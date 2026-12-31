@@ -88,7 +88,7 @@ export function SetupScreen() {
 
   if (!connected) return (
     <SetupPage title="Connect GitHub" intro="HostForge gets the code of your apps from there." steps={state.finished ? undefined : steps} current="GitHub" done={state.finished} exit={state.finished ? "Go to Overview" : undefined}>
-      <GitHubStep app={app} paused={accounts.data.installations.length > 0} code={code} />
+      <GitHubStep app={app} paused={accounts.data.installations.length > 0} code={code} state={search.get("state") ?? ""} />
     </SetupPage>
   )
 
@@ -275,9 +275,9 @@ function submitManifest(postURL: string, manifest: Record<string, unknown>) {
 /** Runs when the page opens and when you ask, never by itself after that. */
 const once = { retry: false, staleTime: Infinity, refetchOnWindowFocus: false, refetchOnReconnect: false } as const
 
-type GitHubStepProps = { app: { configured: boolean; slug?: string }; paused: boolean; code: string | null }
+type GitHubStepProps = { app: { configured: boolean; slug?: string }; paused: boolean; code: string | null; state: string }
 
-function GitHubStep({ app, paused, code }: GitHubStepProps) {
+function GitHubStep({ app, paused, code, state }: GitHubStepProps) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const refresh = () => Promise.all([queryKeys.githubApp, queryKeys.githubInstallations, queryKeys.githubRepositoriesRoot].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
@@ -295,7 +295,7 @@ function GitHubStep({ app, paused, code }: GitHubStepProps) {
   const exchange = useQuery({
     queryKey: ["github-code", code],
     queryFn: async () => {
-      const { install_url } = await api.githubManifestExchange(code!)
+      const { install_url } = await api.githubManifestExchange(code!, state)
       await refresh()
       if (install_url) window.location.assign(install_url)
       else navigate("/setup", { replace: true })
