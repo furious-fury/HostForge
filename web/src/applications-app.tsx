@@ -74,6 +74,7 @@ const DatabaseBackupsScreen = lazy(() => loadDatabaseBackups().then((module) => 
 const FileBackupsScreen = lazy(() => loadFileBackups().then((module) => ({ default: module.FileBackupsScreen })))
 const JobsScreen = lazy(() => loadJobs().then((module) => ({ default: module.JobsScreen })))
 const JobScreen = lazy(() => loadJobs().then((module) => ({ default: module.JobScreen })))
+const AllJobsScreen = lazy(() => loadJobs().then((module) => ({ default: module.AllJobsScreen })))
 const AddJobScreen = lazy(() => loadJobs().then((module) => ({ default: module.AddJobScreen })))
 const DatabaseSettingsScreen = lazy(() => loadDatabaseSettings().then((module) => ({ default: module.DatabaseSettingsScreen })))
 const OldServiceAddress = lazy(() => loadOldServiceAddress().then((module) => ({ default: module.OldServiceAddress })))
@@ -108,6 +109,8 @@ function screenAt(path: string) {
   if (path === "/") return <OverviewScreen />
   if (path === "/databases") return <DatabasesScreen />
   if (path === "/storage") return <StorageScreen />
+  if (path === "/jobs") return <AllJobsScreen />
+  if (path === "/jobs/new") return <AddJobScreen />
   if (path === "/databases/new") return <AddDatabaseScreen />
   if (path === "/observability") return <ObservabilityScreen tab="Server" />
   if (path === "/observability/deploys") return <ObservabilityScreen tab="Deploys" />

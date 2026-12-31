@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type FormEvent, useMemo, useState } from "react"
+import { type FormEvent, type ReactNode, useMemo, useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 
 import { api, queryKeys, type ScheduledJobDTO, type ScheduledJobInput, type ScheduledJobRunDTO } from "@/api"
 import { Alert } from "@/components/alert"
+import { AppSelect } from "@/components/app-select"
 import { ConfirmationAction } from "@/components/confirmation-action"
 import { DataTable } from "@/components/data-table"
 import { Facts } from "@/components/facts"
@@ -24,9 +25,11 @@ import { logLines } from "@/lib/deployments"
 import { errorText, timeUntil } from "@/lib/format"
 import { jobPath, type ServicePlace, serviceTabPath, textLink } from "@/lib/links"
 import { isRunningJob, jobProblem, jobTimes, runResult, runTime } from "@/lib/scheduled-jobs"
+import { serviceRows } from "@/lib/services"
 import { cn } from "@/lib/utils"
+import { useProjects } from "@/project-queries"
 import { SaveRow } from "@/save-row"
-import { ScheduleFields, validTimes } from "@/schedule-fields"
+import { LabeledSelect, ScheduleFields, validTimes } from "@/schedule-fields"
 import { ServicePage, type ServicePageData } from "@/service-page"
 import { useToast } from "@/toast-provider"
 
@@ -51,11 +54,11 @@ function Jobs({ place, service, row }: ServicePageData) {
   if (!query.data) return <Tray title="Scheduled jobs">{query.isError ? <LoadError what="the jobs" onRetry={() => void query.refetch()} /> : <LoadingRows label="Loading the jobs" />}</Tray>
 
   const { jobs } = query.data
-  const add = (label: string, variant?: "outline") => <Button asChild variant={variant}><Link to={jobPath(place, "new")}><PlusIcon />{label}</Link></Button>
+  const add = (variant?: "outline") => <Button asChild variant={variant}><Link to={jobPath(place, "new")}><PlusIcon />Add a job</Link></Button>
   if (!jobs.length) {
     return (
       <Tray title="Scheduled jobs">
-        <EmptyState action={add("Add a job")}>A job runs a command of this app at fixed times. Use it to send emails every morning, or to remove old data every night.</EmptyState>
+        <EmptyState action={add()}>A job runs a command of this app at fixed times. Use it to send emails every morning, or to remove old data every night.</EmptyState>
       </Tray>
     )
   }
@@ -63,22 +66,40 @@ function Jobs({ place, service, row }: ServicePageData) {
     <>
       {row.state === "stopped" && jobs.some(({ enabled }) => enabled) && <Alert tone="warning" title="The app is stopped, so its jobs wait">Start the app, and they run on time again. You can still run a job by hand.</Alert>}
       <Tray title="Scheduled jobs" aside={jobs.length}>
-        <DataTable
-          label="Scheduled jobs"
-          rows={jobs}
-          rowKey={({ id }) => id}
-          columns={[
-            { label: "Name", render: (job) => <><Link to={jobPath(place, job.id)} className={textLink}>{job.name}</Link><span className="block font-mono text-small font-normal wrap-anywhere text-muted-foreground">{job.command}</span></> },
-            { label: "Runs", render: (job) => jobTimes(job) },
-            { label: "Next run", mono: true, render: (job) => job.enabled ? <time dateTime={job.next_run_at} title={new Date(job.next_run_at).toLocaleString()} className="whitespace-nowrap">{timeUntil(job.next_run_at)}</time> : "Off" },
-            { label: "Last run", render: ({ last_run: run }) => run ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:justify-end"><Result run={run} /><span className="font-mono text-small"><When at={run.created_at} /></span></span> : "None yet" },
-            { label: "On", render: (job) => <OnSwitch job={job} /> },
-            { label: "Actions", render: (job) => <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start"><RunNow job={job} variant="ghost" className="px-3" /></span> },
-          ]}
-        />
-        <div className="border-t p-3.5">{add("Add a job", "outline")}</div>
+        <JobsTable jobs={jobs} stopped={() => row.state === "stopped"} />
+        <div className="border-t p-3.5">{add("outline")}</div>
       </Tray>
     </>
+  )
+}
+
+const placeOf = ({ application_id, environment_id, service_id }: ScheduledJobDTO): ServicePlace => ({ projectID: application_id, environmentID: environment_id, serviceID: service_id })
+
+type JobsTableProps = {
+  jobs: readonly ScheduledJobDTO[]
+  /** The schedule of a stopped app waits. */
+  stopped: (job: ScheduledJobDTO) => boolean
+  /** For the jobs of more than one app. */
+  showApp?: boolean
+}
+
+function JobsTable({ jobs, stopped, showApp = false }: JobsTableProps) {
+  const app = { label: "App", render: (job: ScheduledJobDTO) => <><Link to={serviceTabPath(placeOf(job), "jobs")} className={textLink}>{job.service_name}</Link><span className="block text-small">{job.application_name}, {job.environment_name}</span></> }
+  return (
+    <DataTable
+      label="Scheduled jobs"
+      rows={jobs}
+      rowKey={({ id }) => id}
+      columns={[
+        { label: "Name", render: (job: ScheduledJobDTO) => <><Link to={jobPath(placeOf(job), job.id)} className={textLink}>{job.name}</Link><span className="block font-mono text-small font-normal wrap-anywhere text-muted-foreground">{job.command}</span></> },
+        ...(showApp ? [app] : []),
+        { label: "Runs", render: (job: ScheduledJobDTO) => jobTimes(job) },
+        { label: "Next run", mono: true, render: (job: ScheduledJobDTO) => job.enabled && stopped(job) ? "App is stopped" : job.enabled ? <time dateTime={job.next_run_at} title={new Date(job.next_run_at).toLocaleString()} className="whitespace-nowrap">{timeUntil(job.next_run_at)}</time> : "Off" },
+        { label: "Last run", render: ({ last_run: run }: ScheduledJobDTO) => run ? <span className="flex flex-wrap items-center gap-x-2 gap-y-1 max-md:justify-end"><Result run={run} /><span className="font-mono text-small"><When at={run.created_at} /></span></span> : "None yet" },
+        { label: "On", render: (job: ScheduledJobDTO) => <OnSwitch job={job} /> },
+        { label: "Actions", render: (job: ScheduledJobDTO) => <span className="flex justify-end md:-mx-3 md:-my-1.5 md:justify-start"><RunNow job={job} variant="ghost" className="px-3" /></span> },
+      ]}
+    />
   )
 }
 
@@ -226,12 +247,70 @@ function Runs({ runs, shown, onPick }: { runs: readonly ScheduledJobRunDTO[]; sh
   )
 }
 
-export function AddJobScreen({ place }: { place: ServicePlace }) {
+/** The scheduled jobs of every app. docs/ui-revamp-plan.md, screen 32. */
+export function AllJobsScreen() {
+  const query = useQuery({
+    queryKey: queryKeys.scheduledJobs,
+    queryFn: ({ signal }) => api.scheduledJobs(signal),
+    refetchInterval: ({ state }) => state.data?.jobs.some(({ last_run }) => isRunningJob(last_run)) ? 2_000 : 15_000,
+  })
+  const { projects } = useProjects()
+  const [text, setText] = useState("")
+
+  const stopped = new Set(serviceRows(projects, [], []).filter(({ state }) => state === "stopped").map(({ key }) => key))
+  const all = query.data?.jobs ?? []
+  const words = text.trim().toLowerCase()
+  const shown = all.filter((job) => `${job.name} ${job.command} ${job.service_name} ${job.application_name} ${job.environment_name}`.toLowerCase().includes(words))
+  const add = <Button asChild><Link to="/jobs/new"><PlusIcon />Add a job</Link></Button>
+  return (
+    <Page>
+      <PageHeader title="Jobs" actions={all.length > 0 && add} />
+      <Tray title="Scheduled jobs" aside={all.length > 0 && (shown.length === all.length ? all.length : `${shown.length} of ${all.length}`)}>
+        {all.length > 0 && (
+          <div className="border-b p-2">
+            <Input type="search" aria-label="Search jobs" placeholder="Search" value={text} onChange={(event) => setText(event.target.value)} className="min-w-0 md:max-w-96" />
+          </div>
+        )}
+        {query.isPending
+          ? <LoadingRows label="Loading the jobs" />
+          : !query.data
+            ? <LoadError what="the jobs" onRetry={() => void query.refetch()} />
+            : shown.length
+              ? <JobsTable showApp jobs={shown} stopped={(job) => stopped.has(`${job.service_id}/${job.environment_id}`)} />
+              : all.length
+                ? <EmptyState action={<Button variant="outline" onClick={() => setText("")}>Show all jobs</Button>}>No job matches.</EmptyState>
+                : <EmptyState action={add}>No jobs yet. A job runs a command of an app at fixed times, such as sending emails every morning or removing old data every night.</EmptyState>}
+      </Tray>
+    </Page>
+  )
+}
+
+/** Without a place, you choose the app first. */
+export function AddJobScreen({ place }: { place?: ServicePlace }) {
   return (
     <Page narrow>
       <PageHeader title="Add a job" />
-      <JobForm place={place} />
+      {place ? <JobForm place={place} /> : <ChooseApp />}
     </Page>
+  )
+}
+
+function ChooseApp() {
+  const { projects, isPending, isError, refetch } = useProjects()
+  const [chosen, setChosen] = useState("")
+  if (isPending || isError) return <Tray title="Job">{isError ? <LoadError what="your apps" onRetry={refetch} /> : <LoadingRows label="Loading your apps" />}</Tray>
+
+  const compose = new Set(projects.flatMap(({ services }) => services.filter(({ runtime }) => runtime === "compose").map(({ id }) => id)))
+  const apps = serviceRows(projects, [], []).filter(({ instanceID, serviceID }) => !instanceID && !compose.has(serviceID))
+  if (!apps.length) return <Tray title="Job"><EmptyState action={<Button asChild variant="outline"><Link to="/projects">Open projects</Link></Button>}>A job belongs to an app, and there is no app yet that can have one.</EmptyState></Tray>
+
+  const app = apps.find(({ key }) => key === chosen) ?? (apps.length === 1 ? apps[0] : undefined)
+  return (
+    <JobForm place={app}>
+      <LabeledSelect label="App">
+        <AppSelect searchable aria-label="App" value={app?.key ?? ""} onValueChange={setChosen} options={apps.map(({ key, service, project, environment }) => ({ value: key, label: `${service}, ${project}, ${environment}` }))} placeholder="Choose an app" searchPlaceholder="Find an app" emptyMessage="No app has this name." className="w-full" />
+      </LabeledSelect>
+    </JobForm>
   )
 }
 
@@ -239,7 +318,15 @@ type Draft = { name: string; command: string; times: BackupTimes; timezone: stri
 
 const newJob = (): ScheduledJobInput => ({ name: "", command: "", schedule: "0 2 * * *", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", timeout_minutes: 60, enabled: true })
 
-function JobForm({ place, saved }: { place: ServicePlace; saved?: ScheduledJobDTO }) {
+type JobFormProps = {
+  /** Undefined until an app is chosen. */
+  place?: ServicePlace
+  saved?: ScheduledJobDTO
+  /** The first field, when there is an app to choose. */
+  children?: ReactNode
+}
+
+function JobForm({ place, saved, children }: JobFormProps) {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -251,15 +338,15 @@ function JobForm({ place, saved }: { place: ServicePlace; saved?: ScheduledJobDT
   const minutes = Number(draft.minutes)
   const minutesError = Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440 ? undefined : "Use a number from 1 to 1440."
   const input: ScheduledJobInput = { name: draft.name.trim(), command: draft.command.trim(), schedule: writeSchedule(draft.times), timezone: draft.timezone, timeout_minutes: minutes, enabled: draft.enabled }
-  const valid = Boolean(input.name && input.command) && !minutesError && validTimes(draft.times)
+  const valid = Boolean(place && input.name && input.command) && !minutesError && validTimes(draft.times)
   const changed = (Object.keys(input) as Array<keyof ScheduledJobInput>).some((key) => input[key] !== current[key])
   const save = useMutation({
-    mutationFn: () => saved ? api.updateScheduledJob(saved.id, input) : api.createScheduledJob(place.serviceID, place.environmentID, input),
+    mutationFn: () => saved ? api.updateScheduledJob(saved.id, input) : api.createScheduledJob(place!.serviceID, place!.environmentID, input),
     onSuccess: async ({ job }) => {
       toast(saved ? "Job saved." : `${job.name} added.`)
       await queryClient.invalidateQueries({ queryKey: queryKeys.scheduledJobs })
       if (saved) setChanges({})
-      else navigate(jobPath(place, job.id), { replace: true })
+      else navigate(jobPath(placeOf(job), job.id), { replace: true })
     },
   })
   const submit = (event: FormEvent) => {
@@ -271,6 +358,7 @@ function JobForm({ place, saved }: { place: ServicePlace; saved?: ScheduledJobDT
     <Tray title={saved ? "Settings" : "Job"}>
       <form onSubmit={submit}>
         <div className="grid items-start gap-4 p-3.5 md:grid-cols-2">
+          {children && <div className="md:col-span-2">{children}</div>}
           <Field label="Name">{(control) => <Input {...control} value={draft.name} maxLength={60} onChange={(event) => set({ name: event.target.value })} placeholder="Nightly cleanup" autoComplete="off" />}</Field>
           <Field label="Time limit (minutes)" hint="HostForge stops a run that takes longer." error={minutesError}>{(control) => <Input {...control} inputMode="numeric" value={draft.minutes} onChange={(event) => set({ minutes: event.target.value })} className="font-mono" />}</Field>
           <div className="md:col-span-2">
@@ -280,11 +368,11 @@ function JobForm({ place, saved }: { place: ServicePlace; saved?: ScheduledJobDT
           <Field label="Run on this schedule" hint={draft.enabled ? undefined : "The job runs only when you start it."}>{(control) => <Switch {...control} checked={draft.enabled} onCheckedChange={(enabled) => set({ enabled })} />}</Field>
         </div>
         {saved
-          ? <SaveRow busy={save.isPending} changed={changed} valid={valid} error={save.error && explain(save.error)} onReset={() => { save.reset(); setChanges({}) }}><DeleteJob place={place} job={saved} /></SaveRow>
+          ? <SaveRow busy={save.isPending} changed={changed} valid={valid} error={save.error && explain(save.error)} onReset={() => { save.reset(); setChanges({}) }}><DeleteJob job={saved} /></SaveRow>
           : (
             <div className="flex flex-wrap items-center gap-2 border-t p-3.5">
               <Button type="submit" busy={save.isPending} disabled={!valid}>Add job</Button>
-              <Button asChild variant="quiet"><Link to={serviceTabPath(place, "jobs")}>Cancel</Link></Button>
+              <Button asChild variant="quiet"><Link to={children || !place ? "/jobs" : serviceTabPath(place, "jobs")}>Cancel</Link></Button>
               {save.error && <p role="alert" className="w-full text-body text-bad">Not added. {explain(save.error)}</p>}
             </div>
           )}
@@ -293,7 +381,7 @@ function JobForm({ place, saved }: { place: ServicePlace; saved?: ScheduledJobDT
   )
 }
 
-function DeleteJob({ place, job }: { place: ServicePlace; job: ScheduledJobDTO }) {
+function DeleteJob({ job }: { job: ScheduledJobDTO }) {
   const navigate = useNavigate()
   const toast = useToast()
   const queryClient = useQueryClient()
@@ -301,7 +389,7 @@ function DeleteJob({ place, job }: { place: ServicePlace; job: ScheduledJobDTO }
     mutationFn: () => api.deleteScheduledJob(job.id),
     onSuccess: async () => {
       toast(`${job.name} deleted.`)
-      navigate(serviceTabPath(place, "jobs"), { replace: true })
+      navigate(serviceTabPath(placeOf(job), "jobs"), { replace: true })
       await queryClient.invalidateQueries({ queryKey: queryKeys.scheduledJobs })
     },
     onError: (error) => toast(`Could not delete ${job.name}. ${explain(error)}`, { tone: "error", duration: 8000 }),

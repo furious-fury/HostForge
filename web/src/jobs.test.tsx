@@ -163,3 +163,44 @@ describe("the page of a job", () => {
     expect(await screen.findByText("This job does not exist any more.")).toBeInTheDocument()
   })
 })
+
+describe("the Jobs page", () => {
+  const openPage = (path: string) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={client}><ThemeProvider><ToastProvider><ApplicationsApp /></ToastProvider></ThemeProvider></QueryClientProvider></MemoryRouter>)
+    return userEvent.setup()
+  }
+
+  it("lists the jobs of every app and finds one", async () => {
+    mockServer({ stopped: true })
+    vi.spyOn(api, "scheduledJobs").mockResolvedValue({ jobs: [job(), job({ id: "mail", name: "Mail", command: "node mail.js", service_id: "blog", service_name: "blog", application_name: "Site" })] })
+    const user = openPage("/jobs")
+    const list = within(await screen.findByRole("table", { name: "Scheduled jobs" }))
+    const row = within(list.getByRole("row", { name: /Cleanup/ }))
+    expect(row.getByRole("link", { name: "web" })).toHaveAttribute("href", "/projects/shop/production/web/jobs")
+    expect(row.getByText("Shop, Production")).toBeInTheDocument()
+    expect(await row.findByText("App is stopped")).toBeInTheDocument()
+    expect(within(list.getByRole("row", { name: /Mail/ })).getByText("in 5h")).toBeInTheDocument()
+    await user.type(screen.getByLabelText("Search jobs"), "site")
+    expect(screen.getByText("1 of 2")).toBeInTheDocument()
+    expect(screen.queryByRole("link", { name: "Cleanup" })).not.toBeInTheDocument()
+  })
+
+  it("asks for the app when you add a job", async () => {
+    Element.prototype.scrollIntoView = vi.fn()
+    const project = { application, environments: [production], services: [web, { ...web, id: "api", name: "api" }, { ...web, id: "stack", name: "stack", runtime: "compose" }] }
+    const binding = (id: string) => [{ service_id: id, environment_id: "production", branch: "main", auto_deploy: true, active_deployment_id: "live", desired_state: "running" as const, ...times }]
+    vi.mocked(api.application).mockResolvedValue({ ...project, service_bindings: { web: binding("web"), api: binding("api"), stack: binding("stack") }, database_instances: {} } as Awaited<ReturnType<typeof api.application>>)
+    const create = vi.spyOn(api, "createScheduledJob").mockResolvedValue({ job: job({ service_id: "api" }) })
+    const user = openPage("/jobs/new")
+    const app = await screen.findByRole("combobox", { name: "App" })
+    await user.type(screen.getByLabelText("Name"), "Cleanup")
+    await user.type(screen.getByLabelText("Command"), "npm run cleanup")
+    expect(screen.getByRole("button", { name: "Add job" })).toBeDisabled()
+    await user.click(app)
+    expect(screen.queryByRole("option", { name: /stack/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole("option", { name: "api, Shop, Production" }))
+    await user.click(screen.getByRole("button", { name: "Add job" }))
+    expect(create).toHaveBeenCalledWith("api", "production", expect.objectContaining({ name: "Cleanup" }))
+  })
+})

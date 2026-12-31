@@ -11,7 +11,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Added
 
-- **Scheduled jobs.** An app has a Jobs tab. A job runs a command of the app at
+- **Scheduled jobs.** The new Jobs page lists the jobs of every app, and an app
+  has a Jobs tab with its own. A job runs a command of the app at
   fixed times, such as `npm run cleanup` every night. It runs in its own
   container of the live version, with the variables, databases and storage of the
   app. The page of a job shows its output live and keeps the last 50 runs. "Run

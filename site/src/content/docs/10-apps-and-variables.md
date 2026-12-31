@@ -53,12 +53,14 @@ Good to know:
 
 A job runs a command of your app at fixed times, such as sending emails every morning.
 
-1. Open the app, then **Jobs**, and choose **Add a job**.
-2. Type a name and the command, such as `npm run cleanup`.
+1. Open **Jobs** in the menu and choose **Add a job**.
+2. Choose the app. Type a name and the command, such as `npm run cleanup`.
 3. Choose how often it runs, and check the time zone.
 4. Choose **Add job**, then **Run now** to try it.
 
 The output shows live while the command runs. HostForge keeps the output of the last 50 runs.
+
+The **Jobs** page shows the jobs of every app, when each one runs next and how its last run ended. The **Jobs** tab of an app has only its own.
 
 Each run has its own container of the version that is live, with the variables, databases and storage of the app. It has the same memory and CPU limits as the app, on top of what the app itself uses.
 

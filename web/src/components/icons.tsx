@@ -4,7 +4,7 @@ import {
   Category, Chart2, Clock, CloseCircle, Code1, Coin1, ColorSwatch, Copy, Danger,
   DocumentCode, DocumentDownload, DocumentUpload, Driver, Edit2, Element3, ExportSquare, Filter,
   Folder2, Global, Health, Logout, MinusCirlce, Monitor, Moon, More, Pause, Play,
-  Refresh, RowVertical, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
+  Refresh, RowVertical, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Timer1, Trash,
 } from "iconsax-reactjs"
 import type { Icon as IconsaxIcon } from "iconsax-reactjs"
 
@@ -49,6 +49,8 @@ export const CaretUpIcon = iconsax(ArrowUp2)
 export const ChartBarIcon = iconsax(Chart2)
 export const CheckCircleIcon = iconsax(TickCircle)
 export const ClockIcon = iconsax(Clock)
+/** Scheduled jobs in the menu. */
+export const JobsIcon = iconsax(Timer1)
 export const CodeIcon = iconsax(Code1)
 export const CopyIcon = iconsax(Copy)
 export const CubeIcon = iconsax(Box1)

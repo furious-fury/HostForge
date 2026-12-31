@@ -26,6 +26,7 @@ The menu has three groups. Each item opens a page you can work on.
 | | Projects | What is deployed here? |
 | | Databases | Is my data running and backed up? |
 | | Storage | Which files of my apps stay, and how big are they? |
+| | Jobs | What runs at fixed times, and did it work? |
 | | Domains | Which addresses work? |
 | **History** | Deployments | What shipped, and did it work? |
 | | Activity | What else changed, and when? |
@@ -43,7 +44,7 @@ The menu has three groups. Each item opens a page you can work on.
 - Below the menu: server health, the version, "Update available" when there is a newer release, and Sign out.
 - On a phone, the bottom bar has Overview, Projects, Activity and More. More opens the full menu.
 
-**Room to grow.** Sandboxes join in Workspace when the feature exists. Scheduled jobs are a tab of the app they belong to (31), because a job is a command of that app. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
+**Room to grow.** Sandboxes join in Workspace when the feature exists. New settings become tabs of Settings, not menu items: see "Later: more settings tabs".
 
 **Left out on purpose.** Dokploy also lists Docker, its proxy files, registries, SSH keys, tags, AI, users and remote servers. HostForge manages Docker and Caddy itself, gets code through its GitHub App, and runs on one server. Those pages would be empty, or would let you break something HostForge controls.
 
@@ -83,6 +84,7 @@ Production and Staging are a switch at the top of the page, not separate pages.
 | `/settings`, `/settings/address`, `/settings/git`, `/settings/notifications` | 23 Settings | same |
 | `/databases` | 24 All databases | new |
 | `/domains` | 25 All domains | new |
+| `/jobs`, `/jobs/new` | 32 All jobs | new |
 | `/deployments` | 26 All deployments | same |
 | `/backups`, `/backups/storage/new`, `/backups/storage/:id` | 27 Backups, and adding or editing its storage | new |
 | `/health` | 28 Health | `/status` |
@@ -625,6 +627,21 @@ A tab of an app (12), in each environment on its own.
 
 **Empty:** what a job is for, and one button to add one.
 **Phone:** works. **Server:** ready. `GET|POST /api/services/:id/scheduled-jobs/:environment`.
+
+### 32. All jobs
+
+**Job:** what runs at fixed times on this server, and did it work?
+
+**Must have**
+- Every job of every app, with the app, project and environment, and the same facts and actions as in the app (31). Search finds a job by its name, command, app or project.
+- "Add a job" asks for the app first. With one app, that app is chosen already.
+- A job opens its page in the app (31).
+- The next run says when the app is stopped.
+
+**Must not:** offer Docker Compose apps.
+
+**Empty:** what a job is for, and one button to add one.
+**Phone:** works. **Server:** ready. `GET /api/scheduled-jobs`.
 
 ### Everywhere: menu, search and theme
 
