@@ -317,6 +317,12 @@ func runServer(log *slog.Logger, args []string) int {
 	// legitimately not the active one during its own build, cannot be mistaken
 	// for an orphan and reaped mid-build. Best-effort: a sweep failure is
 	// logged, never fatal to startup.
+	// A command of a deploy that ended in the middle must not go on, while the
+	// old version starts again on the same files. No deploy runs yet, so every
+	// command is a left one.
+	if err := docker.RemoveDeployCommands(shutdownCtx, dockerClient); err != nil {
+		log.Warn("could not remove the command of a broken deploy", "error", err)
+	}
 	if removed, err := services.SweepOrphanedDeployContainers(shutdownCtx, log, store, dockerClient); err != nil {
 		log.Warn("orphan container sweep failed", "error", err)
 	} else if removed > 0 {

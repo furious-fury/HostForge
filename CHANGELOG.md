@@ -106,6 +106,8 @@ changes, since the API has not yet reached 1.0 stability.
 - **Replacing the data of a database stops the right apps.** Apps that have its
   address in a variable kept writing during the restore. Now they stop for that
   time too, and an app that you stopped yourself stays off.
+- **A cleanup no longer stops the command before a deploy.** When both ran at the
+  same time, the command ended in the middle and the deploy failed.
 
 ### Security
 

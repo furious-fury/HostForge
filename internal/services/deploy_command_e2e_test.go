@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -108,6 +109,17 @@ func TestPreDeployCommandEndToEnd(t *testing.T) {
 		}
 		return nil
 	})
+	// A cleanup at this moment leaves it alone.
+	before, err := h.serviceContainerIDs(h.ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := services.SweepOrphanedDeployContainers(h.ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), h.store, h.docker); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := h.serviceContainerIDs(h.ctx); err != nil || !slices.Equal(after, before) {
+		t.Errorf("a cleanup changed the containers from %v to %v, %v", before, after, err)
+	}
 	if _, err := h.store.CancelDeployment(h.ctx, id); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +148,7 @@ func TestPreDeployCommandEndToEnd(t *testing.T) {
 
 // A HostForge that ends in the middle leaves the command. The next start
 // removes it, and nothing else.
-func TestLeftDeployCommandGoesAtStartup(t *testing.T) {
+func TestLeftDeployCommandEndToEnd(t *testing.T) {
 	h := newDeployHarness(t)
 	h.commitVersion("v1")
 	app := h.deploy()
@@ -150,7 +162,7 @@ func TestLeftDeployCommandGoesAtStartup(t *testing.T) {
 	if runtime, err := docker.InspectApp(h.ctx, h.docker, left); err != nil || runtime.State != docker.AppRunning {
 		t.Fatalf("command = %+v, %v", runtime, err)
 	}
-	if _, err := services.SweepOrphanedDeployContainers(h.ctx, slog.New(slog.NewTextHandler(io.Discard, nil)), h.store, h.docker); err != nil {
+	if err := docker.RemoveDeployCommands(h.ctx, h.docker); err != nil {
 		t.Fatal(err)
 	}
 	h.assertOnlyContainer(app)
