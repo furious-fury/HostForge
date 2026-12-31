@@ -70,7 +70,7 @@ func (f *FileBackups) BackupHandler() workers.Handler {
 // RestoreHandler puts backups back. It must run on the runtime of the deploys:
 // at a start, that one waits until apps that were stopped run again.
 func (f *FileBackups) RestoreHandler() workers.Handler {
-	return fileOperation{repository.FileRestoreOperationKind, func(ctx context.Context, op workers.Operation) error {
+	return fileRestoreOperation{f, fileOperation{repository.FileRestoreOperationKind, func(ctx context.Context, op workers.Operation) error {
 		restore, err := f.store.GetFileRestore(ctx, op.ID)
 		if err != nil {
 			return err
@@ -82,7 +82,22 @@ func (f *FileBackups) RestoreHandler() workers.Handler {
 		err = f.restore(ctx, restore, backup)
 		f.recordResult(ctx, backup, op, FileRestoreEvent, "File restore ", err)
 		return err
-	}}
+	}}}
+}
+
+type fileRestoreOperation struct {
+	files *FileBackups
+	fileOperation
+}
+
+// Ready waits for a restore of a database of the app. A restore of its files
+// starts the app at the end, and the app would write to the database.
+func (o fileRestoreOperation) Ready(ctx context.Context, op workers.Operation) (time.Duration, error) {
+	restores, err := restoreReplacesDatabaseOf(ctx, o.files.store, o.files.sealer, op.ServiceID, op.EnvironmentID)
+	if err != nil || !restores {
+		return 0, err
+	}
+	return databaseRestoreRetryAfter, nil
 }
 
 type fileOperation struct {

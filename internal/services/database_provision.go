@@ -669,6 +669,19 @@ func restoreReplacesDatabaseOf(ctx context.Context, store *repository.Store, sea
 	}), err
 }
 
+// RefuseDuringDatabaseRestore keeps the operator from starting or stopping an
+// app that a restore stops now and starts again at its end.
+func RefuseDuringDatabaseRestore(ctx context.Context, store *repository.Store, sealer *envcrypt.Sealer, serviceID, environmentID string) error {
+	restores, err := restoreReplacesDatabaseOf(ctx, store, sealer, serviceID, environmentID)
+	if err != nil {
+		return err
+	}
+	if restores {
+		return ErrCode("service_database_restore_runs", errors.New("a restore replaces a database of the app"))
+	}
+	return nil
+}
+
 func requireNoScheduledJob(ctx context.Context, store *repository.Store, apps []repository.DatabaseUser) error {
 	for _, app := range apps {
 		runs, err := store.AppRunsScheduledJob(ctx, app.ServiceID, app.EnvironmentID)

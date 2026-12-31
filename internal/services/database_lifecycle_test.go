@@ -199,6 +199,14 @@ func TestDeploysAndRestoresOfTheirDatabaseTakeTurns(t *testing.T) {
 		}
 		return wait > 0
 	}
+	// A restore of the files of the app starts the app at its end.
+	files := (&FileBackups{store: store, sealer: sealer}).RestoreHandler().(workers.ReadinessChecker)
+	if wait, err := files.Ready(ctx, workers.Operation{ServiceID: app.Service.ID, EnvironmentID: app.Environment.ID}); err != nil || wait == 0 {
+		t.Fatalf("a restore of files does not wait: %s, %v", wait, err)
+	}
+	if wait, err := files.Ready(ctx, workers.Operation{ServiceID: "another-app", EnvironmentID: app.Environment.ID}); err != nil || wait != 0 {
+		t.Fatalf("a restore of the files of another app waits: %s, %v", wait, err)
+	}
 	if !waits(deploys, job.Deployment.ID) || waits(restores, restore.ID) {
 		t.Fatal("a queued deploy must wait, and its restore must not")
 	}

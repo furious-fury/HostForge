@@ -120,6 +120,9 @@ changes, since the API has not yet reached 1.0 stability.
   runs, the restore does not start, and the page tells you to wait or stop it.
 - **A deploy waits while the data of its database is replaced.** The new version
   could start in the middle of the restore and write to the database.
+- **You cannot start an app while the data of its database is replaced.** The
+  start, stop and restart buttons say so now. A restore of the app's files waits
+  too, because it starts the app at its end.
 
 ### Security
 

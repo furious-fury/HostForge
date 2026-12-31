@@ -11,9 +11,9 @@ import (
 	platformservices "github.com/furious-fury/HostForge/internal/services"
 )
 
-// A job writes to the database of its app, so it must not run while a restore
-// replaces the data.
-func TestJobsAndRestoresOfTheirDatabaseDoNotMix(t *testing.T) {
+// While a restore replaces the data of a database, nothing may start a job or an
+// app that writes to it.
+func TestAppsAndJobsWaitForARestoreOfTheirDatabase(t *testing.T) {
 	s := newAPITestServer(t)
 	s.scheduledJobs = platformservices.NewScheduledJobs(s.log, s.cfg, s.store, s.envSealer, nil)
 	ctx := t.Context()
@@ -44,7 +44,7 @@ func TestJobsAndRestoresOfTheirDatabaseDoNotMix(t *testing.T) {
 	_, err = s.store.CompleteDatabaseBackup(ctx, backup.ID, repository.CompleteDatabaseBackupInput{Status: "success", ObjectKey: "k", ArchiveFormat: "custom", Checksum: "c", CompressedSize: 1, EncryptionAlgorithm: "aead", EncryptedDataKey: []byte("k")})
 	must(err)
 
-	addJob := func(name, host string) string {
+	addJob := func(name, host string) repository.ScheduledJob {
 		t.Helper()
 		app, err := s.store.CreateService(ctx, repository.CreateServiceInput{ApplicationID: project.ID, Name: name, RepoURL: "https://github.com/acme/web", InitialEnvironmentID: environment, InitialBranch: "main"})
 		must(err)
@@ -54,7 +54,7 @@ func TestJobsAndRestoresOfTheirDatabaseDoNotMix(t *testing.T) {
 		must(err)
 		job, err := s.store.SaveScheduledJob(ctx, repository.ScheduledJob{ServiceID: app.ID, EnvironmentID: environment, Name: name, Command: "x", Schedule: "0 3 * * *", Timezone: "UTC", TimeoutMinutes: 5, Enabled: true, NextRunAt: time.Now().Add(time.Hour)})
 		must(err)
-		return job.ID
+		return job
 	}
 	uses, other := addJob("uses-it", "orders-ab12"), addJob("other", "somewhere-else")
 	call := func(handler http.HandlerFunc, path, body string, code int, want string) {
@@ -65,21 +65,31 @@ func TestJobsAndRestoresOfTheirDatabaseDoNotMix(t *testing.T) {
 			t.Fatalf("%s = %d %s, want %d %s", path, recorder.Code, recorder.Body, code, want)
 		}
 	}
-	runNow := func(job string, code int, want string) {
+	runNow := func(job repository.ScheduledJob, code int, want string) {
 		t.Helper()
-		call(s.handleScheduledJobs, "scheduled-jobs/"+job+"/runs", "", code, want)
+		call(s.handleScheduledJobs, "scheduled-jobs/"+job.ID+"/runs", "", code, want)
 	}
 	restore := func(code int, want string) {
 		t.Helper()
 		call(s.handleDatabaseBackups, "database-backups/"+backup.ID+"/restore", `{"mode":"replace_current","target_instance_id":"`+instance+`","confirmation":"orders"}`, code, want)
 	}
 
+	button := func(job repository.ScheduledJob, action string, code int, want string) {
+		t.Helper()
+		call(s.handleServices, "services/"+job.ServiceID+"/environments/"+environment+"/"+action, "", code, want)
+	}
+
 	runNow(uses, http.StatusAccepted, "queued")
 	restore(http.StatusConflict, "database_restore_job_runs")
-	runs, err := s.store.ListScheduledJobRuns(ctx, uses)
+	runs, err := s.store.ListScheduledJobRuns(ctx, uses.ID)
 	must(err)
 	call(s.handleScheduledJobRuns, "scheduled-job-runs/"+runs[0].ID+"/stop", "", http.StatusAccepted, "stopping")
 	restore(http.StatusAccepted, "queued")
 	runNow(uses, http.StatusConflict, "scheduled_job_restore_runs")
 	runNow(other, http.StatusAccepted, "queued")
+	for _, action := range []string{"stop", "restart"} {
+		button(uses, action, http.StatusConflict, "service_database_restore_runs")
+		// These apps have no version that could start.
+		button(other, action, http.StatusConflict, "runtime_no_active_deployment")
+	}
 }

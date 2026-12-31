@@ -148,7 +148,7 @@ A run has its own container, from the image of the live version and with the var
 - `POST /api/deployments/:deploymentID/redeploy`
 - `POST /api/deployments/:deploymentID/cancel`
 - `POST /api/deployments/:deploymentID/rollback`
-- `POST /api/services/:serviceID/environments/:environmentID/restart` (returns `service_deploying` for an app with storage while a deploy runs, because two versions must not write to the same files)
+- `POST /api/services/:serviceID/environments/:environmentID/restart` (returns `service_deploying` for an app with storage while a deploy runs, because two versions must not write to the same files, and `409 service_database_restore_runs` for `stop` and `restart` while a `replace_current` restore of a database of the app runs)
 - `POST /api/services/:serviceID/environments/:environmentID/stop`
 - `GET /api/deployments/:deploymentID/logs`
 - `GET /api/deployments/:deploymentID/logs/live`
