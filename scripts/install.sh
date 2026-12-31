@@ -417,6 +417,36 @@ COMMAND
 install -m 0755 "${command_tmp}" "${BIN_DIR}/hostforge"
 rm -f "${command_tmp}"
 
+# Many cloud providers answer on this address with data of the server, and
+# sometimes with keys. No app needs it. The rule is for containers only, and
+# only for HTTP, because some providers also have their DNS server there.
+METADATA_UNIT="/etc/systemd/system/hostforge-block-metadata.service"
+if command -v docker >/dev/null 2>&1 && command -v iptables >/dev/null 2>&1; then
+  metadata_is_new=0
+  [[ -f "${METADATA_UNIT}" ]] || metadata_is_new=1
+  cat >"${METADATA_UNIT}" <<'UNIT'
+[Unit]
+Description=Keep HostForge apps away from the metadata address of the cloud provider
+After=docker.service
+Requires=docker.service
+PartOf=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'iptables -w -C DOCKER-USER -d 169.254.169.254 -p tcp --dport 80 -j REJECT 2>/dev/null || iptables -w -I DOCKER-USER -d 169.254.169.254 -p tcp --dport 80 -j REJECT'
+ExecStop=-/usr/sbin/iptables -w -D DOCKER-USER -d 169.254.169.254 -p tcp --dport 80 -j REJECT
+
+[Install]
+WantedBy=docker.service
+UNIT
+  systemctl daemon-reload
+  # Only the first time, so an update does not undo a choice to turn it off.
+  if [[ "${metadata_is_new}" -eq 1 ]] && ! systemctl enable --now hostforge-block-metadata; then
+    echo "warning: apps can reach the metadata address of the cloud provider. See: systemctl status hostforge-block-metadata" >&2
+  fi
+fi
+
 UNIT_PATH="/etc/systemd/system/hostforge-server.service"
 SERVER_BIN="${BIN_DIR}/hostforge-server"
 cat >"${UNIT_PATH}" <<UNIT

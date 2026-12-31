@@ -20,6 +20,7 @@ import (
 	"github.com/compose-spec/compose-go/v2/loader"
 	"github.com/compose-spec/compose-go/v2/template"
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/distribution/reference"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -366,6 +367,8 @@ func (r *reader) build(s types.ServiceConfig, part *Part) {
 	if b == nil {
 		if s.Image == "" {
 			r.refuse(s.Name, `It needs "image" or "build".`)
+		} else if ownImage(s.Image) {
+			r.refuse(s.Name, fmt.Sprintf("%q is a name for the images that HostForge builds. Another app may own it. Use \"build\" for your own code.", s.Image), "image")
 		}
 		return
 	}
@@ -408,6 +411,13 @@ func (r *reader) build(s types.ServiceConfig, part *Part) {
 			part.Build.Args[key] = value
 		}
 	}
+}
+
+// ownImage says whether an image has a name that HostForge gives to the apps it
+// builds. Those images are only on this server, and each belongs to one app.
+func ownImage(image string) bool {
+	named, err := reference.ParseNormalizedNamed(image)
+	return err == nil && strings.HasPrefix(reference.FamiliarName(named), "hostforge/")
 }
 
 // inRepository makes a path from the Compose file relative to the repository.

@@ -91,6 +91,7 @@ A Compose file can ask for the whole server. HostForge does not run such a file,
 |---|---|
 | A folder of the server, such as `./data:/data` or `/var/run/docker.sock` | Use a named volume, or copy the files in your Dockerfile |
 | `privileged`, `cap_add`, `devices`, `network_mode`, `pid` and others that give control of the server | Remove it |
+| An image that starts with `hostforge/`, which is one that HostForge built for an app | Use `build` for your own code |
 | More than one copy of a part | Use one |
 | `include`, `secrets`, `configs` | Put it in the one file, and use variables for secrets |
 

@@ -124,6 +124,8 @@ func TestLoadRefusesWhatReachesTheServer(t *testing.T) {
 		"long bind":         {"services:\n  a:\n    image: x\n    volumes: [{type: bind, source: /, target: /host}]", `"/" is a folder of the server`, 4},
 		"disguised bind":    {"services:\n  a:\n    image: x\n    volumes: [root:/host]\nvolumes:\n  root:\n    driver_opts: {type: none, o: bind, device: /}", `Volume "root" has its own driver`, 6},
 		"external volume":   {"services:\n  a:\n    image: x\n    volumes: [files:/v]\nvolumes:\n  files: {external: true}", `Volume "files"`, 6},
+		"image of an app":   {"services:\n  a:\n    image: hostforge/shop-web:abc", `"hostforge/shop-web:abc" is a name for the images that HostForge builds`, 3},
+		"with its registry": {"services:\n  a:\n    image: docker.io/hostforge/shop-web:abc", "is a name for the images that HostForge builds", 3},
 		"through an anchor": {"x-a: &a\n  privileged: true\nservices:\n  a:\n    <<: *a\n    image: x", `"privileged"`, 4},
 		"through extends":   {"services:\n  b:\n    image: x\n    privileged: true\n  a:\n    extends: b", `"privileged"`, 4},
 		"other file":        {"services:\n  a:\n    extends: {file: ../../etc/x.yml, service: b}", `"extends" can only use`, 3},

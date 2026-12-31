@@ -12,6 +12,12 @@ order: 30
 - Keep the port of HostForge itself (**8080**) on `127.0.0.1`. Caddy forwards the dashboard to it.
 - Open another port only for a database with outside access.
 
+HostForge also stops apps from reaching `http://169.254.169.254`. Some cloud providers keep data and keys of the server there. If an app needs it, such as for a role on AWS, turn the rule off. It stays off after an update:
+
+```bash
+sudo systemctl disable --now hostforge-block-metadata
+```
+
 ## Certificates
 
 Caddy gets and renews the certificates by itself. HostForge shows the state of each one on the **Domains** page, with the reason when one is missing. The usual reason is a DNS record that does not point at this server.

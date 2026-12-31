@@ -103,6 +103,9 @@ systemctl stop hostforge-server 2>/dev/null || true
 systemctl disable hostforge-server 2>/dev/null || true
 rm -f /etc/systemd/system/hostforge-server.service
 
+systemctl disable --now hostforge-block-metadata 2>/dev/null || true
+rm -f /etc/systemd/system/hostforge-block-metadata.service
+
 echo "==> Stopping the BuildKit daemon (bootstrap-ubuntu.sh)"
 systemctl stop buildkitd 2>/dev/null || true
 systemctl disable buildkitd 2>/dev/null || true

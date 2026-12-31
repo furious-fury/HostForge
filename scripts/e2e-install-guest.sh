@@ -154,6 +154,33 @@ check_new_api_token() {
   sed 's/^HOSTFORGE_API_TOKEN=.*//' "${ENV_FILE}" | sed '/^$/d' | sort | cmp -s - /root/e2e-env-before || fail "a new API token changed other settings"
 }
 
+# check_metadata_block puts a server on the metadata address behind this machine,
+# where a cloud provider has it. A container must reach only its other port.
+check_metadata_block() {
+  local image url=http://169.254.169.254
+  image="$(docker image ls -q moby/buildkit | head -n1)"
+  from_container() { docker run --rm --entrypoint wget "${image}" -q -T 5 -O /dev/null "$1"; }
+  systemctl is-enabled --quiet hostforge-block-metadata || fail "the block of the metadata address does not start at boot"
+  ip netns add e2e-cloud
+  ip link add e2e-cloud type veth peer name eth0 netns e2e-cloud
+  ip address add 169.254.169.1/24 dev e2e-cloud
+  ip link set e2e-cloud up
+  ip -n e2e-cloud address add 169.254.169.254/24 dev eth0
+  ip -n e2e-cloud link set eth0 up
+  systemd-run --quiet --collect --unit e2e-cloud ip netns exec e2e-cloud \
+    sh -c 'cd /srv/e2e && python3 -m http.server 8081 & cd /srv/e2e && exec python3 -m http.server 80'
+  for _ in $(seq 1 20); do
+    ! curl -s -m 2 -o /dev/null "${url}" || ! curl -s -m 2 -o /dev/null "${url}:8081" || break
+    sleep 0.5
+  done
+  curl -s -m 5 -o /dev/null "${url}" || fail "the test server for the metadata address does not answer"
+  from_container "${url}:8081" || fail "a container cannot reach the test server at all"
+  ! from_container "${url}" 2>/dev/null || fail "a container reaches the metadata address"
+  systemctl stop e2e-cloud
+  ip netns delete e2e-cloud
+  ip link delete e2e-cloud 2>/dev/null || true
+}
+
 check() {
   local ready=0 code unit listeners
   for _ in $(seq 1 60); do
@@ -194,6 +221,7 @@ check() {
   fi
   if grep -q new-api-token /usr/local/bin/hostforge 2>/dev/null; then
     check_new_api_token
+    check_metadata_block
   fi
 
   [[ "$(stat -c '%U:%G %a' "${ENV_FILE}")" == "root:hostforge 640" ]] || fail "${ENV_FILE} is not private"
@@ -262,6 +290,7 @@ problem() {
 check_removed() {
   local path
   for path in /etc/systemd/system/hostforge-server.service /etc/systemd/system/buildkitd.service \
+    /etc/systemd/system/hostforge-block-metadata.service \
     /usr/local/bin/hostforge-server /usr/local/bin/hostforge /usr/local/bin/railpack /usr/local/bin/buildctl \
     /opt/hostforge; do
     [[ ! -e "${path}" ]] || problem "${path} is still there"
@@ -275,6 +304,7 @@ check_removed() {
     problem "Caddy still serves the HostForge address"
   fi
   systemctl restart caddy || problem "Caddy no longer starts"
+  ! iptables -S DOCKER-USER 2>/dev/null | grep -q 169.254.169.254 || problem "the firewall rule of HostForge is still there"
 }
 
 check_uninstalled() {
