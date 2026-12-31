@@ -128,6 +128,8 @@ changes, since the API has not yet reached 1.0 stability.
 
 ### Security
 
+- **A new token for scripts.** `sudo hostforge new-api-token` replaces the token
+  that scripts use for the API. Use it when somebody else may have seen the old one.
 - **HostForge works out how to build an app in a closed container.** The container
   has no rights, no secrets and no access to Docker or to the files of the server.
 - **The root folder of an app must be in its repository, also when it is a link.**

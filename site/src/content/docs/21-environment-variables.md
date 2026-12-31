@@ -23,7 +23,7 @@ The installer makes all four. HostForge does not start without them.
 | Variable | Purpose |
 |---|---|
 | `HOSTFORGE_ENV_ENCRYPTION_KEY` | Encrypts your variables, passwords and backups. **Keep a copy somewhere else.** If you lose it, nobody can read them |
-| `HOSTFORGE_API_TOKEN` | The admin secret, for scripts that call the API |
+| `HOSTFORGE_API_TOKEN` | The admin secret, for scripts that call the API. It can do everything and has no end date. `sudo hostforge new-api-token` replaces it |
 | `HOSTFORGE_SESSION_SECRET` | Signs the cookies of the dashboard |
 | `HOSTFORGE_WEBHOOK_SECRET` | Checks messages from GitHub until the GitHub App has its own secret |
 

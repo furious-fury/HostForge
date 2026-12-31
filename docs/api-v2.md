@@ -1,6 +1,6 @@
 # HostForge Management API v2
 
-All management endpoints require a session cookie, or `Authorization: Bearer <HOSTFORGE_API_TOKEN>` for scripts. A browser that sends a change from another address than the dashboard gets `403` with `cross_origin_request`. Errors use `{"status":"error","error":"code","message":"optional","fields":{}}`.
+All management endpoints require a session cookie, or `Authorization: Bearer <HOSTFORGE_API_TOKEN>` for scripts. A browser that sends a change from another address than the dashboard gets `403` with `cross_origin_request`. `sudo hostforge new-api-token` replaces the token and restarts HostForge. Errors use `{"status":"error","error":"code","message":"optional","fields":{}}`.
 
 Collection fields are always JSON arrays. Empty applications, services, deployments, metrics, events, GitHub resources, domains, variables, and observability results return `[]`, never `null`. The frontend API adapter also normalizes nullable collection fields for safe upgrades from older server builds.
 
