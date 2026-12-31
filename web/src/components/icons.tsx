@@ -3,7 +3,7 @@ import {
   Activity, Add, ArrowDown, ArrowDown2, ArrowRight2, ArrowUp2, Book1, Box, Box1,
   Category, Chart2, Clock, CloseCircle, Code1, Coin1, ColorSwatch, Copy, Danger,
   DocumentCode, DocumentDownload, DocumentUpload, Driver, Edit2, Element3, ExportSquare, Filter,
-  Folder2, Global, Health, Logout, MinusCirlce, Monitor, Moon, Pause, Play,
+  Folder2, Global, Health, Logout, MinusCirlce, Monitor, Moon, More, Pause, Play,
   Refresh, RowVertical, SearchNormal1, Send2, Setting2, SidebarLeft, SidebarRight, Sun1, TextalignLeft, TickCircle, Trash,
 } from "iconsax-reactjs"
 import type { Icon as IconsaxIcon } from "iconsax-reactjs"
@@ -78,6 +78,7 @@ export const ListViewIcon = iconsax(RowVertical)
 export const MagnifyingGlassIcon = iconsax(SearchNormal1)
 export const MinusCircleIcon = iconsax(MinusCirlce)
 export const MoonIcon = iconsax(Moon)
+export const MoreIcon = iconsax(More)
 export const PaletteIcon = iconsax(ColorSwatch)
 export const PauseIcon = iconsax(Pause)
 export const PencilSimpleIcon = iconsax(Edit2)

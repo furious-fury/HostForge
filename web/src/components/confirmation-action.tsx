@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactElement, type ReactNode, useState } from "react"
+import { type MouseEvent, type ReactElement, type ReactNode, type RefObject, useState } from "react"
 
 import {
   AlertDialog,
@@ -16,7 +16,12 @@ import { Input } from "@/components/ui/input"
 import { cn } from "@/lib/utils"
 
 type ConfirmationActionProps = {
-  trigger: ReactElement
+  /** Not there when something else opens the dialog, with `open`. */
+  trigger?: ReactElement
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  /** Gets the focus back when there is no trigger. */
+  returnFocus?: RefObject<HTMLElement | null>
   title: string
   description: string
   confirmLabel: string
@@ -33,21 +38,21 @@ type ConfirmationActionProps = {
   onOpen?: () => void
 }
 
-export function ConfirmationAction({ trigger, title, description, confirmLabel, cancelLabel = "Cancel", destructive = false, onConfirm, confirmationText, children, valid = true, onOpen }: ConfirmationActionProps) {
-  const [open, setOpen] = useState(false)
+export function ConfirmationAction({ trigger, open: openNow, onOpenChange, returnFocus, title, description, confirmLabel, cancelLabel = "Cancel", destructive = false, onConfirm, confirmationText, children, valid = true, onOpen }: ConfirmationActionProps) {
+  const [openedHere, setOpenedHere] = useState(false)
+  const open = openNow ?? openedHere
   const [typed, setTyped] = useState("")
-  const [onPhone, setOnPhone] = useState(false)
   const [tapped, setTapped] = useState(false)
 
   const changeOpen = (next: boolean) => {
-    setOpen(next)
+    setOpenedHere(next)
+    onOpenChange?.(next)
     setTyped("")
     setTapped(false)
-    if (!next) return
-    setOnPhone(window.matchMedia("(max-width: 767px)").matches)
-    onOpen?.()
+    if (next) onOpen?.()
   }
 
+  const onPhone = open && window.matchMedia("(max-width: 767px)").matches
   const asksToType = Boolean(confirmationText) && !onPhone
   const asksTwice = Boolean(confirmationText) && onPhone
 
@@ -62,8 +67,8 @@ export function ConfirmationAction({ trigger, title, description, confirmLabel, 
 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
-      <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>
-      <AlertDialogContent>
+      {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
+      <AlertDialogContent onCloseAutoFocus={() => returnFocus?.current?.focus()}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

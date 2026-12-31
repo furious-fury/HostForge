@@ -18,6 +18,7 @@ import { When } from "@/components/when"
 import { DeploymentStatus } from "@/deployment-parts"
 import { deploymentPath, projectPath, textLink } from "@/lib/links"
 import { environmentHealth, type ProjectDetail, projectHealth, type ServiceRow } from "@/lib/services"
+import { ProjectMenu } from "@/project-actions"
 import { useRefreshAfterDeploys, useServiceRows } from "@/project-queries"
 
 const viewKey = "hostforge-projects-view"
@@ -82,7 +83,7 @@ function Folders({ rows }: { rows: ProjectRow[] }) {
         const count = detail?.services.length ?? project.service_count ?? 0
         return (
           <li key={project.id} className="min-w-0">
-            <ProjectFolder name={project.name} href={`/projects/${project.id}`} status={count ? projectHealth(project, rows) : { tone: "off", label: "Empty" }} detail={count === 1 ? "1 service" : `${count || "No"} services`} muted={project.archived} />
+            <ProjectFolder name={project.name} href={`/projects/${project.id}`} status={count ? projectHealth(project, rows) : { tone: "off", label: "Empty" }} detail={count === 1 ? "1 service" : `${count || "No"} services`} muted={project.archived} menu={<ProjectMenu project={project} />} />
           </li>
         )
       })}
@@ -104,6 +105,7 @@ const projectColumns = [
   { label: "Last deploy", render: ({ project }: ProjectRow) => <LastDeploy project={project} /> },
   { label: "Services", render: ({ project }: ProjectRow) => project.service_count ?? 0, mono: true },
   { label: "Domains", render: ({ project }: ProjectRow) => project.domain_count ?? 0, mono: true },
+  { label: "Actions", render: ({ project }: ProjectRow) => <ProjectMenu project={project} className="-my-1.5 max-md:-mr-3" /> },
 ]
 
 function LastDeploy({ project }: { project: ApplicationDTO }) {
