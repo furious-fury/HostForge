@@ -642,37 +642,32 @@ func ValidateRuntimeConfig(cfg *config.Config) error {
 }
 
 func newRailpackAdapter(cfg *config.Config, dockerClient *mobyclient.Client) (*railpack.Adapter, error) {
-	planner, err := railpack.NewPlanner(cfg.RailpackBin, cfg.RailpackVersion)
-	if err != nil {
-		return nil, err
-	}
-	executor, err := railpack.NewBuildKitExecutor(railpack.BuildKitConfig{
-		Binary:          cfg.BuildKitBin,
-		Address:         cfg.BuildKitAddress,
-		FrontendImage:   cfg.RailpackFrontendImage,
-		RailpackVersion: cfg.RailpackVersion,
-	}, dockerClient)
+	executor, err := newBuildKitExecutor(cfg, dockerClient)
 	if err != nil {
 		return nil, err
 	}
 	return railpack.NewAdapter(railpack.AdapterConfig{
-		Planner:       planner,
+		Planner:       railpack.NewPlanner(dockerClient),
 		Executor:      executor,
 		ArtifactsRoot: cfg.RailpackArtifactsDir,
 	})
 }
 
 func newDockerfileBuilder(cfg *config.Config, dockerClient *mobyclient.Client) (builder.Builder, error) {
-	executor, err := railpack.NewBuildKitExecutor(railpack.BuildKitConfig{
-		Binary:          cfg.BuildKitBin,
-		Address:         cfg.BuildKitAddress,
-		FrontendImage:   cfg.RailpackFrontendImage,
-		RailpackVersion: cfg.RailpackVersion,
-	}, dockerClient)
+	executor, err := newBuildKitExecutor(cfg, dockerClient)
 	if err != nil {
 		return nil, err
 	}
 	return railpack.NewDockerfileBuilder(executor)
+}
+
+func newBuildKitExecutor(cfg *config.Config, dockerClient *mobyclient.Client) (*railpack.BuildKitExecutor, error) {
+	return railpack.NewBuildKitExecutor(railpack.BuildKitConfig{
+		Binary:          cfg.BuildKitBin,
+		Address:         cfg.BuildKitAddress,
+		FrontendImage:   railpack.DefaultImage,
+		RailpackVersion: railpack.DefaultVersion,
+	}, dockerClient)
 }
 
 func railpackLogSink(out io.Writer) builder.EventSink {
@@ -693,12 +688,6 @@ func ValidateRailpackConfig(cfg *config.Config) error {
 	if !cfg.RailpackEnabled {
 		return fmt.Errorf("railpack is required by the active deployment path")
 	}
-	if strings.TrimSpace(cfg.RailpackBin) == "" || strings.TrimSpace(cfg.RailpackVersion) == "" {
-		return fmt.Errorf("railpack is enabled but helper binary and version are required")
-	}
-	if !strings.Contains(strings.TrimSpace(cfg.RailpackFrontendImage), "@sha256:") {
-		return fmt.Errorf("railpack is enabled but frontend image must be digest-pinned")
-	}
 	if strings.TrimSpace(cfg.BuildKitBin) == "" || strings.TrimSpace(cfg.BuildKitAddress) == "" {
 		return fmt.Errorf("railpack is enabled but BuildKit binary and address are required")
 	}
@@ -716,10 +705,8 @@ func ValidateRailpackReadiness(ctx context.Context, cfg *config.Config) error {
 	if err := ValidateRailpackConfig(cfg); err != nil {
 		return err
 	}
-	for _, binary := range []string{cfg.RailpackBin, cfg.BuildKitBin} {
-		if _, err := exec.LookPath(binary); err != nil {
-			return fmt.Errorf("railpack readiness: executable %q: %w", binary, err)
-		}
+	if _, err := exec.LookPath(cfg.BuildKitBin); err != nil {
+		return fmt.Errorf("railpack readiness: executable %q: %w", cfg.BuildKitBin, err)
 	}
 	if err := os.MkdirAll(cfg.RailpackArtifactsDir, 0o700); err != nil {
 		return fmt.Errorf("railpack readiness: create artifacts directory: %w", err)

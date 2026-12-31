@@ -19,8 +19,8 @@ if [[ "$(uname -sm)" != "Linux x86_64" ]]; then
   exit 1
 fi
 
-# The builder pins come from the bootstrapper, so this always tests the
-# versions a real server installs.
+# The BuildKit pin comes from the bootstrapper, so this always tests the
+# version a real server installs. The Railpack pin is in the Go code.
 pin() {
   local value
   value="$(sed -n "s/^$1=\"\(.*\)\"\r\{0,1\}$/\1/p" scripts/bootstrap-ubuntu.sh)"
@@ -30,13 +30,7 @@ pin() {
   fi
   printf '%s' "${value}"
 }
-RAILPACK_VERSION="$(pin RAILPACK_VERSION)"
 BUILDKIT_IMAGE="$(pin BUILDKIT_IMAGE)"
-RAILPACK_FRONTEND="$(pin RAILPACK_FRONTEND)"
-
-# Checksum of the release archive for the pinned Railpack version. Update it
-# whenever RAILPACK_VERSION changes in the bootstrapper.
-RAILPACK_SHA256="e8bffc181c13e68c1c78ec618f1418e60b1602ec548f3ec1054996394ce0f06a"
 
 # The bootstrapper installs whatever Caddy is current, so there is no pin to
 # share. This is the release the routing test runs against.
@@ -48,6 +42,8 @@ BUILDKIT_CONTAINER="$(basename "${ROOT}")-buildkitd"
 # A HostForge on this machine may use the shared network. Remove it only if
 # these tests created it.
 HAD_SHARED_NETWORK="$(docker network ls -q --filter name='^hostforge-shared$')"
+# The same goes for the Railpack image that the first deploy makes.
+HAD_RAILPACK_IMAGE="$(docker image ls -q hostforge-railpack)"
 
 cleanup() {
   local status=$?
@@ -59,22 +55,15 @@ cleanup() {
   if [[ -z "${HAD_SHARED_NETWORK}" ]]; then
     docker network rm hostforge-shared >/dev/null 2>&1 || true
   fi
+  if [[ -z "${HAD_RAILPACK_IMAGE}" ]]; then
+    docker image ls --format '{{.Repository}}:{{.Tag}}' hostforge-railpack | xargs -r docker image rm >/dev/null 2>&1 || true
+  fi
   rm -rf "${ROOT}"
   exit "${status}"
 }
 trap cleanup EXIT
 
 mkdir -p "${ROOT}/bin" "${ROOT}/run" "${ROOT}/download"
-
-echo "==> Installing Railpack ${RAILPACK_VERSION}"
-archive="${ROOT}/download/railpack.tar.gz"
-curl -fsSL --retry 3 -o "${archive}" \
-  "https://github.com/railwayapp/railpack/releases/download/${RAILPACK_VERSION}/railpack-${RAILPACK_VERSION}-x86_64-unknown-linux-musl.tar.gz"
-if ! echo "${RAILPACK_SHA256}  ${archive}" | sha256sum --check --status; then
-  echo "error: Railpack ${RAILPACK_VERSION} checksum mismatch; if the version was bumped, update RAILPACK_SHA256 in this script" >&2
-  exit 1
-fi
-tar -xzf "${archive}" -C "${ROOT}/bin" railpack
 
 echo "==> Installing Caddy ${CADDY_VERSION}"
 archive="${ROOT}/download/caddy.tar.gz"
@@ -115,9 +104,6 @@ fi
 echo "==> Running the end-to-end deploy tests"
 export HOSTFORGE_E2E_ROOT="${ROOT}"
 export HOSTFORGE_RAILPACK_ENABLED=true
-export HOSTFORGE_RAILPACK_BIN="${ROOT}/bin/railpack"
-export HOSTFORGE_RAILPACK_VERSION="${RAILPACK_VERSION}"
-export HOSTFORGE_RAILPACK_FRONTEND_IMAGE="${RAILPACK_FRONTEND}"
 export HOSTFORGE_CADDY_BIN="${ROOT}/bin/caddy"
 export HOSTFORGE_BUILDKIT_BIN="${ROOT}/bin/buildctl"
 export HOSTFORGE_BUILDKIT_ADDRESS=unix:///run/buildkit/buildkitd.sock

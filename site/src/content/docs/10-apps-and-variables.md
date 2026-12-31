@@ -27,6 +27,8 @@ You can change these in the **Settings** tab of the app. They are the same in pr
 
 Your app must listen on the port that HostForge gives it as `PORT`.
 
+Name the version of your language in the repository, such as `"engines": { "node": "22" }` in `package.json`. Without it, an update of HostForge can move the app to a newer version on its next deploy.
+
 ## A command before each deploy
 
 Some apps must update their database tables before a new version starts. Put that command in **Settings > Build and run > Command before each deploy**:

@@ -5,10 +5,10 @@ The product surface is `cmd/server` plus the browser UI. There is no separate op
 ## Prerequisites
 
 - Go 1.25+
-- Git, Docker Engine, Railpack, `buildctl`, and a running BuildKit daemon
+- Git, Docker Engine, `buildctl`, and a running BuildKit daemon
 - Node.js/npm for `web/` and `site/`
 
-Copy `scripts/hostforge-server.env.example` to an untracked environment file. Configure management/session/webhook secrets and the required digest-pinned Railpack/BuildKit settings.
+Copy `scripts/hostforge-server.env.example` to an untracked environment file. Configure management/session/webhook secrets and the required BuildKit settings.
 
 ## Run
 
@@ -67,4 +67,4 @@ These checks use a fake Docker API. To run real deploys of a small fixture appli
 scripts/e2e-deploy.sh
 ```
 
-This needs Linux x86_64 (WSL works), Go, and a Docker daemon your user can reach. It downloads its own pinned Railpack, BuildKit and Caddy, and removes the containers, network, images and files it creates. CI runs it on every pull request.
+This needs Linux x86_64 (WSL works), Go, and a Docker daemon your user can reach. It downloads its own pinned BuildKit and Caddy, and removes the containers, network, images and files it creates. CI runs it on every pull request.

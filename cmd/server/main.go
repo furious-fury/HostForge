@@ -324,6 +324,10 @@ func runServer(log *slog.Logger, args []string) int {
 		log.Info("swept orphaned deploy containers at startup", "removed", removed)
 	}
 
+	if err := docker.RemoveBuildPlans(shutdownCtx, dockerClient); err != nil {
+		log.Warn("remove left build plans failed", "error", err)
+	}
+
 	if err := services.StartAppsAfterBrokenDeploy(shutdownCtx, log, store, dockerClient); err != nil {
 		log.Warn("start apps after a broken deploy failed", "error", err)
 	}

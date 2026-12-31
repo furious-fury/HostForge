@@ -12,7 +12,7 @@ import (
 	"github.com/furious-fury/HostForge/internal/builder"
 )
 
-// AdapterConfig wires a pinned Railpack prepare helper to its matching direct
+// AdapterConfig wires the Railpack planner to its matching direct
 // BuildKit executor. ArtifactsRoot is platform-owned storage, not a repository
 // path, and is removed after each terminal build attempt.
 type AdapterConfig struct {
@@ -79,7 +79,7 @@ func (a *Adapter) Build(ctx context.Context, request builder.Request, sink build
 		environmentKeys = append(environmentKeys, key)
 	}
 	sort.Strings(environmentKeys)
-	preparation, err := a.planner.Prepare(ctx, PrepareRequest{Worktree: request.Worktree, ArtifactsDir: artifactsDir, Runtime: request.Runtime, InstallCmd: request.InstallCmd, BuildCmd: request.BuildCmd, StartCmd: request.StartCmd, EnvironmentKeys: environmentKeys}, &planLogs, &planLogs)
+	preparation, err := a.planner.Prepare(ctx, PrepareRequest{Worktree: request.Worktree, ArtifactsDir: artifactsDir, Runtime: request.Runtime, InstallCmd: request.InstallCmd, BuildCmd: request.BuildCmd, StartCmd: request.StartCmd, EnvironmentKeys: environmentKeys}, &planLogs)
 	if err != nil {
 		return builder.Result{}, err
 	}

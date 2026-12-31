@@ -80,11 +80,6 @@ type Config struct {
 	LogsDirPath string
 	// RailpackEnabled enables the required Railpack/BuildKit deployment path.
 	RailpackEnabled bool
-	// RailpackBin and RailpackVersion identify the pinned prepare helper.
-	RailpackBin     string
-	RailpackVersion string
-	// RailpackFrontendImage must be an immutable digest-pinned frontend image.
-	RailpackFrontendImage string
 	// BuildKitBin and BuildKitAddress identify the local BuildKit daemon.
 	BuildKitBin     string
 	BuildKitAddress string
@@ -262,12 +257,6 @@ const (
 	LogsDirEnv = "HOSTFORGE_LOGS_DIR"
 	// RailpackEnabledEnv enables the required Railpack/BuildKit deployment path.
 	RailpackEnabledEnv = "HOSTFORGE_RAILPACK_ENABLED"
-	// RailpackBinEnv overrides the pinned Railpack prepare helper path.
-	RailpackBinEnv = "HOSTFORGE_RAILPACK_BIN"
-	// RailpackVersionEnv is the required helper/frontend release when enabled.
-	RailpackVersionEnv = "HOSTFORGE_RAILPACK_VERSION"
-	// RailpackFrontendImageEnv is a required digest-pinned BuildKit frontend image.
-	RailpackFrontendImageEnv = "HOSTFORGE_RAILPACK_FRONTEND_IMAGE"
 	// BuildKitBinEnv overrides the buildctl executable path.
 	BuildKitBinEnv = "HOSTFORGE_BUILDKIT_BIN"
 	// BuildKitAddressEnv identifies the local BuildKit daemon socket.
@@ -486,11 +475,6 @@ func Load(dataDirFlag string) (*Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	railpackBin := strings.TrimSpace(os.Getenv(RailpackBinEnv))
-	if railpackBin == "" {
-		railpackBin = "railpack"
-	}
-	railpackVersion := strings.TrimSpace(os.Getenv(RailpackVersionEnv))
 	buildKitBin := strings.TrimSpace(os.Getenv(BuildKitBinEnv))
 	if buildKitBin == "" {
 		buildKitBin = "buildctl"
@@ -499,7 +483,6 @@ func Load(dataDirFlag string) (*Config, error) {
 	if buildKitAddress == "" {
 		buildKitAddress = "unix:///run/buildkit/buildkitd.sock"
 	}
-	railpackFrontendImage := strings.TrimSpace(os.Getenv(RailpackFrontendImageEnv))
 	railpackArtifactsDir := strings.TrimSpace(os.Getenv(RailpackArtifactsDirEnv))
 	if railpackArtifactsDir == "" {
 		railpackArtifactsDir = filepath.Join(abs, "railpack")
@@ -684,9 +667,6 @@ func Load(dataDirFlag string) (*Config, error) {
 		ShutdownTimeoutSeconds:              shutdownTimeoutSeconds,
 		LogsDirPath:                         logsDirPath,
 		RailpackEnabled:                     railpackEnabled,
-		RailpackBin:                         railpackBin,
-		RailpackVersion:                     railpackVersion,
-		RailpackFrontendImage:               railpackFrontendImage,
 		BuildKitBin:                         buildKitBin,
 		BuildKitAddress:                     buildKitAddress,
 		RailpackArtifactsDir:                railpackArtifactsDir,

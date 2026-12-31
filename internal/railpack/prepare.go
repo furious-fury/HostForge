@@ -13,12 +13,17 @@ import (
 	"strings"
 
 	"github.com/furious-fury/HostForge/internal/builder"
+	"github.com/furious-fury/HostForge/internal/docker"
+	"github.com/moby/moby/client"
 )
 
-// DefaultVersion is the initial Railpack release accepted by ADR 0001. The
-// matching frontend image digest will be pinned when BuildKit execution is
-// implemented; prepare refuses a helper reporting another release.
-const DefaultVersion = "v0.23.0"
+// The Railpack that makes the plan and the one that builds it are the same
+// image. Change both values together, and only here: a server gets a new
+// Railpack with a new HostForge.
+const (
+	DefaultVersion = "v0.46.2"
+	DefaultImage   = "ghcr.io/railwayapp/railpack-frontend@sha256:89ecf01c32063c9b554e775e6dd47e35bc27f8645edb00350d6ed1caf0585a0a"
+)
 
 // PrepareRequest describes where a plan is generated. ArtifactsDir must be
 // outside Worktree so generated plan/info files never become source context.
@@ -58,6 +63,10 @@ type Preparation struct {
 // while still bounding a deployments row that is never pruned.
 const maxProvenanceJSONBytes = 256 * 1024
 
+// maxArtifactBytes keeps a hostile repository from filling the memory of
+// HostForge with a huge plan.
+const maxArtifactBytes = 16 << 20
+
 // commandRunner exists to keep CLI execution isolated and fully testable.
 type commandRunner interface {
 	Run(context.Context, string, []string, string, io.Writer, io.Writer) error
@@ -73,53 +82,39 @@ func (execRunner) Run(ctx context.Context, name string, args []string, dir strin
 	return cmd.Run()
 }
 
-// Planner invokes only Railpack's plan-generation helper. Production image
-// builds are deliberately left to the BuildKit frontend in a later adapter.
+// Planner makes the build plan of an app with Railpack.
 type Planner struct {
-	binary          string
-	expectedVersion string
-	runner          commandRunner
+	run func(context.Context, docker.BuildPlanJob) error
 }
 
-// NewPlanner creates a pinned Railpack prepare helper. binary may be an
-// operator-installed absolute path or a PATH-resolved command; expectedVersion
-// must be an explicit Railpack release such as v0.23.0.
-func NewPlanner(binary, expectedVersion string) (*Planner, error) {
-	binary = strings.TrimSpace(binary)
-	if binary == "" {
-		binary = "railpack"
-	}
-	expectedVersion = normalizeVersion(expectedVersion)
-	if expectedVersion == "" {
-		return nil, errors.New("railpack expected version is required")
-	}
-	return &Planner{binary: binary, expectedVersion: expectedVersion, runner: execRunner{}}, nil
+// NewPlanner creates a planner that runs Railpack in a container.
+func NewPlanner(dockerClient *client.Client) *Planner {
+	return &Planner{run: func(ctx context.Context, job docker.BuildPlanJob) error {
+		return docker.RunBuildPlan(ctx, dockerClient, job)
+	}}
 }
 
-// Prepare verifies the helper release, creates the requested artifacts outside
-// the source tree, and runs `railpack prepare`. No environment variables or
-// credentials are supplied here; build secrets will use BuildKit secret mounts
-// in the execution adapter.
-func (p *Planner) Prepare(ctx context.Context, request PrepareRequest, stdout, stderr io.Writer) (Preparation, error) {
+// Prepare runs `railpack prepare` on the source tree and checks the plan that it
+// leaves in the artifacts directory. No environment values or credentials are
+// supplied here; the build gets them as BuildKit secrets.
+func (p *Planner) Prepare(ctx context.Context, request PrepareRequest, out io.Writer) (Preparation, error) {
 	if err := ctx.Err(); err != nil {
 		return Preparation{}, err
 	}
-	if p == nil || p.runner == nil {
+	if p == nil || p.run == nil {
 		return Preparation{}, errors.New("railpack planner is not configured")
 	}
 	if err := validateRequest(request); err != nil {
-		return Preparation{}, err
-	}
-	if err := p.verifyVersion(ctx, stdout, stderr); err != nil {
 		return Preparation{}, err
 	}
 	if err := os.MkdirAll(request.ArtifactsDir, 0o700); err != nil {
 		return Preparation{}, fmt.Errorf("create railpack artifacts directory: %w", err)
 	}
 
-	planPath := filepath.Join(request.ArtifactsDir, "railpack-plan.json")
-	infoPath := filepath.Join(request.ArtifactsDir, "railpack-info.json")
-	args := []string{"prepare", request.Worktree, "--plan-out", planPath, "--info-out", infoPath}
+	const planName, infoName = "railpack-plan.json", "railpack-info.json"
+	planPath := filepath.Join(request.ArtifactsDir, planName)
+	infoPath := filepath.Join(request.ArtifactsDir, infoName)
+	args := []string{"prepare", docker.BuildPlanSource, "--plan-out", docker.BuildPlanOut + "/" + planName, "--info-out", docker.BuildPlanOut + "/" + infoName}
 	for _, key := range request.EnvironmentKeys {
 		key = strings.TrimSpace(key)
 		if key != "" {
@@ -139,18 +134,15 @@ func (p *Planner) Prepare(ctx context.Context, request PrepareRequest, stdout, s
 		args = append(args, "--env", "RAILPACK_PACKAGES=bun")
 	}
 	var output bytes.Buffer
-	prepareOut := io.MultiWriter(&output, writerOrDiscard(stdout))
-	prepareErr := io.MultiWriter(&output, writerOrDiscard(stderr))
-	if err := p.runner.Run(ctx, p.binary, args, request.Worktree, prepareOut, prepareErr); err != nil {
+	if err := p.run(ctx, docker.BuildPlanJob{
+		Image: DefaultImage, SourceDir: request.Worktree, OutDir: request.ArtifactsDir, Args: args,
+		Output: io.MultiWriter(&output, writerOrDiscard(out)),
+	}); err != nil {
 		return Preparation{}, classifyPrepareError(err, output.String())
 	}
 	for _, path := range []string{planPath, infoPath} {
-		info, err := os.Stat(path)
-		if err != nil {
-			return Preparation{}, fmt.Errorf("railpack prepare did not write %s: %w", filepath.Base(path), err)
-		}
-		if !info.Mode().IsRegular() || info.Size() == 0 {
-			return Preparation{}, fmt.Errorf("railpack prepare wrote invalid %s", filepath.Base(path))
+		if err := checkArtifact(path); err != nil {
+			return Preparation{}, err
 		}
 	}
 
@@ -167,7 +159,7 @@ func (p *Planner) Prepare(ctx context.Context, request PrepareRequest, stdout, s
 		stackKind, stackLabel = refineNodeStack(request.Worktree, stackKind, stackLabel)
 	}
 	return Preparation{
-		Version:    p.expectedVersion,
+		Version:    DefaultVersion,
 		PlanPath:   planPath,
 		InfoPath:   infoPath,
 		StackKind:  stackKind,
@@ -175,6 +167,19 @@ func (p *Planner) Prepare(ctx context.Context, request PrepareRequest, stdout, s
 		PlanJSON:   planJSON,
 		InfoJSON:   infoJSON,
 	}, nil
+}
+
+// checkArtifact refuses a link: code of the repository can have made it, and it
+// would lead HostForge to a file of the server.
+func checkArtifact(path string) error {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return fmt.Errorf("railpack prepare did not write %s: %w", filepath.Base(path), err)
+	}
+	if !info.Mode().IsRegular() || info.Size() == 0 || info.Size() > maxArtifactBytes {
+		return fmt.Errorf("railpack prepare wrote an invalid %s", filepath.Base(path))
+	}
+	return nil
 }
 
 // readProvenanceJSON reads path for persistence, not detection. raw is the
@@ -305,19 +310,6 @@ func refineNodeStack(worktree, fallbackKind, fallbackLabel string) (string, stri
 	}
 }
 
-func (p *Planner) verifyVersion(ctx context.Context, stdout, stderr io.Writer) error {
-	var output bytes.Buffer
-	out := io.MultiWriter(&output, writerOrDiscard(stdout))
-	errOut := io.MultiWriter(&output, writerOrDiscard(stderr))
-	if err := p.runner.Run(ctx, p.binary, []string{"--version"}, "", out, errOut); err != nil {
-		return fmt.Errorf("run railpack --version: %w", err)
-	}
-	if !versionMatches(output.String(), p.expectedVersion) {
-		return fmt.Errorf("railpack version mismatch: expected %s", p.expectedVersion)
-	}
-	return nil
-}
-
 func validateRequest(request PrepareRequest) error {
 	worktree := strings.TrimSpace(request.Worktree)
 	artifacts := strings.TrimSpace(request.ArtifactsDir)
@@ -368,12 +360,6 @@ func normalizeVersion(value string) string {
 		value = "v" + value
 	}
 	return value
-}
-
-func versionMatches(output, expected string) bool {
-	output = strings.ToLower(output)
-	expected = normalizeVersion(expected)
-	return strings.Contains(output, expected) || strings.Contains(output, strings.TrimPrefix(expected, "v"))
 }
 
 func writerOrDiscard(writer io.Writer) io.Writer {
