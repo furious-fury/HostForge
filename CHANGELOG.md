@@ -97,6 +97,9 @@ changes, since the API has not yet reached 1.0 stability.
   failed. The same happened to a repository that has a link to an absolute path.
 - **You can roll back to a version that is not on the branch any more**, for
   example after a force push, or when the app now uses another branch.
+- **Two apps can deploy at the same time without a clash.** Both could get the
+  same port, for example after one push to a repository with two apps. Then the
+  second deploy failed.
 
 ### Security
 

@@ -346,7 +346,7 @@ func (h *deployHarness) createTarget() {
 func (h *deployHarness) startDeployRuntime(cancel context.CancelFunc, notifier services.RouteNotifier) {
 	h.t.Helper()
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
-	runtime, err := workers.New(workers.Config{Log: log, Store: h.store, Concurrency: 1, PollInterval: 100 * time.Millisecond})
+	runtime, err := workers.New(workers.Config{Log: log, Store: h.store, Concurrency: 2, PollInterval: 100 * time.Millisecond})
 	if err != nil {
 		h.t.Fatal(err)
 	}

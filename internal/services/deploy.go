@@ -264,18 +264,12 @@ func ExecuteDeploy(ctx context.Context, log *slog.Logger, cfg *config.Config, st
 		log.Info("deploy step", "step", "railpack_prepare", "status", "selected")
 	}
 
-	reservedPorts, err := store.ListAllocatedHostPorts(ctx, "")
+	hostPortValue, releasePort, err := reserveDeployPort(ctx, cfg, store)
 	if err != nil {
-		e := ErrCode("reserved_ports_lookup_failed", err)
-		markFailed(e)
-		return DeployResult{}, e
+		markFailed(err)
+		return DeployResult{}, err
 	}
-	hostPortValue, err := docker.PickHostPortAvoiding(cfg.HostPort, cfg.PortStart, cfg.PortEnd, reservedPorts)
-	if err != nil {
-		e := ErrCode("host_port_selection_failed", err)
-		markFailed(e)
-		return DeployResult{}, e
-	}
+	defer releasePort()
 
 	extraEnv, err := buildDockerEnvForJob(ctx, log, store, job, sealer)
 	if err != nil {
