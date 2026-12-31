@@ -8,7 +8,7 @@ const problems: Record<string, string> = {
   scheduled_job_name_taken: "Another job of this app has this name.",
   scheduled_job_name_invalid: "Use a name of 1 to 60 characters.",
   scheduled_job_command_invalid: "Use a command of 1 to 2000 characters.",
-  scheduled_job_schedule_invalid: "The server does not understand this schedule or time zone.",
+  scheduled_job_schedule_invalid: "This schedule or time zone does not work. Check that its date exists.",
   scheduled_job_timeout_invalid: "Use a time limit from 1 to 1440 minutes.",
   scheduled_job_busy: "This job runs now. Wait until it ends, or stop it.",
   scheduled_job_restore_runs: "The files of this app are being replaced. Try again when that is done.",

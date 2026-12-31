@@ -27,7 +27,7 @@ export function DatabaseBackupsScreen({ place }: { place: ServicePlace }) {
 }
 
 const knownErrors: Record<string, string> = {
-  backup_schedule_invalid: "The server does not understand this schedule or time zone.",
+  backup_schedule_invalid: "This schedule or time zone does not work. Check that its date exists.",
   database_transfer_rate_limited: "The server already made many backups and restores this hour. Try again later.",
   database_backup_unavailable: "The database must run, and no other job can run with it.",
   database_backup_delete_unavailable: "A restore needs this backup, so it stays.",

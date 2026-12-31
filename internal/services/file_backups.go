@@ -376,7 +376,7 @@ func (f *FileBackups) queueDue(ctx context.Context, now time.Time) {
 	}
 	for _, schedule := range due {
 		log := f.log.With("service_id", schedule.ServiceID, "environment_id", schedule.EnvironmentID)
-		next, err := NextDatabaseBackupSchedule(schedule.Schedule, schedule.Timezone, now)
+		next, err := NextScheduledTime(schedule.Schedule, schedule.Timezone, now)
 		if err != nil {
 			log.Error("file backup schedule became invalid", "error", err)
 			continue

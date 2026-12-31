@@ -9,7 +9,7 @@ const problems: Record<string, string> = {
   file_backup_no_files: "The app has no folder with files yet. A folder starts with the next deploy.",
   file_backup_no_schedule: "Save the schedule first, so the backup knows where to go.",
   backup_destination_not_found: "The bucket is not in HostForge any more. Pick another one.",
-  backup_schedule_invalid: "The server does not understand this schedule or time zone.",
+  backup_schedule_invalid: "This schedule or time zone does not work. Check that its date exists.",
   file_backup_disk_full: "The server has too little free disk space. Free some space and try again.",
   file_backup_bucket_failed: "HostForge could not open the bucket. Test it on the Backups page.",
   file_backup_upload_failed: "The upload to the bucket stopped before its end. Test the bucket on the Backups page.",

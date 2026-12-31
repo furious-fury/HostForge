@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-func TestNextDatabaseBackupScheduleUsesConfiguredTimezone(t *testing.T) {
+func TestNextScheduledTimeUsesConfiguredTimezone(t *testing.T) {
 	after := time.Date(2026, 7, 16, 22, 0, 0, 0, time.UTC)
-	next, err := NextDatabaseBackupSchedule("0 2 * * *", "Africa/Lagos", after)
+	next, err := NextScheduledTime("0 2 * * *", "Africa/Lagos", after)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -18,11 +18,13 @@ func TestNextDatabaseBackupScheduleUsesConfiguredTimezone(t *testing.T) {
 	}
 }
 
-func TestNextDatabaseBackupScheduleRejectsInvalidInput(t *testing.T) {
-	if _, err := NextDatabaseBackupSchedule("not a cron", "UTC", time.Now()); err == nil {
-		t.Fatal("invalid cron expression was accepted")
+func TestNextScheduledTimeRejectsInvalidInput(t *testing.T) {
+	for _, schedule := range []string{"", "not a cron", "0 0 31 2 *"} {
+		if next, err := NextScheduledTime(schedule, "UTC", time.Now()); err == nil {
+			t.Errorf("%q = %s, want refused", schedule, next)
+		}
 	}
-	if _, err := NextDatabaseBackupSchedule("0 2 * * *", "Mars/Olympus", time.Now()); err == nil {
+	if _, err := NextScheduledTime("0 2 * * *", "Mars/Olympus", time.Now()); err == nil {
 		t.Fatal("invalid timezone was accepted")
 	}
 }

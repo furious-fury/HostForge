@@ -302,7 +302,7 @@ func (s *server) handleDatabaseBackupPolicy(w http.ResponseWriter, r *http.Reque
 	if req.RetentionDays == 0 {
 		req.RetentionDays = 30
 	}
-	next, err := platformservices.NextDatabaseBackupSchedule(req.Schedule, req.Timezone, time.Now().UTC())
+	next, err := platformservices.NextScheduledTime(req.Schedule, req.Timezone, time.Now().UTC())
 	if err != nil {
 		writeJSON(w, http.StatusUnprocessableEntity, map[string]string{"status": "error", "error": "backup_schedule_invalid"})
 		return

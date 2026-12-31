@@ -181,7 +181,7 @@ func (j *ScheduledJobs) queueDue(ctx context.Context, now time.Time) {
 	}
 	for _, job := range due {
 		log := j.log.With("job_id", job.ID)
-		next, err := NextScheduledJobRun(job.Schedule, job.Timezone, now)
+		next, err := NextScheduledTime(job.Schedule, job.Timezone, now)
 		if err != nil {
 			log.Error("schedule of a job became invalid", "error", err)
 			continue
@@ -208,15 +208,6 @@ func (j *ScheduledJobs) queueDue(ctx context.Context, now time.Time) {
 			log.Error("set next run failed", "error", err)
 		}
 	}
-}
-
-// NextScheduledJobRun returns an error for a schedule that never comes.
-func NextScheduledJobRun(schedule, timezone string, after time.Time) (time.Time, error) {
-	next, err := NextDatabaseBackupSchedule(schedule, timezone, after)
-	if err == nil && next.IsZero() {
-		err = errors.New("the schedule never comes")
-	}
-	return next, err
 }
 
 func (j *ScheduledJobs) logsDir() string { return filepath.Join(j.cfg.LogsDir(), "jobs") }
