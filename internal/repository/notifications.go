@@ -110,19 +110,19 @@ func (s *Store) NewNotificationEvents(ctx context.Context) ([]ListedPlatformEven
 }
 
 // QueueNotifications saves the messages about the events up to lastEventID. Both
-// happen together, so no event is lost or used twice.
-func (s *Store) QueueNotifications(ctx context.Context, lastEventID int64, messages []QueuedNotification) error {
+// happen together, so no event is lost or used twice. The messages are due at now.
+func (s *Store) QueueNotifications(ctx context.Context, now time.Time, lastEventID int64, messages []QueuedNotification) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	now := stamp(time.Now())
+	due := stamp(now)
 	for _, message := range messages {
 		if _, err := tx.ExecContext(ctx, `
 			INSERT INTO notification_queue(channel_id,title,text,path,good,next_try_at,created_at)
 			SELECT id,?,?,?,?,?,? FROM notification_channels WHERE id=?`,
-			message.Title, message.Text, message.Path, message.Good, now, now, message.ChannelID); err != nil {
+			message.Title, message.Text, message.Path, message.Good, due, due, message.ChannelID); err != nil {
 			return fmt.Errorf("queue notification: %w", err)
 		}
 	}
