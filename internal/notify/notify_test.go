@@ -224,7 +224,7 @@ func (test *notifyTest) event(eventType, status, message, detail string) {
 func (test *notifyTest) work(now time.Time) []Message {
 	test.Helper()
 	test.sent = nil
-	if err := errors.Join(test.notifier.queueNew(test.Context()), test.notifier.sendDue(test.Context(), now)); err != nil {
+	if err := errors.Join(test.notifier.queueNew(test.Context(), now), test.notifier.sendDue(test.Context(), now)); err != nil {
 		test.Fatal(err)
 	}
 	return test.sent
@@ -246,6 +246,16 @@ func (test *notifyTest) saved() repository.NotificationChannel {
 		test.Fatal(err)
 	}
 	return channel
+}
+
+// The clock can reach the next second while a round saves its messages. They
+// still go out in that round.
+func TestANewMessageDoesNotWaitForTheNextRound(t *testing.T) {
+	test := newNotifyTest(t, DeployFailed)
+	test.deploy("FAILED", "health_check_failed")
+	if got := test.work(time.Now().Add(-time.Second)); len(got) != 1 {
+		t.Fatalf("sent=%+v, want one message", got)
+	}
 }
 
 func TestAFailedDeploySendsOneMessage(t *testing.T) {

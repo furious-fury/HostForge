@@ -43,7 +43,7 @@ func (n *Notifier) Start(ctx context.Context) {
 			case <-ctx.Done():
 				return
 			case now := <-ticker.C:
-				if err := n.queueNew(ctx); err != nil && ctx.Err() == nil {
+				if err := n.queueNew(ctx, now); err != nil && ctx.Err() == nil {
 					n.log.Warn("queue notifications failed", "error", err)
 				}
 				if err := n.sendDue(ctx, now); err != nil && ctx.Err() == nil {
@@ -55,8 +55,8 @@ func (n *Notifier) Start(ctx context.Context) {
 }
 
 // queueNew reads the new events, and saves a message for each channel that
-// wants one.
-func (n *Notifier) queueNew(ctx context.Context) error {
+// wants one. The same now goes to sendDue, which then sends them at once.
+func (n *Notifier) queueNew(ctx context.Context, now time.Time) error {
 	events, err := n.store.NewNotificationEvents(ctx)
 	if err != nil || len(events) == 0 {
 		return err
@@ -85,7 +85,7 @@ func (n *Notifier) queueNew(ctx context.Context) error {
 			}
 		}
 	}
-	return n.store.QueueNotifications(ctx, events[len(events)-1].ID, messages)
+	return n.store.QueueNotifications(ctx, now, events[len(events)-1].ID, messages)
 }
 
 func (n *Notifier) sendDue(ctx context.Context, now time.Time) error {
